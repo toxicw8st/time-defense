@@ -176,7 +176,7 @@ autowrap_mode = 3
 layout_mode = 2
 
 [node name="HoverInfoPanel" type="PanelContainer" parent="RightPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 size_flags_vertical = 0
 
@@ -188,7 +188,7 @@ theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 4
 
 [node name="HoverClip" type="Control" parent="RightPanel/Margin/VBox/HoverInfoPanel/HoverMargin"]
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 clip_contents = true
 

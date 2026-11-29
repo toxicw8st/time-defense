@@ -122,6 +122,7 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 		hud.build_slow_button,
 		hud.build_railgun_button,
 		hud.build_annihilator_button,
+		hud.build_relay_button,
 		hud.manip_upgrade_button,
 	]
 	for b in buttons_to_hover:

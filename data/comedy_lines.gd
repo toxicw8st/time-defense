@@ -32,7 +32,7 @@ const TOWER_FLAVOR: Dictionary = {
 	"slow": "Puts aliens in a temporal waiting room with terrible hold music.",
 	"railgun": "Shoots targets so hard they age 40 years mid-air.",
 	"annihilator": "Technically an anti-ship cannon. Legally a 'lawn ornament.'",
-	"relay": "Doesn't shoot anything. Just yells inspiring math at neighboring guns.",
+	"relay": "Doesn't shoot — just yells inspiring math at nearby guns.",
 	"blaster+blaster": "We doubled the barrels and removed the safety latch. You're welcome.",
 	"blaster+mortar": "For when you can't decide between shrapnel and more shrapnel.",
 	"blaster+laser": "Auto-picks whichever beam hurts more. Science calls it 'rude.'",

@@ -3905,7 +3905,7 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 	elif tower_type == "annihilator":
 		desc = "$%d %s Anti-Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "relay":
-		desc = "$%d %s Aura: +Spd/+Dmg/+Rng & Camo — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s Aura +Camo — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	else:
 		desc = "$%d %s Piercing 180%% Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	_set_button_description(btn, desc)
@@ -4694,10 +4694,10 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	var meta_hint := get_node_or_null("RightPanel/Margin/VBox/Scroll/ContentVBox/MetaHintLabel") as Label
 	if meta_hint != null:
 		meta_hint.add_theme_font_size_override("font_size", 19 if is_port else 10)
-	hover_info_panel.custom_minimum_size.y = 124.0 if is_port else 56.0
+	hover_info_panel.custom_minimum_size.y = 124.0 if is_port else 64.0
 	var hclip := hover_info_panel.get_node_or_null("HoverMargin/HoverClip") as Control
 	if hclip != null:
-		hclip.custom_minimum_size.y = 108.0 if is_port else 46.0
+		hclip.custom_minimum_size.y = 108.0 if is_port else 56.0
 	hover_info_label.add_theme_font_size_override("font_size", 22 if is_port else (12 if is_wide else 11))
 
 	# BottomBar labels & Surge bar
