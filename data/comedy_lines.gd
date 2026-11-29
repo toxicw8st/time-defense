@@ -128,7 +128,7 @@ const BANTER: Dictionary = {
 	],
 	"citadel_s3": [
 		{"speaker": "krag", "text": "OKAY NO, THAT'S A LITERAL TIME GOD! THEIR HOUSE HAS LASER WINGS! RETREAT!!"},
-		{"speaker": "vex", "text": "★ TRUE CHRONO-SINGULARITY ONLINE!! Let's see how far Endless can survive THIS!"},
+		{"speaker": "vex", "text": "* TRUE CHRONO-SINGULARITY ONLINE!! Let's see how far Endless can survive THIS!"},
 	],
 	"surge": [
 		{"speaker": "os", "text": "CHRONO SURGE! Good news: the reactor didn't explode. Bad news: turrets are -5% slower."},

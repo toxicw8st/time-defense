@@ -316,6 +316,7 @@ func _ready() -> void:
 	pause_mute_check.text = "Dismiss Guide (Vex)"
 	pause_mute_check.toggled.connect(_on_pause_mute_toggled)
 	pause_mute_check.button_pressed = GameState.prompts_muted
+	UIIcons.style_checkbox(pause_mute_check, Color(0.45, 0.88, 1.0))
 	_populate_how_time_works()
 
 	rewind_button.pressed.connect(func() -> void: _activate_power("rewind"))
@@ -768,7 +769,7 @@ func _build_start_menu() -> void:
 	if end_vbox != null:
 		end_endless_button = Button.new()
 		end_endless_button.name = "EndEndlessButton"
-		end_endless_button.text = "★ Continue Endless (Wave 41+ • Bonus Research at W45/50/60!)"
+		end_endless_button.text = "* Continue Endless (Wave 41+ • Bonus Research at W45/50/60!)"
 		end_endless_button.visible = false
 		end_endless_button.pressed.connect(func() -> void:
 			end_overlay.visible = false
@@ -813,6 +814,7 @@ func _build_start_menu() -> void:
 			GameState.save_meta_progress()
 			_refresh_auto_wave_button()
 		)
+		UIIcons.style_checkbox(pause_auto_wave_check, Color(0.45, 0.88, 1.0))
 		pause_extra_grid.add_child(pause_auto_wave_check)
 
 		pause_sfx_mute_check = CheckBox.new()
@@ -824,6 +826,7 @@ func _build_start_menu() -> void:
 				SfxManager.set_muted(on)
 			GameState.save_meta_progress()
 		)
+		UIIcons.style_checkbox(pause_sfx_mute_check, Color(0.45, 0.88, 1.0))
 		pause_extra_grid.add_child(pause_sfx_mute_check)
 
 		pause_dmg_popups_check = CheckBox.new()
@@ -834,6 +837,7 @@ func _build_start_menu() -> void:
 			GameState.show_damage_numbers = on
 			GameState.save_meta_progress()
 		)
+		UIIcons.style_checkbox(pause_dmg_popups_check, Color(0.45, 0.88, 1.0))
 		pause_extra_grid.add_child(pause_dmg_popups_check)
 
 		pause_recipes_button = Button.new()
@@ -936,6 +940,7 @@ func _build_start_menu() -> void:
 			GameState.reduce_screen_shake = on
 			GameState.save_meta_progress()
 		)
+		UIIcons.style_checkbox(pause_reduce_shake_check, Color(0.45, 0.88, 1.0))
 		access_row.add_child(pause_reduce_shake_check)
 
 		pause_reduce_flashes_check = CheckBox.new()
@@ -946,6 +951,7 @@ func _build_start_menu() -> void:
 			GameState.reduce_flashes = on
 			GameState.save_meta_progress()
 		)
+		UIIcons.style_checkbox(pause_reduce_flashes_check, Color(0.45, 0.88, 1.0))
 		access_row.add_child(pause_reduce_flashes_check)
 
 
@@ -969,6 +975,7 @@ func _build_combine_and_sandbox_ui() -> void:
 		build_recipes_button.name = "BuildRecipesButton"
 		build_recipes_button.custom_minimum_size = Vector2(0, 28)
 		build_recipes_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		build_recipes_button.clip_text = true
 		build_recipes_button.add_theme_font_size_override("font_size", 11)
 		build_recipes_button.text = "28 Combos & Apex Overdrives..."
 		build_recipes_button.pressed.connect(open_recipes_overlay)
@@ -1208,6 +1215,8 @@ func _build_combine_and_sandbox_ui() -> void:
 	enemy_inspector_panel.size = Vector2(310.0, 90.0)
 	enemy_inspector_panel.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.06, 0.10, 0.17, 0.94), Color(0.38, 0.90, 1.0), 8, 8.0, 6.0))
 	add_child(enemy_inspector_panel)
+	if surge_banner != null and surge_banner.get_parent() == self:
+		move_child(enemy_inspector_panel, surge_banner.get_index())
 
 	var ei_vbox := VBoxContainer.new()
 	ei_vbox.add_theme_constant_override("separation", 3)
@@ -1253,6 +1262,8 @@ func _build_combine_and_sandbox_ui() -> void:
 	sandbox_panel.size = Vector2(292.0, 232.0)
 	sandbox_panel.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.06, 0.09, 0.16, 0.94), Color(0.96, 0.74, 0.26), 8, 8.0, 6.0))
 	add_child(sandbox_panel)
+	if surge_banner != null and surge_banner.get_parent() == self:
+		move_child(sandbox_panel, surge_banner.get_index())
 
 	var sb_vbox := VBoxContainer.new()
 	sb_vbox.add_theme_constant_override("separation", 5)
@@ -1600,7 +1611,7 @@ func _populate_recipes_list() -> void:
 			var t4_cfg: Dictionary = Balance.get_combo_evolution_cfg(ck, 1)
 			var t5_cfg: Dictionary = Balance.get_combo_evolution_cfg(ck, 2)
 			var t4_txt: String = "T4 %s ($%d): %s" % [str(t4_cfg.get("name", "")), int(t4_cfg.get("cost", 0)), str(t4_cfg.get("desc", ""))]
-			var t5_txt: String = "★ APEX T5 %s ($%d): %s" % [str(t5_cfg.get("name", "")), int(t5_cfg.get("cost", 0)), str(t5_cfg.get("desc", ""))]
+			var t5_txt: String = "* APEX T5 %s ($%d): %s" % [str(t5_cfg.get("name", "")), int(t5_cfg.get("cost", 0)), str(t5_cfg.get("desc", ""))]
 			var hay: String = ("%s %s %s %s %s %s %s" % [na, nb, cname, role, str(cfg["damage_type_label"]), t4_txt, t5_txt]).to_lower()
 			if q != "" and not hay.contains(q):
 				continue
@@ -1746,7 +1757,7 @@ func _build_wave_intel_ui() -> void:
 	if row1 != null and wave_intel_button == null:
 		wave_intel_button = Button.new()
 		wave_intel_button.name = "WaveIntelButton"
-		wave_intel_button.text = "Next Wave ▾"
+		wave_intel_button.text = "Next Wave v"
 		wave_intel_button.tooltip_text = "Show / Hide visual Next Wave Intel inside the Top-Right panel"
 		wave_intel_button.custom_minimum_size = Vector2(104.0, 24.0)
 		wave_intel_button.add_theme_font_size_override("font_size", 11)
@@ -1799,7 +1810,7 @@ func _build_wave_intel_ui() -> void:
 
 	wave_intel_hide_button = Button.new()
 	wave_intel_hide_button.name = "WaveIntelHideButton"
-	wave_intel_hide_button.text = "Hide ✕"
+	wave_intel_hide_button.text = "Hide X"
 	wave_intel_hide_button.tooltip_text = "Collapse Wave Intel for this wave (tap TopBar Intel button anytime to reopen)"
 	wave_intel_hide_button.custom_minimum_size = Vector2(56.0, 22.0)
 	wave_intel_hide_button.add_theme_font_size_override("font_size", 10)
@@ -1811,7 +1822,7 @@ func _build_wave_intel_ui() -> void:
 	wave_intel_body_scroll = ScrollContainer.new()
 	wave_intel_body_scroll.name = "WaveIntelBodyScroll"
 	wave_intel_body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wave_intel_body_scroll.custom_minimum_size = Vector2(0.0, 114.0)
+	wave_intel_body_scroll.custom_minimum_size = Vector2(0.0, 134.0)
 	wave_intel_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	wave_intel_body_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	vb.add_child(wave_intel_body_scroll)
@@ -1906,9 +1917,9 @@ func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String
 	if counts.has("conduit"):
 		tips.append("SHIELD AURA: Aegis Conduits cut damage to nearby aliens by 35% — set a Railgun/Sniper to Strongest or use T4/T5 Shield-Strip!")
 	if counts.has("colossus"):
-		tips.append("BIO-TITAN BOSS (8♥): Armored + Mutated + 2.5%/s Regen! Resists Time (36% dmg / 25% slow) — melt it with Lasers, Armor Shred (Laser+Annihilator), Piercing, Mortars & Command Relays!")
+		tips.append("BIO-TITAN BOSS (8 Lives): Armored + Mutated + 2.5%/s Regen! Resists Time (36% dmg / 25% slow) — melt it with Lasers, Armor Shred (Laser+Annihilator), Piercing, Mortars & Command Relays!")
 	elif counts.has("juggernaut"):
-		tips.append("BOSS WAVE: Each Juggernaut costs 5♥ if leaked! Stack Piercing (Blaster/Annihilator 180%), Chrono Slow bubbles & PAUSE.")
+		tips.append("BOSS WAVE: Each Juggernaut costs 5 Lives if leaked! Stack Piercing (Blaster/Annihilator 180%), Chrono Slow bubbles & PAUSE.")
 	if counts.has("carrier"):
 		tips.append("SPLITTER: Brood Carriers burst into 2 Blitzers + 4 Rushers on death — pair Mortar/Splash AoE with Slow Bubbles!")
 	if counts.has("mender"):
@@ -1917,7 +1928,7 @@ func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String
 		if counts.has("blitzer"):
 			tips.append("REFLECTIVE (3x speed): Blitzers bounce Lasers (only 10% dmg!) — counter with Piercing (Blaster/Annihilator) or Chrono Slow.")
 		elif counts.has("brute"):
-			tips.append("ARMORED BRUTES (3♥ each): Normal shells deal 50% — Piercing (Blaster/Railgun) deals 150% damage!")
+			tips.append("ARMORED BRUTES (3 Lives each): Normal shells deal 50% — Piercing (Blaster/Railgun) deals 150% damage!")
 		elif counts.has("rusher") and wave_num <= 4:
 			tips.append("FAST SWARM (2x speed): Rushers sprint down lanes — Laser (150% vs Standard), Chrono Slow, or Mortar splash clear packs cleanly.")
 		else:
@@ -1956,8 +1967,8 @@ func _refresh_wave_intel_card() -> void:
 
 	if wave_intel_button != null:
 		var prefix_btn: String = "Next W%d" % target_w if in_combat else "W%d Intel" % target_w
-		var alert_sym: String = " ⚠" if (is_cloak_wave or is_boss_wave or not new_enemies.is_empty()) else ""
-		var arrow_sym: String = " ▴" if should_show else " ▾"
+		var alert_sym: String = " [!]" if (is_cloak_wave or is_boss_wave or not new_enemies.is_empty()) else ""
+		var arrow_sym: String = " ^" if should_show else " v"
 		wave_intel_button.text = "%s%s%s" % [prefix_btn, alert_sym, arrow_sym]
 		if is_cloak_wave:
 			wave_intel_button.modulate = Color(0.98, 0.58, 1.0)
@@ -1991,19 +2002,19 @@ func _refresh_wave_intel_card() -> void:
 	var title_col := Color(0.55, 0.96, 1.0)
 	var heading_prefix: String = "UP NEXT: WAVE %d" % target_w if in_combat else "NEXT: WAVE %d" % target_w
 	if is_cloak_wave and new_enemies.has("stalker"):
-		heading_prefix += "  —  ⚠ NEW CLOAKED ENEMY!"
+		heading_prefix += "  —  [!] NEW CLOAKED ENEMY!"
 		border_col = Color(0.92, 0.42, 1.0)
 		title_col = Color(1.0, 0.60, 1.0)
 	elif exam_title != "":
-		heading_prefix = "★ %s: %s" % [heading_prefix, exam_title]
+		heading_prefix = "* %s: %s" % [heading_prefix, exam_title]
 		border_col = Color(1.0, 0.56, 0.24)
 		title_col = Color(1.0, 0.78, 0.36)
 	elif is_boss_wave:
-		heading_prefix += "  —  ★ BOSS WAVE!"
+		heading_prefix += "  —  * BOSS WAVE!"
 		border_col = Color(1.0, 0.46, 0.28)
 		title_col = Color(1.0, 0.68, 0.36)
 	elif is_cloak_wave:
-		heading_prefix += "  —  ⚠ CLOAKED THREAT"
+		heading_prefix += "  —  [!] CLOAKED THREAT"
 		border_col = Color(0.88, 0.45, 1.0)
 		title_col = Color(0.98, 0.62, 1.0)
 	elif not new_enemies.is_empty():
@@ -2070,7 +2081,7 @@ func _refresh_wave_intel_card() -> void:
 		tvb.add_child(top_l)
 
 		var sub_l := Label.new()
-		var leak_tag: String = (" • %d♥" % leak_c) if leak_c > 1 else ""
+		var leak_tag: String = (" • -%dL" % leak_c) if leak_c > 1 else ""
 		sub_l.text = "%d HP • %s%s" % [ehp, str(badge["tag"]), leak_tag]
 		sub_l.add_theme_font_size_override("font_size", sub_fs)
 		sub_l.add_theme_color_override("font_color", tcol)
@@ -2098,12 +2109,12 @@ func _refresh_wave_intel_card() -> void:
 		var m_parts: PackedStringArray = []
 		for item in muts:
 			m_parts.append("%s x%d (%s)" % [str(item["label"]), int(item["stacks"]), str(item["effect"])])
-		wave_intel_mut_label.text = "⚠ Active Mutations: " + " | ".join(m_parts)
+		wave_intel_mut_label.text = "[!] Active Mutations: " + " | ".join(m_parts)
 		wave_intel_mut_label.add_theme_font_size_override("font_size", 16 if is_port else 11)
 		wave_intel_mut_label.visible = true
 	if wave_intel_body_scroll != null:
 		wave_intel_body_scroll.scroll_vertical = 0
-		var est_body_h: float = 156.0 if is_port else (124.0 if is_wide else 112.0)
+		var est_body_h: float = 208.0 if is_port else (144.0 if is_wide else 134.0)
 		wave_intel_body_scroll.custom_minimum_size = Vector2(0.0, est_body_h)
 
 
@@ -2216,7 +2227,7 @@ func _build_citadel_overlay_ui() -> void:
 	main_vb.add_child(hdr)
 
 	var title_l := Label.new()
-	title_l.text = "★ CHRONO-CITADEL ASCENSION & TIME ABILITY LAB"
+	title_l.text = "* CHRONO-CITADEL ASCENSION & TIME ABILITY LAB"
 	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_l.add_theme_font_size_override("font_size", 17)
 	title_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.40))
@@ -2224,7 +2235,7 @@ func _build_citadel_overlay_ui() -> void:
 
 	citadel_close_button = Button.new()
 	citadel_close_button.name = "CitadelCloseButton"
-	citadel_close_button.text = "Close ✕"
+	citadel_close_button.text = "Close X"
 	citadel_close_button.custom_minimum_size = Vector2(96.0, 34.0)
 	citadel_close_button.pressed.connect(func() -> void:
 		citadel_overlay.visible = false
@@ -2246,7 +2257,7 @@ func _build_citadel_overlay_ui() -> void:
 
 	# --- SECTION A: PAID TIME ABILITY UPGRADES (T1 -> T5) ---
 	var ab_hdr := Label.new()
-	ab_hdr.text = "TIME ABILITY UPGRADES (ZERO SURGE, ZERO MUTATIONS — PAY CASH TO CAST & UPGRADE T1→T5)"
+	ab_hdr.text = "TIME ABILITY UPGRADES (ZERO SURGE, ZERO MUTATIONS — PAY CASH TO CAST & UPGRADE T1->T5)"
 	ab_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ab_hdr.add_theme_font_size_override("font_size", 12)
 	ab_hdr.add_theme_color_override("font_color", Color(0.45, 0.96, 1.0))
@@ -2380,7 +2391,7 @@ func _refresh_citadel_overlay() -> void:
 		var btn: Button = card["btn"]
 		if cur_t >= Balance.TIME_ABILITY_MAX_TIER:
 			(card["desc"] as Label).text = "MAX %s: %s" % [str(cur_cfg["title"]), str(cur_cfg["desc"])]
-			btn.text = "★ MAX TIER 5"
+			btn.text = "* MAX TIER 5"
 			btn.disabled = true
 			btn.modulate = Color(0.55, 1.0, 0.80)
 		else:
@@ -2401,7 +2412,7 @@ func _refresh_citadel_overlay() -> void:
 	for sk in ["kinetic", "explosive", "energy", "chrono", "economy"]:
 		var sl: int = int(m.citadel_sacrifices.get(sk, 0))
 		if sl > 0:
-			grafted.append("%s%s" % [str(Balance.CITADEL_SACRIFICES[sk]["name"]), " ★HYPER" if sl >= 2 else ""])
+			grafted.append("%s%s" % [str(Balance.CITADEL_SACRIFICES[sk]["name"]), " *HYPER" if sl >= 2 else ""])
 	var graft_txt: String = ", ".join(grafted) if not grafted.is_empty() else "None yet (Stage 2+ unlocks Sacrifices)"
 	var stage_name: String = "Unawakened Base (Stage 0)" if stage == 0 else ("Stage %d: %s" % [stage, str(Balance.CITADEL_STAGES[stage]["name"])])
 	citadel_status_label.text = "Current: %s  |  Citadel Dmg: %d  |  Kills: %d  |  Global Spd Aura: +%d%%\nGrafted Super-Weapons: %s" % [
@@ -2414,9 +2425,9 @@ func _refresh_citadel_overlay() -> void:
 
 	var nxt_stage: int = base_attack_ref.get_next_citadel_stage() if base_attack_ref != null else -1
 	if nxt_stage < 0:
-		citadel_next_label.text = "★ MAXIMUM ASCENSION REACHED — TRUE CHRONO-SINGULARITY ONLINE!"
+		citadel_next_label.text = "* MAXIMUM ASCENSION REACHED — TRUE CHRONO-SINGULARITY ONLINE!"
 		citadel_sac_preview_label.text = ""
-		citadel_ascend_button.text = "★ TRUE CHRONO-SINGULARITY MAX"
+		citadel_ascend_button.text = "* TRUE CHRONO-SINGULARITY MAX"
 		citadel_ascend_button.disabled = true
 		citadel_ascend_button.modulate = Color(1.0, 0.90, 0.42)
 		return
@@ -2454,6 +2465,7 @@ func _refresh_citadel_overlay() -> void:
 				cb.text = "%s ($%d • %s)" % [str(Balance.TOWERS[t.tower_type]["name"]), t.total_spent, "+".join(cats).to_upper()]
 				cb.button_pressed = bool(_selected_sacrifice_ids.get(t.tower_id, false))
 				cb.add_theme_font_size_override("font_size", 11)
+				UIIcons.style_checkbox(cb, Color(1.0, 0.84, 0.36))
 				var tid: int = t.tower_id
 				cb.toggled.connect(func(on: bool) -> void:
 					_selected_sacrifice_ids[tid] = on
@@ -2466,6 +2478,7 @@ func _refresh_citadel_overlay() -> void:
 			rcb.text = "Sacrifice 1 Refinery for Chrono-Mint Core (+$350/w, +$700/w at S3)"
 			rcb.button_pressed = _sacrifice_refinery_checked
 			rcb.add_theme_font_size_override("font_size", 11)
+			UIIcons.style_checkbox(rcb, Color(0.45, 0.96, 0.72))
 			rcb.toggled.connect(func(on: bool) -> void:
 				_sacrifice_refinery_checked = on
 				_update_sacrifice_preview_text()
@@ -2477,7 +2490,7 @@ func _refresh_citadel_overlay() -> void:
 		citadel_sac_preview_label.text = "Stage 1 deploys directly — no sacrifices required! (Stage 2 & 3 unlock optional Sun-God Sacrifices.)"
 
 	var can_asc: bool = base_attack_ref != null and base_attack_ref.can_ascend_citadel()
-	citadel_ascend_button.text = "★ ASCEND TO STAGE %d: %s ($%d)" % [nxt_stage, str(scfg["name"]).to_upper(), scost]
+	citadel_ascend_button.text = "* ASCEND TO STAGE %d: %s ($%d)" % [nxt_stage, str(scfg["name"]).to_upper(), scost]
 	citadel_ascend_button.disabled = not can_asc
 	citadel_ascend_button.modulate = Color(1.0, 0.94, 0.48) if can_asc else Color(1.0, 0.65, 0.65)
 	if not can_asc and not GameState.is_sandbox_mode:
@@ -2496,13 +2509,13 @@ func _update_sacrifice_preview_text() -> void:
 		var cfg_c: Dictionary = Balance.CITADEL_SACRIFICES[c]
 		var ok: bool = bool(unl.get(c, false))
 		lines.append("  %s %s ($%d/$%d) -> %s" % [
-			"✓ UNLOCKED:" if ok else "•",
+			"[OK] UNLOCKED:" if ok else "•",
 			c.to_upper(), int(spent.get(c, 0)), Balance.CITADEL_SACRIFICE_THRESHOLD,
 			str(cfg_c["name"]) if ok else str(cfg_c["source_hint"]),
 		])
 	var eco_ok: bool = bool(unl.get("economy", false))
 	lines.append("  %s ECONOMY -> %s" % [
-		"✓ UNLOCKED:" if eco_ok else "•",
+		"[OK] UNLOCKED:" if eco_ok else "•",
 		str(Balance.CITADEL_SACRIFICES["economy"]["name"]) if eco_ok else str(Balance.CITADEL_SACRIFICES["economy"]["source_hint"]),
 	])
 	citadel_sac_preview_label.text = "\n".join(lines)
@@ -2583,7 +2596,7 @@ func _build_guide_ui() -> void:
 	guide_tag_label.name = "GuideTagLabel"
 	guide_tag_label.add_theme_font_size_override("font_size", 11)
 	guide_tag_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.36))
-	guide_tag_label.text = "◀  INCOMING CHRONO-TRANSMISSION  //  COMBAT PAUSED"
+	guide_tag_label.text = ">>  INCOMING CHRONO-TRANSMISSION  //  COMBAT PAUSED"
 	vbox.add_child(guide_tag_label)
 
 	guide_title_label = Label.new()
@@ -2869,7 +2882,7 @@ func _set_button_description(btn: Button, desc: String) -> void:
 
 func _refresh_hover_info() -> void:
 	var active_btn: Button = _hovered_button if _hovered_button != null else _tapped_info_button
-	if active_btn != null and is_instance_valid(active_btn) and _hover_descriptions.has(active_btn):
+	if active_btn != null and is_instance_valid(active_btn) and active_btn.is_visible_in_tree() and _hover_descriptions.has(active_btn):
 		hover_info_label.text = _hover_descriptions[active_btn]
 		hover_info_label.modulate = Color(0.95, 0.98, 1.0)
 	elif _selected_tower != null and is_instance_valid(_selected_tower):
@@ -3166,11 +3179,11 @@ func _refresh_all() -> void:
 	enemy_base_bar.max_value = float(max_w)
 	enemy_base_bar.value = float(mini(m.wave_number, max_w))
 	var c_stage: int = m.citadel_stage
-	var c_tag: String = "★TIME GOD" if c_stage >= 3 else ("Stage %d" % c_stage if c_stage >= 1 else "Base")
+	var c_tag: String = "*TIME GOD" if c_stage >= 3 else ("Stage %d" % c_stage if c_stage >= 1 else "Base")
 	if _current_layout_mode == "portrait":
 		enemy_base_label.text = ("ENDLESS W%d | Best W%d | Cit:%s" % [m.wave_number, best_w, c_tag]) if GameState.is_endless_mode else ("Goal W%d/%d | Best W%d | Cit:%s" % [m.wave_number, max_w, best_w, c_tag])
 	else:
-		enemy_base_label.text = ("★ ENDLESS FREEPLAY: Wave %d  |  Best: W%d  |  Chrono-Citadel: %s" % [m.wave_number, best_w, c_tag]) if GameState.is_endless_mode else ("Sector Milestone: Wave %d / %d  |  Best: W%d  |  Chrono-Citadel: %s" % [m.wave_number, max_w, best_w, c_tag])
+		enemy_base_label.text = ("* ENDLESS FREEPLAY: Wave %d  |  Best: W%d  |  Chrono-Citadel: %s" % [m.wave_number, best_w, c_tag]) if GameState.is_endless_mode else ("Sector Milestone: Wave %d / %d  |  Best: W%d  |  Chrono-Citadel: %s" % [m.wave_number, max_w, best_w, c_tag])
 
 	var mode_tag: String = " [SANDBOX]" if GameState.is_sandbox_mode else (" [ENDLESS]" if GameState.is_endless_mode else "")
 	_refresh_zoom_controls()
@@ -3350,7 +3363,7 @@ func _format_mmss(seconds: float) -> String:
 func _refresh_manipulator_panel() -> void:
 	var m := GameState.mission
 	var st: int = m.citadel_stage
-	var st_lbl: String = "★TIME GOD" if st >= 3 else ("Stage %d/3" % st)
+	var st_lbl: String = "*TIME GOD" if st >= 3 else ("Stage %d/3" % st)
 	manip_status_label.text = "Citadel %s | Frz T%d • Ovr T%d • Rew T%d" % [
 		st_lbl,
 		GameState.get_ability_level("pause"),
@@ -3363,7 +3376,7 @@ func _refresh_manipulator_panel() -> void:
 	if nxt_c > 0:
 		manip_upgrade_button.text = "Citadel S%d ($%d) & Abilities..." % [st + 1, nxt_c]
 	else:
-		manip_upgrade_button.text = "★ Citadel MAX & Abilities..."
+		manip_upgrade_button.text = "* Citadel MAX & Abilities..."
 	manip_upgrade_button.disabled = GameState.mission.is_over
 	manip_upgrade_button.modulate = Color(1.0, 0.94, 0.48) if can_asc else Color.WHITE
 	_set_button_description(manip_upgrade_button, "Upgrade Time Abilities (T1-T5) or Ascend Chrono-Citadel into a Super-Weapon!")
@@ -3413,7 +3426,7 @@ func _refresh_preview_panel() -> void:
 	var max_w: int = wave_manager_ref.max_waves_limit
 	var exam_title: String = str(preview.get("exam_title", ""))
 	if exam_title != "":
-		preview_title_label.text = "★ W%d %s  •  Reward $%d" % [
+		preview_title_label.text = "* W%d %s  •  Reward $%d" % [
 			wave_num,
 			exam_title,
 			int(round(float(preview.get("b_dollars", 0)) * GameState.get_enemy_bounty_multiplier())),
@@ -3488,7 +3501,7 @@ func _refresh_selection_panel() -> void:
 
 		var cfg: Dictionary = Balance.TOWERS[_selected_tower.tower_type]
 		var loc_tag: String = "Pad P%d" % (_selected_tower.pad_index + 1) if _selected_tower.pad_index >= 0 else "Tower Zone"
-		var apex_hdr_tag: String = " [★T5]" if _selected_tower.apex_tier >= 2 else (" [T4]" if _selected_tower.apex_tier == 1 else "")
+		var apex_hdr_tag: String = " [*T5]" if _selected_tower.apex_tier >= 2 else (" [T4]" if _selected_tower.apex_tier == 1 else "")
 		tower_header_label.text = "%s%s (%s)" % [cfg["name"], apex_hdr_tag, loc_tag]
 		var eff_dps: float = _selected_tower.get_estimated_dps()
 		var eff_dmg: float = _selected_tower.get_effective_damage()
@@ -3526,7 +3539,7 @@ func _refresh_selection_panel() -> void:
 			tower_status_label.text = "%s: %.1f s left (cannot fire)%s" % [kind_txt, _selected_tower.current_job.remaining_time, wave_tag]
 			tower_status_label.modulate = Color(1.0, 0.85, 0.35)
 		else:
-			var status_badge: String = " [★APEX]" if _selected_tower.apex_tier >= 2 else (" [T4]" if _selected_tower.apex_tier == 1 else (" [COMBO]" if Balance.is_combo_tower(_selected_tower.tower_type) else ""))
+			var status_badge: String = " [*APEX]" if _selected_tower.apex_tier >= 2 else (" [T4]" if _selected_tower.apex_tier == 1 else (" [COMBO]" if Balance.is_combo_tower(_selected_tower.tower_type) else ""))
 			var camo_badge: String = " [CAMO]" if _selected_tower.can_detect_cloaked() else ""
 			if is_pure_sup:
 				var a_camo: String = " [SHARES CAMO]" if bool(_selected_tower.get_provided_aura().get("camo", false)) else " (Camo@Rad L2)"
@@ -3535,7 +3548,7 @@ func _refresh_selection_panel() -> void:
 			else:
 				var buff_line: String = ""
 				if _selected_tower.aura_source_count > 0:
-					buff_line = "\n★ RELAY: %s" % _selected_tower.get_aura_buffs_summary()
+					buff_line = "\n[+] RELAY: %s" % _selected_tower.get_aura_buffs_summary()
 				tower_status_label.text = "Active | Dmg %d | Kills %d%s%s%s" % [
 					int(round(_selected_tower.total_damage_dealt)),
 					_selected_tower.total_kills,
@@ -3617,10 +3630,10 @@ func _refresh_selection_panel() -> void:
 				# Tier-4 Milestone Perk -> Tier-5 APEX OVERDRIVE slot!
 				if _selected_tower.apex_tier >= 2:
 					var t5_done: Dictionary = Balance.get_combo_evolution_cfg(_selected_tower.tower_type, 2)
-					combine_button.text = "★ APEX T5 MAX"
+					combine_button.text = "* APEX T5 MAX"
 					combine_button.disabled = true
 					combine_button.modulate = Color(0.45, 0.98, 1.0)
-					_set_button_description(combine_button, "★ %s: %s" % [str(t5_done.get("name", "APEX")), str(t5_done.get("desc", ""))])
+					_set_button_description(combine_button, "* %s: %s" % [str(t5_done.get("name", "APEX")), str(t5_done.get("desc", ""))])
 				else:
 					var next_tier: int = _selected_tower.apex_tier + 1
 					var next_evo: Dictionary = _selected_tower.get_next_apex_cfg()
@@ -3631,7 +3644,7 @@ func _refresh_selection_panel() -> void:
 						combine_button.text = ("T4 %s ($%d)" % [evo_name, evo_cost]) if compact_2col else ("Evolve T4: %s ($%d)" % [evo_name, evo_cost])
 						combine_button.modulate = Color(1.0, 0.92, 0.42) if can_evo else Color(1.0, 0.65, 0.65)
 					else:
-						combine_button.text = ("★T5 %s ($%d)" % [evo_name, evo_cost]) if compact_2col else ("★ APEX T5: %s ($%d)" % [evo_name, evo_cost])
+						combine_button.text = ("*T5 %s ($%d)" % [evo_name, evo_cost]) if compact_2col else ("* APEX T5: %s ($%d)" % [evo_name, evo_cost])
 						combine_button.modulate = Color(0.48, 0.98, 1.0) if can_evo else Color(1.0, 0.65, 0.65)
 					combine_button.disabled = not can_evo
 					_set_button_description(combine_button, "%s ($%d): %s" % [evo_name, evo_cost, str(next_evo.get("desc", ""))])
@@ -3719,7 +3732,7 @@ func _refresh_research_panel() -> void:
 			var lid: int = idx + 1
 			var lcfg: Dictionary = Balance.LEVELS[lid]
 			var is_active: bool = (sel_map == lid)
-			var cleared_tag: String = " [★]" if bool(GameState.level_medals.get(lid, {}).get("cleared", false)) else ""
+			var cleared_tag: String = " [*]" if bool(GameState.level_medals.get(lid, {}).get("cleared", false)) else ""
 			var bw: int = GameState.get_level_best_wave(lid)
 			var best_tag: String = (" | Best W%d" % bw) if bw > 0 else " | Goal W40"
 			sbtn.text = "%s%s\n(%s%s)" % [lcfg["short_name"], cleared_tag, str(short_zone_tags.get(lid, lcfg["zone_type"])), best_tag]
@@ -3800,11 +3813,11 @@ func _refresh_charge_button() -> void:
 		var ncost: int = int(Balance.CITADEL_STAGES[nxt_s]["cost"])
 		var nname: String = "TIME GOD S3" if nxt_s >= 3 else ("CITADEL S%d" % nxt_s)
 		if can_asc:
-			charge_button.text = "★ READY: %s (%s)!\nTap to Ascend + Sacrifices" % [nname, _fmt_cash_short(ncost)]
+			charge_button.text = "* READY: %s (%s)!\nTap to Ascend + Sacrifices" % [nname, _fmt_cash_short(ncost)]
 		else:
-			charge_button.text = "★ %s (%s / %s)\nAbilities & Citadel" % [nname, _fmt_cash_short(money_now), _fmt_cash_short(ncost)]
+			charge_button.text = "* %s (%s / %s)\nAbilities & Citadel" % [nname, _fmt_cash_short(money_now), _fmt_cash_short(ncost)]
 	else:
-		charge_button.text = "★ TIME GOD MAX\nUpgrade Time Abilities"
+		charge_button.text = "* TIME GOD MAX\nUpgrade Time Abilities"
 	charge_button.disabled = GameState.mission.is_over
 	if can_asc:
 		charge_button.modulate = Color(1.0, 0.94, 0.44)
@@ -3892,7 +3905,7 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 	elif tower_type == "annihilator":
 		desc = "$%d %s Anti-Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "relay":
-		desc = "$%d %s Support Aura (Rate/Dmg/Rng + Camo@L2) — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s Aura: +Spd/+Dmg/+Rng & Camo — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	else:
 		desc = "$%d %s Piercing 180%% Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	_set_button_description(btn, desc)
@@ -4049,7 +4062,7 @@ func _on_event_logged(message: String) -> void:
 	if message.contains("Combined into") or message.contains("COMBINED:") or message.contains("MERGED:"):
 		trigger_guide_beat("first_combine")
 		show_chrono_comms("combine", true)
-	elif message.begins_with("★ APEX T5"):
+	elif message.begins_with("* APEX T5"):
 		show_chrono_comms("apex_t5", true)
 	elif message.begins_with("TIER 4 EVOLVED"):
 		show_chrono_comms("apex_t4", true)
@@ -4412,17 +4425,23 @@ func _refresh_enemy_inspector() -> void:
 func _on_pad_selected(pad_idx: int) -> void:
 	_selected_pad_idx = pad_idx
 	_selected_tower = null
+	_hovered_button = null
+	_tapped_info_button = null
 	_sell_confirm_armed = false
 	_refresh_selection_panel()
+	_refresh_hover_info()
 
 
 func _on_tower_selected(tower: TowerUnit) -> void:
 	_selected_tower = tower
 	_selected_pad_idx = tower.pad_index
+	_hovered_button = null
+	_tapped_info_button = null
 	_sell_confirm_armed = false
 	if _right_scroll != null:
 		_right_scroll.scroll_vertical = 0
 	_refresh_selection_panel()
+	_refresh_hover_info()
 
 
 func _toggle_debug_panel() -> void:
@@ -4638,20 +4657,33 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 			lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if build_buttons_grid != null:
 		build_buttons_grid.columns = 2 if (is_port or is_wide) else 1
-		build_buttons_grid.add_theme_constant_override("h_separation", 12 if is_port else (8 if is_wide else 6))
-		build_buttons_grid.add_theme_constant_override("v_separation", 10 if is_port else (6 if is_wide else 4))
+		build_buttons_grid.add_theme_constant_override("h_separation", 16 if is_port else (8 if is_wide else 6))
+		build_buttons_grid.add_theme_constant_override("v_separation", 16 if is_port else (6 if is_wide else 4))
 	if tower_buttons_grid != null:
 		tower_buttons_grid.columns = 2 if (is_port or is_wide) else 1
-		tower_buttons_grid.add_theme_constant_override("h_separation", 12 if is_port else (8 if is_wide else 6))
-		tower_buttons_grid.add_theme_constant_override("v_separation", 10 if is_port else (6 if is_wide else 4))
+		tower_buttons_grid.add_theme_constant_override("h_separation", 16 if is_port else (8 if is_wide else 6))
+		tower_buttons_grid.add_theme_constant_override("v_separation", 16 if is_port else (6 if is_wide else 4))
 	if bottom_actions_grid != null:
 		bottom_actions_grid.columns = 3 if is_port else 6
-		bottom_actions_grid.add_theme_constant_override("h_separation", 12 if is_port else 8)
-		bottom_actions_grid.add_theme_constant_override("v_separation", 10 if is_port else 6)
+		bottom_actions_grid.add_theme_constant_override("h_separation", 14 if is_port else 8)
+		bottom_actions_grid.add_theme_constant_override("v_separation", 14 if is_port else 6)
+	var right_main_vb := get_node_or_null("RightPanel/Margin/VBox") as VBoxContainer
+	if right_main_vb != null:
+		right_main_vb.add_theme_constant_override("separation", 12 if is_port else 4)
+	var content_vb := get_node_or_null("RightPanel/Margin/VBox/Scroll/ContentVBox") as VBoxContainer
+	if content_vb != null:
+		content_vb.add_theme_constant_override("separation", 16 if is_port else 6)
 
-	var shop_btn_h: float = 88.0 if is_port else (48.0 if is_wide else 28.0)
-	var shop_btn_fs: int = 22 if is_port else (14 if is_wide else 11)
-	var shop_lbl_fs: int = 21 if is_port else (13 if is_wide else 11)
+	var is_two_col_shop: bool = (is_port or is_wide)
+	if build_recipes_button != null:
+		build_recipes_button.text = "28 Combos / T5" if is_two_col_shop else "28 Combos & Apex Overdrives..."
+	for bgrid_btn in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, build_recipes_button]:
+		if bgrid_btn != null:
+			bgrid_btn.clip_text = is_two_col_shop
+
+	var shop_btn_h: float = 116.0 if is_port else (48.0 if is_wide else 28.0)
+	var shop_btn_fs: int = 23 if is_port else (14 if is_wide else 11)
+	var shop_lbl_fs: int = 22 if is_port else (13 if is_wide else 11)
 	for sb in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, build_recipes_button, target_mode_button, upg_dmg_button, upg_rng_button, upg_spd_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
 		if sb != null:
 			sb.custom_minimum_size.y = shop_btn_h
@@ -4661,12 +4693,12 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 			sl.add_theme_font_size_override("font_size", shop_lbl_fs)
 	var meta_hint := get_node_or_null("RightPanel/Margin/VBox/Scroll/ContentVBox/MetaHintLabel") as Label
 	if meta_hint != null:
-		meta_hint.add_theme_font_size_override("font_size", 18 if is_port else 10)
-	hover_info_panel.custom_minimum_size.y = 96.0 if is_port else (44.0 if is_wide else 44.0)
+		meta_hint.add_theme_font_size_override("font_size", 19 if is_port else 10)
+	hover_info_panel.custom_minimum_size.y = 124.0 if is_port else 56.0
 	var hclip := hover_info_panel.get_node_or_null("HoverMargin/HoverClip") as Control
 	if hclip != null:
-		hclip.custom_minimum_size.y = 82.0 if is_port else (34.0 if is_wide else 34.0)
-	hover_info_label.add_theme_font_size_override("font_size", 20 if is_port else (12 if is_wide else 11))
+		hclip.custom_minimum_size.y = 108.0 if is_port else 46.0
+	hover_info_label.add_theme_font_size_override("font_size", 22 if is_port else (12 if is_wide else 11))
 
 	# BottomBar labels & Surge bar
 	var bot_lbl_fs: int = 19 if is_port else (13 if is_wide else 12)
@@ -4677,10 +4709,10 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	surge_bar.custom_minimum_size = Vector2(210.0 if is_port else 320.0, 30.0 if is_port else (16.0 if is_wide else 22.0))
 	var bot_vbox_erg := get_node_or_null("BottomBar/VBox") as VBoxContainer
 	if bot_vbox_erg != null:
-		bot_vbox_erg.add_theme_constant_override("separation", 6 if is_port else (3 if is_wide else 6))
+		bot_vbox_erg.add_theme_constant_override("separation", 8 if is_port else (3 if is_wide else 6))
 
 	# Overlays typography (GuidePanel full-screen interposing layout is styled directly in _position_guide_panel)
-	for ov in [start_menu_overlay, pause_overlay, between_levels_overlay, end_overlay, recipes_overlay, analytics_overlay]:
+	for ov in [start_menu_overlay, pause_overlay, between_levels_overlay, end_overlay, recipes_overlay, analytics_overlay, citadel_overlay]:
 		_scale_overlay_typography(ov, is_port)
 
 
@@ -4930,7 +4962,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 	var safe_top: float = maxf(36.0, float(hw_safe_p["top"]))
 	var safe_bot: float = maxf(20.0, float(hw_safe_p["bottom"]))
 	var p_top_h: float = 160.0
-	var p_bot_h: float = 376.0
+	var p_bot_h: float = 436.0
 	_apply_bar_safe_margins(top_bar, maxf(10.0, maxf(float(hw_safe_p["left"]), float(hw_safe_p["right"]))))
 	_apply_bar_safe_margins(bottom_bar, maxf(10.0, maxf(float(hw_safe_p["left"]), float(hw_safe_p["right"]))))
 
@@ -4946,11 +4978,11 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		map_ref.set_viewport_margins(0.0, 0.0)
 		map_ref.set_base_layout(Rect2(0.0, safe_top + p_top_h, vp_size.x, map_h), Vector2(map_x, safe_top + p_top_h), p_scale)
 	if zoom_bar != null:
-		_place_overlay_exact(zoom_bar, Vector2(vp_size.x - 252.0, safe_top + p_top_h + 8.0), Vector2(240.0, 62.0))
+		_place_overlay_exact(zoom_bar, Vector2(vp_size.x - 242.0, safe_top + p_top_h + 4.0), Vector2(232.0, 46.0))
 		for zb in [zoom_out_button, zoom_reset_button, zoom_in_button]:
 			if zb != null:
-				zb.custom_minimum_size = Vector2(64.0, 52.0)
-				zb.add_theme_font_size_override("font_size", 20)
+				zb.custom_minimum_size = Vector2(60.0, 38.0)
+				zb.add_theme_font_size_override("font_size", 18)
 	if wave_intel_button != null:
 		wave_intel_button.custom_minimum_size = Vector2(190.0, 44.0)
 		wave_intel_button.add_theme_font_size_override("font_size", 18)
@@ -4959,7 +4991,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_refresh_wave_intel_card()
 
 	bottom_bar.position = Vector2(0.0, bot_y)
-	_set_bottom_button_widths(1.0, 108.0, 20, true)
+	_set_bottom_button_widths(1.0, 134.0, 22, true)
 	bottom_bar.size = Vector2(vp_size.x, p_bot_h)
 
 	var rp_top: float = safe_top + p_top_h + map_h
@@ -5096,7 +5128,7 @@ func _present_guide_beat(beat_id: String, title_txt: String, body_txt: String, m
 	_current_guide_beat = beat_id
 	prompt_banner.visible = false
 	if guide_tag_label != null:
-		guide_tag_label.text = "◀  CHRONO-COMMANDER VEX  //  WELCOME BRIEFING" if beat_id == "startup" else "◀  INCOMING CHRONO-TRANSMISSION  //  COMBAT PAUSED"
+		guide_tag_label.text = ">>  CHRONO-COMMANDER VEX  //  WELCOME BRIEFING" if beat_id == "startup" else ">>  INCOMING CHRONO-TRANSMISSION  //  COMBAT PAUSED"
 	guide_title_label.text = title_txt
 	guide_body_label.text = body_txt
 	guide_ack_button.text = ack_txt
@@ -5140,7 +5172,7 @@ func _check_teaching_prompt() -> void:
 	elif w == 2 and st == WaveManager.State.BUILD:
 		beat_id = "w2_build"
 		title_txt = "VEX (3/8)  —  UPGRADE, FUSE & APEX!"
-		body_txt = "Nice work! Upgrade your base towers first — once 2 towers share 3+ upgrade ranks, FUSE them into 1 of 21 powerhouse Combos, then save up for game-changing Tier-4 Perks & Tier-5 APEX OVERDRIVE!"
+		body_txt = "Nice work! Upgrade your base towers first — once 2 towers share 3+ upgrade ranks, FUSE them into 1 of 28 powerhouse Combos, then save up for game-changing Tier-4 Perks & Tier-5 APEX OVERDRIVE!"
 		mood = "excited"
 	elif w == 2 and st == WaveManager.State.SPAWNING:
 		beat_id = "w2_combat"
@@ -5166,7 +5198,7 @@ func _check_teaching_prompt() -> void:
 	elif w == 6 and st == WaveManager.State.BUILD:
 		beat_id = "w6_build"
 		title_txt = "VEX (8/8)  —  AWAKEN THE CHRONO-CITADEL!"
-		body_txt = "Final lesson: Clear Wave 40 for your Sector Medal, then keep pushing Endless Freeplay! Save up with Temporal Banks to awaken your Base itself through Stages 1-3 — even sacrificing towers to forge the ★ TRUE CHRONO-SINGULARITY!"
+		body_txt = "Final lesson: Clear Wave 40 for your Sector Medal, then keep pushing Endless Freeplay! Save up with Temporal Banks to awaken your Base itself through Stages 1-3 — even sacrificing towers to forge the * TRUE CHRONO-SINGULARITY!"
 		mood = "proud"
 	elif w == 10 and st == WaveManager.State.BUILD:
 		trigger_guide_beat("first_boss")
@@ -5269,7 +5301,7 @@ func _on_mission_ended(outcome: String, reason: String) -> void:
 	_reapply_overlay_bounds()
 	call_deferred("_reapply_overlay_bounds")
 	if outcome == "won":
-		end_title_label.text = "★ SECTOR MILESTONE CLEARED (WAVE 40)!"
+		end_title_label.text = "* SECTOR MILESTONE CLEARED (WAVE 40)!"
 	else:
 		end_title_label.text = "DEFEAT - CITADEL LOST (WAVE %d)" % GameState.mission.wave_number
 
@@ -5286,7 +5318,7 @@ func _on_mission_ended(outcome: String, reason: String) -> void:
 				cleared_ms.append("W%d %s" % [mw, str(Balance.ENDLESS_MILESTONES[mw]["title"])])
 		endless_hint = ("Endless Badges Earned: " + ", ".join(cleared_ms)) if not cleared_ms.is_empty() else "Next Endless Milestone: Wave 45 (+15 Bonus Research!)"
 	end_stats_label.text = "\n".join([
-		"★ PERFORMANCE REVIEW: %s" % str(review.get("badge", "")),
+		"* PERFORMANCE REVIEW: %s" % str(review.get("badge", "")),
 		str(review.get("note", "")),
 		"",
 		reason,

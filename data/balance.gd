@@ -1848,7 +1848,7 @@ const CITADEL_STAGES: Dictionary = {
 		"desc": "Global Orbital Chrono-Lance, +15% global tower speed, +5 Lives + absorbs optional Tower Sacrifices!",
 	},
 	3: {
-		"name": "★ True Chrono-Singularity",
+		"name": "* True Chrono-Singularity",
 		"cost": 18000,
 		"heal_lives": 20,
 		"global_speed_bonus": 0.30,

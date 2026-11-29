@@ -71,6 +71,57 @@ static func apply_right_button_theme(btn: Button, accent: Color = Color(0.36, 0.
 	btn.add_theme_color_override("font_disabled_color", Color(0.68, 0.56, 0.58))
 
 
+static var _checkbox_icon_cache: Dictionary = {}
+
+
+static func _make_checkbox_icon(checked: bool, accent: Color) -> ImageTexture:
+	var key: String = "%s_%s" % ["on" if checked else "off", accent.to_html(false)]
+	if _checkbox_icon_cache.has(key):
+		return _checkbox_icon_cache[key]
+	var sz: int = 18
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var bg_col: Color = accent.darkened(0.28) if checked else Color(0.08, 0.12, 0.19, 0.98)
+	var border_col: Color = accent.lightened(0.25) if checked else accent
+	for y in range(1, sz - 1):
+		for x in range(1, sz - 1):
+			var is_border: bool = (x <= 2 or x >= sz - 3 or y <= 2 or y >= sz - 3)
+			img.set_pixel(x, y, border_col if is_border else bg_col)
+	if checked:
+		# Crisp 2px white checkmark inside the 18x18 box
+		var pts: Array[Vector2i] = [
+			Vector2i(4, 9), Vector2i(5, 10), Vector2i(6, 11), Vector2i(7, 12),
+			Vector2i(8, 11), Vector2i(9, 10), Vector2i(10, 9), Vector2i(11, 8),
+			Vector2i(12, 7), Vector2i(13, 6),
+		]
+		for p in pts:
+			for dy in range(2):
+				for dx in range(2):
+					var px: int = p.x + dx
+					var py: int = p.y + dy
+					if px >= 3 and px < sz - 3 and py >= 3 and py < sz - 3:
+						img.set_pixel(px, py, Color.WHITE)
+	var tex := ImageTexture.create_from_image(img)
+	_checkbox_icon_cache[key] = tex
+	return tex
+
+
+static func style_checkbox(cb: CheckBox, accent: Color = Color(0.42, 0.86, 1.0)) -> void:
+	if cb == null:
+		return
+	var off_tex: ImageTexture = _make_checkbox_icon(false, accent)
+	var on_tex: ImageTexture = _make_checkbox_icon(true, accent)
+	cb.add_theme_icon_override("unchecked", off_tex)
+	cb.add_theme_icon_override("checked", on_tex)
+	cb.add_theme_icon_override("unchecked_disabled", off_tex)
+	cb.add_theme_icon_override("checked_disabled", on_tex)
+	cb.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	cb.add_theme_color_override("font_hover_color", Color.WHITE)
+	cb.add_theme_color_override("font_pressed_color", accent.lightened(0.35))
+	cb.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	cb.add_theme_constant_override("h_separation", 6)
+
+
 static func create_icon(kind: String) -> ImageTexture:
 	var sprite_badge: ImageTexture = SpriteLibrary.get_ui_badge_icon(kind, 34)
 	if sprite_badge != null:

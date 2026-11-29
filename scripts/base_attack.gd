@@ -5,7 +5,7 @@ class_name BaseAttackManager
 ## Replaces legacy Hive Destroyer with the 3-Stage Awakened Player Citadel:
 ##   - Stage 1 ($1,500): Fortified Citadel — Twin Point-Defense Pulse Cannons (240px) + +3 Lives
 ##   - Stage 2 ($6,500 + Opt-In Tower Sacrifices): Chrono-Dreadnought — Global Orbital Lance + +15% Global Speed + Grafted Weapons
-##   - Stage 3 ($18,000 + Opt-In Tower Sacrifices): ★ True Chrono-Singularity ("Time God") — 2.2x Power, +30% Global Speed, Hyper-Apex Grafts & 10s Singularity Pulse!
+##   - Stage 3 ($18,000 + Opt-In Tower Sacrifices): * True Chrono-Singularity ("Time God") — 2.2x Power, +30% Global Speed, Hyper-Apex Grafts & 10s Singularity Pulse!
 
 signal charge_started
 signal base_attack_fired(damage: int, remaining_enemy_hp: int)
@@ -177,7 +177,7 @@ func step_base_attack(delta: float) -> void:
 					foe.suppress_regen(2.2)
 			chrono_cooldown = 1.6
 
-	# 7) Stage 3 ★ True Chrono-Singularity Pulse every 10s (Pushback 12% + <15% Boss Execute!)
+	# 7) Stage 3 * True Chrono-Singularity Pulse every 10s (Pushback 12% + <15% Boss Execute!)
 	if stage >= 3:
 		pulse_cooldown = maxf(0.0, pulse_cooldown - delta)
 		if pulse_cooldown <= 0.0:

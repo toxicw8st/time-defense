@@ -2722,7 +2722,7 @@ func _draw_player_base(font: Font) -> void:
 			var scol: Color = sac_cols[sk]
 			draw_circle(sp, 5.2 if c_stage >= 3 else 4.0, scol)
 			draw_circle(sp, 2.2, Color.WHITE)
-		# Stage 3 ★ True Chrono-Singularity crackling golden lightning arcs!
+		# Stage 3 * True Chrono-Singularity crackling golden lightning arcs!
 		if c_stage >= 3:
 			for b_i in range(6):
 				var b_ang: float = float(b_i) * TAU / 6.0 + visual_time * 1.6
@@ -2762,7 +2762,7 @@ func _draw_player_base(font: Font) -> void:
 		draw_rect(c_box, Color(1.0, 0.28, 0.28), false, 1.2)
 		draw_string(font, c_box.position + Vector2(5.0, 11.0), "CRITICAL %d HP" % int(pb_state["lives"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.75, 0.75))
 	else:
-		var b_lbl: String = "★ TIME GOD" if c_stage >= 3 else ("CITADEL S%d" % c_stage if c_stage >= 1 else "CITADEL")
+		var b_lbl: String = "* TIME GOD" if c_stage >= 3 else ("CITADEL S%d" % c_stage if c_stage >= 1 else "CITADEL")
 		var bw_b: float = 76.0 if c_stage >= 2 else 58.0
 		draw_rect(Rect2(pb_pos + Vector2(-bw_b * 0.5, -50.0), Vector2(bw_b, 14.0)), Color(0.05, 0.09, 0.16, 0.90))
 		draw_rect(Rect2(pb_pos + Vector2(-bw_b * 0.5, -50.0), Vector2(bw_b, 14.0)), life_arc_col, false, 1.0)

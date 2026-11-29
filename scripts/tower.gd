@@ -352,7 +352,7 @@ func start_apex_evolution() -> bool:
 
 func _celebrate_apex_unlock(evo_cfg: Dictionary) -> void:
 	var evo_name: String = str(evo_cfg.get("name", "Evolution"))
-	var prefix: String = "★ APEX T5" if apex_tier >= 2 else "TIER 4 EVOLVED"
+	var prefix: String = "* APEX T5" if apex_tier >= 2 else "TIER 4 EVOLVED"
 	if SfxManager != null:
 		SfxManager.play("combine")
 	GameState.event_logged.emit("%s: %s (%s)!" % [prefix, evo_name, Balance.TOWERS[tower_type]["name"]])
@@ -1296,7 +1296,7 @@ func _draw() -> void:
 	var s_lvl: int = int(levels["fire_rate"])
 	var total_lvl: int = d_lvl + r_lvl + s_lvl
 	if apex_tier >= 1:
-		var badge_txt: String = "★T5" if apex_tier >= 2 else "T4"
+		var badge_txt: String = "*T5" if apex_tier >= 2 else "T4"
 		var badge_col := Color(0.45, 0.98, 1.0) if apex_tier >= 2 else Color(1.0, 0.88, 0.34)
 		draw_rect(Rect2(Vector2(-18, -26), Vector2(26, 12)), Color(0.05, 0.08, 0.14, 0.94))
 		draw_rect(Rect2(Vector2(-18, -26), Vector2(26, 12)), badge_col, false, 1.2)

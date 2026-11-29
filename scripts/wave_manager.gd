@@ -245,8 +245,8 @@ func _complete_current_wave() -> void:
 					SfxManager.play("combine")
 				if map_ref != null:
 					map_ref.spawn_apex_shockwave(map_ref.active_player_base_pos, Color(1.0, 0.88, 0.34), 220.0, 0.80)
-					map_ref.spawn_floater(map_ref.active_player_base_pos + Vector2(-90.0, -56.0), "★ W%d %s! +%dR +$%d" % [wave_num, ms_title.to_upper(), ms_r, ms_c], Color(1.0, 0.90, 0.36))
-				GameState.event_logged.emit("★ ENDLESS MILESTONE W%d (%s): +%d Bonus Meta-Research & +$%d!" % [wave_num, ms_title, ms_r, ms_c])
+					map_ref.spawn_floater(map_ref.active_player_base_pos + Vector2(-90.0, -56.0), "* W%d %s! +%dR +$%d" % [wave_num, ms_title.to_upper(), ms_r, ms_c], Color(1.0, 0.90, 0.36))
+				GameState.event_logged.emit("* ENDLESS MILESTONE W%d (%s): +%d Bonus Meta-Research & +$%d!" % [wave_num, ms_title, ms_r, ms_c])
 		GameState.mission.stats["waves_completed"] += 1
 		GameState.economy_changed.emit()
 
