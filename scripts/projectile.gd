@@ -36,6 +36,8 @@ var shell_slag_nova_dmg: float = 0.0
 var shell_shred_max: int = 0
 var shell_reveals_cloaked: bool = false
 var shell_anti_regen: bool = false
+var shell_flare_mark_pct: float = 0.0
+var shell_flare_mark_dur: float = 4.5
 var source_tower_ref: WeakRef = null
 
 # Chrono status bubble fields
@@ -85,6 +87,8 @@ func reset_for_pool(p_map: GameMap = null) -> void:
 	shell_shred_max = 0
 	shell_reveals_cloaked = false
 	shell_anti_regen = false
+	shell_flare_mark_pct = 0.0
+	shell_flare_mark_dur = 4.5
 	source_tower_ref = null
 	bubble_radius = 42.0
 	bubble_slow_pct = 0.30
@@ -184,13 +188,17 @@ func configure_apex_mortar_extras(
 	p_slag_nova: float = 0.0,
 	p_shred_max: int = 0,
 	p_reveals_cloaked: bool = false,
-	p_anti_regen: bool = false
+	p_anti_regen: bool = false,
+	p_flare_mark_pct: float = 0.0,
+	p_flare_mark_dur: float = 4.5
 ) -> void:
 	shell_stun_duration = p_stun_dur
 	shell_slag_nova_dmg = p_slag_nova
 	shell_shred_max = p_shred_max
 	shell_reveals_cloaked = p_reveals_cloaked
 	shell_anti_regen = p_anti_regen
+	shell_flare_mark_pct = p_flare_mark_pct
+	shell_flare_mark_dur = p_flare_mark_dur
 
 
 func configure_apex_bubble_extras(p_pull_px_per_sec: float = 0.0, p_anti_regen: bool = false) -> void:
@@ -332,11 +340,11 @@ func _detonate() -> void:
 				if damage > 0.0:
 					if direct_primary_only:
 						if enemy == center_target:
-							enemy.take_damage(damage, damage_type, src_t)
+							enemy.take_damage(damage, damage_type, src_t, false)
 					else:
-						enemy.take_damage(damage * falloff, damage_type, src_t)
+						enemy.take_damage(damage * falloff, damage_type, src_t, true)
 				if secondary_damage > 0.0 and enemy.is_alive():
-					enemy.take_damage(secondary_damage * falloff, secondary_damage_type, src_t)
+					enemy.take_damage(secondary_damage * falloff, secondary_damage_type, src_t, true)
 				if enemy.is_alive():
 					if shell_slow_pct > 0.0:
 						enemy.apply_time_hit(shell_slow_pct, shell_slow_dur, shell_decay_flat, 2, src_t)
@@ -348,6 +356,8 @@ func _detonate() -> void:
 						enemy.reveal_cloak(4.5)
 					if shell_anti_regen:
 						enemy.suppress_regen(2.8)
+					if shell_flare_mark_pct > 0.0:
+						enemy.apply_splash_mark(shell_flare_mark_pct, shell_flare_mark_dur)
 		if mirv_subshells > 0:
 			for i in range(mirv_subshells):
 				var angle: float = (TAU / float(mirv_subshells)) * float(i) + 0.35

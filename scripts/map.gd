@@ -108,6 +108,7 @@ var apex_shockwaves: Array[Dictionary] = []
 var death_bursts: Array[Dictionary] = []
 var citadel_beams: Array[Dictionary] = []
 var rewind_trails: Array[Dictionary] = []
+var active_relay_links: Array[Dictionary] = []
 var economy_ref: Node = null
 var extra_left_margin: float = 0.0
 var extra_right_margin: float = 0.0
@@ -395,7 +396,7 @@ func clamp_point_to_zone(local_pos: Vector2, zone_idx: int) -> Vector2:
 func evaluate_drop_position(local_pos: Vector2, incoming_tower_type: String = "") -> Dictionary:
 	var eff_in_type: String = incoming_tower_type if incoming_tower_type != "" else (drag_tower_type if drag_tower_type != "" else pending_build_type)
 	if eff_in_type != "" and Balance.BASE_TOWER_KEYS.has(eff_in_type):
-		var target_t: TowerUnit = _find_tower_at(local_pos, 40.0)
+		var target_t: TowerUnit = _find_tower_at(local_pos, 28.0)
 		if target_t != null and target_t.can_combine():
 			var combo_key: String = Balance.get_combo_key(target_t.tower_type, eff_in_type)
 			if Balance.TOWERS.has(combo_key):
@@ -1228,6 +1229,7 @@ func build_tower_on_pad(pad_idx: int, tower_type: String) -> TowerUnit:
 	next_tower_id += 1
 	pad_occupancy[pad_idx] = tower
 	placed_towers.append(tower)
+	recompute_support_auras()
 	preview_tower_type = ""
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_build(tower_type, cost, get_zone_label_for_pad(pad_idx))
@@ -1258,6 +1260,7 @@ func build_tower_in_zone(drop_pos: Vector2, tower_type: String, zone_idx: int = 
 	if assigned_pad >= 0 and assigned_pad < pad_occupancy.size() and pad_occupancy[assigned_pad] == null:
 		pad_occupancy[assigned_pad] = tower
 	placed_towers.append(tower)
+	recompute_support_auras()
 	preview_tower_type = ""
 	selected_zone_index = zone_idx
 	if AnalyticsManager != null:
@@ -1402,6 +1405,7 @@ func combine_tower_with_shop(target_tower: TowerUnit, shop_type: String) -> Towe
 	var b_time: float = Balance.get_merge_build_time(prev_type_a, shop_type)
 	cancel_combine_partner_pick()
 	target_tower.transform_to_combo(combo_key, cost, target_tower.levels.duplicate(), b_time)
+	recompute_support_auras()
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_combine(prev_type_a, shop_type, combo_key, cost, target_tower.total_spent, "drag_shop")
 	select_tower_unit(target_tower)
@@ -1457,6 +1461,7 @@ func combine_two_towers(tower_a: TowerUnit, tower_b: TowerUnit) -> TowerUnit:
 	var b_time: float = Balance.get_merge_build_time(prev_a, prev_b)
 	cancel_combine_partner_pick()
 	tower_a.transform_to_combo(combo_key, added_spent, merged_levels, b_time)
+	recompute_support_auras()
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_combine(prev_a, prev_b, combo_key, surcharge, tower_a.total_spent, "two_tower")
 	select_tower_unit(tower_a)
@@ -1488,12 +1493,76 @@ func sell_tower(tower: TowerUnit) -> int:
 	if selected_tower == tower:
 		selected_tower = null
 	tower.queue_free()
+	recompute_support_auras()
 	if pad_idx >= 0:
 		select_pad(pad_idx)
 	else:
 		clear_selection()
 	queue_redraw()
 	return refund
+
+
+## Zero-cost event-driven Command Relay Aura Engine!
+## Called ONLY when a tower is built, upgraded, combined, evolved, sold, or absorbed.
+## Anti-cheese rules:
+## 1) Strict HIGHEST-ONLY per stat across overlapping Relays (NEVER additive stacking!)
+## 2) Pure support Relays (relay, relay+relay) NEVER buff each other and no tower buffs itself!
+func recompute_support_auras() -> void:
+	active_relay_links.clear()
+	var towers: Array[TowerUnit] = get_all_towers()
+	for t in towers:
+		t.reset_aura_buffs()
+	for relay in towers:
+		if not relay.is_built or relay.current_job != null or not relay.is_relay_tower():
+			continue
+		var aura: Dictionary = relay.get_provided_aura()
+		if aura.is_empty():
+			continue
+		var rad: float = relay.get_effective_aura_radius()
+		var rad_sq: float = rad * rad
+		for target_t in towers:
+			if target_t == relay or target_t.is_pure_support_tower():
+				continue
+			if relay.position.distance_squared_to(target_t.position) <= rad_sq:
+				target_t.aura_rate_bonus = maxf(target_t.aura_rate_bonus, float(aura["rate"]))
+				target_t.aura_dmg_bonus = maxf(target_t.aura_dmg_bonus, float(aura["dmg"]))
+				target_t.aura_range_bonus = maxf(target_t.aura_range_bonus, float(aura["range"]))
+				target_t.aura_splash_bonus = maxf(target_t.aura_splash_bonus, float(aura["splash"]))
+				target_t.aura_discount_pct = maxf(target_t.aura_discount_pct, float(aura["discount"]))
+				target_t.aura_bounty_bonus = maxf(target_t.aura_bounty_bonus, float(aura["bounty_bonus"]))
+				target_t.aura_boss_dmg_bonus = maxf(target_t.aura_boss_dmg_bonus, float(aura["boss_dmg_bonus"]))
+				target_t.aura_execute_hp_pct = maxf(target_t.aura_execute_hp_pct, float(aura["execute_hp_pct"]))
+				target_t.aura_armor_pen_pct = maxf(target_t.aura_armor_pen_pct, float(aura["armor_pen_pct"]))
+				target_t.aura_laser_echo_pct = maxf(target_t.aura_laser_echo_pct, float(aura["laser_echo_pct"]))
+				if bool(aura["camo"]):
+					target_t.aura_camo_grant = true
+				if bool(aura["strip_shield"]):
+					target_t.aura_strip_shield = true
+				if bool(aura["adaptive_mib"]):
+					target_t.aura_adaptive_mib = true
+				if bool(aura["armor_crack"]):
+					target_t.aura_armor_crack = true
+				if bool(aura["ignore_reflective"]):
+					target_t.aura_ignore_reflective = true
+				target_t.aura_source_count += 1
+				active_relay_links.append({
+					"source": relay,
+					"target": target_t,
+					"is_nexus": (relay.tower_type == "relay+relay"),
+				})
+	for t in towers:
+		t.queue_redraw()
+	queue_redraw()
+
+
+func get_relay_linked_count(relay_tower: TowerUnit) -> int:
+	if relay_tower == null or not is_instance_valid(relay_tower):
+		return 0
+	var cnt: int = 0
+	for lnk in active_relay_links:
+		if lnk["source"] == relay_tower:
+			cnt += 1
+	return cnt
 
 
 func get_all_towers() -> Array[TowerUnit]:
@@ -1766,6 +1835,7 @@ func absorb_tower_into_citadel(tower: TowerUnit) -> void:
 		selected_tower = null
 		clear_selection()
 	tower.queue_free()
+	recompute_support_auras()
 	queue_redraw()
 
 
@@ -1778,7 +1848,10 @@ func _on_unit_died(enemy: EnemyUnit) -> void:
 	if prog_pct >= 84.0 and not enemy.is_split_child:
 		GameState.event_logged.emit("Close call! %s neutralized at %d%% path!" % [str(Balance.ENEMIES.get(enemy.enemy_type, {}).get("name", enemy.enemy_type)), int(round(prog_pct))])
 	var is_replay: bool = GameState.mission.replay_count_this_wave > 0
-	GameState.award_kill_earnings(enemy.enemy_type, enemy.money_on_kill, enemy.research_on_kill, enemy.global_position, is_replay)
+	var payout_money: int = enemy.money_on_kill
+	if enemy.last_killer_bounty_bonus > 0.001:
+		payout_money = maxi(payout_money + 1, int(round(float(payout_money) * (1.0 + enemy.last_killer_bounty_bonus))))
+	GameState.award_kill_earnings(enemy.enemy_type, payout_money, enemy.research_on_kill, enemy.global_position, is_replay)
 
 	# Brood Carrier nested splitter (BTD5 MOAB-style death burst!)
 	if enemy.enemy_type == "carrier" and enemy_path != null and enemy_path.curve != null:
@@ -1851,6 +1924,7 @@ func clear_all_enemies() -> void:
 
 
 func clear_all_towers() -> void:
+	active_relay_links.clear()
 	placed_towers.clear()
 	if towers_container != null:
 		for child in towers_container.get_children():
@@ -2265,6 +2339,19 @@ func _draw() -> void:
 				draw_circle(center, min_r, Color(1.0, 0.35, 0.35, 0.08))
 				draw_arc(center, min_r, 0.0, TAU, 32, Color(1.0, 0.45, 0.45, 0.75), 1.5)
 			if drag_tower_type != "":
+				# Live Relay Tether Preview when dragging a Command Relay or Relay combo!
+				var is_prev_relay: bool = bool(cfg.get("is_relay", false))
+				if is_prev_relay:
+					var p_aura_r: float = float(cfg.get("aura_radius", cfg.get("range", 95.0))) * GameState.get_tower_range_research_multiplier()
+					var p_r2: float = p_aura_r * p_aura_r
+					var link_col := Color(1.0, 0.88, 0.36, 0.85) if preview_key == "relay+relay" else Color(0.32, 0.98, 0.88, 0.85)
+					for cand_t in get_all_towers():
+						if cand_t == drag_merge_target or cand_t.is_pure_support_tower():
+							continue
+						if center.distance_squared_to(cand_t.position) <= p_r2:
+							draw_line(center, cand_t.position, Color(link_col.r, link_col.g, link_col.b, 0.25), 5.0)
+							draw_line(center, cand_t.position, link_col, 1.8)
+							draw_arc(cand_t.position, 21.0, 0.0, TAU, 20, link_col, 2.0)
 				var ghost_tex: Texture2D = SpriteLibrary.get_tower_texture(preview_key)
 				if ghost_tex != null:
 					var g_meta: Dictionary = SpriteLibrary.get_tower_meta(preview_key)
@@ -2279,6 +2366,26 @@ func _draw() -> void:
 				draw_rect(Rect2(center + Vector2(-box_w * 0.5, -36.0), Vector2(box_w, 16.0)), Color(0.05, 0.08, 0.14, 0.94))
 				draw_rect(Rect2(center + Vector2(-box_w * 0.5, -36.0), Vector2(box_w, 16.0)), ring_stroke, false, 1.2)
 				draw_string(font, center + Vector2(-box_w * 0.5 + 6.0, -24.0), status_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.92, 0.48) if (is_combine_hover and valid_drop) else (Color(0.55, 1.0, 0.82) if valid_drop else Color(1.0, 0.65, 0.55)))
+
+	# 5b) Command Relay Support Network Tethers (ambient subtle links + bright pulsing links for selected Relay/buffed tower!)
+	if not active_relay_links.is_empty():
+		var pulse_t: float = fmod(visual_time * 1.15, 1.0)
+		for lnk in active_relay_links:
+			var src_t: TowerUnit = lnk["source"]
+			var dst_t: TowerUnit = lnk["target"]
+			if not is_instance_valid(src_t) or not is_instance_valid(dst_t):
+				continue
+			var is_focus: bool = (selected_tower == src_t or selected_tower == dst_t)
+			var base_col := Color(1.0, 0.86, 0.34) if bool(lnk["is_nexus"]) else Color(0.30, 0.96, 0.88)
+			if is_focus:
+				draw_line(src_t.position, dst_t.position, Color(base_col.r, base_col.g, base_col.b, 0.22), 6.0)
+				draw_line(src_t.position, dst_t.position, Color(base_col.r, base_col.g, base_col.b, 0.88), 2.0)
+				var orb_p: Vector2 = src_t.position.lerp(dst_t.position, pulse_t)
+				draw_circle(orb_p, 3.6, Color(base_col.r, base_col.g, base_col.b, 0.95))
+				draw_circle(orb_p, 1.8, Color.WHITE)
+				draw_arc(dst_t.position, 20.5, 0.0, TAU, 22, Color(base_col.r, base_col.g, base_col.b, 0.65), 1.6)
+			else:
+				draw_line(src_t.position, dst_t.position, Color(base_col.r, base_col.g, base_col.b, 0.16), 1.3)
 
 	# 6) Alien Base (Enemy Hive Bio-Spire) with Animated Tendrils, Progressive Damage States, Spawn Vortex & Target Lock
 	_draw_enemy_base(font)

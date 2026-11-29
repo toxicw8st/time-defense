@@ -112,9 +112,21 @@ func start_build_refinery() -> bool:
 	var cost: int = get_next_refinery_cost()
 	if not GameState.spend_money(cost, true):
 		return false
-	refinery_job = ConstructionJob.new("refinery", Balance.REFINERY_BUILD_TIME)
 	if AnalyticsManager != null:
 		AnalyticsManager.record_refinery_started(cost, int(GameState.mission.economy["refineries_owned"]) + 1)
+	if not GameState.uses_construction_timers():
+		GameState.mission.economy["refineries_owned"] += 1
+		var count: int = GameState.mission.economy["refineries_owned"]
+		var rate_s: float = GameState.get_refinery_rate_per_sec()
+		if SfxManager != null:
+			SfxManager.play("build")
+		GameState.economy_changed.emit()
+		refinery_built.emit(count)
+		GameState.event_logged.emit("Refinery #%d online (+$%.2f/s)" % [count, rate_s])
+		if map_ref != null:
+			map_ref.queue_redraw()
+		return true
+	refinery_job = ConstructionJob.new("refinery", Balance.REFINERY_BUILD_TIME)
 	if map_ref != null:
 		map_ref.queue_redraw()
 	return true
@@ -152,12 +164,15 @@ func start_upgrade_refinery_tier() -> bool:
 		return false
 	if AnalyticsManager != null:
 		AnalyticsManager.record_refinery_tier_upgraded(next_tier, cost)
-	if GameState.is_sandbox_mode and GameState.sandbox_instant_build:
+	if not GameState.uses_construction_timers():
 		GameState.mission.economy["refinery_tier"] = next_tier
+		if SfxManager != null:
+			SfxManager.play("combine")
 		GameState.economy_changed.emit()
 		refinery_tier_upgraded.emit(next_tier)
 		GameState.event_logged.emit("Refinery Tech -> T%d %s ($%.2f/s each)!" % [next_tier, str(tcfg["name"]), float(tcfg["rate_per_sec"])])
 		if map_ref != null:
+			map_ref.spawn_floater(GameMap.REFINERY_ANNEX_RECT.get_center() + Vector2(-48.0, -24.0), "TECH T%d: %s!" % [next_tier, str(tcfg["name"]).to_upper()], Color(0.45, 1.0, 0.78))
 			map_ref.queue_redraw()
 		return true
 	refinery_tech_job = ConstructionJob.new("refinery_tech", float(tcfg["build_time"]))

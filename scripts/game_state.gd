@@ -189,6 +189,12 @@ func get_difficulty_cfg() -> Dictionary:
 	return Balance.DIFFICULTY_PRESETS.get(difficulty_key, Balance.DIFFICULTY_PRESETS["standard"])
 
 
+func uses_construction_timers() -> bool:
+	if is_sandbox_mode:
+		return not sandbox_instant_build
+	return bool(get_difficulty_cfg().get("has_construction_timers", false))
+
+
 func get_level_cfg() -> Dictionary:
 	return Balance.LEVELS.get(selected_map_level, Balance.LEVELS[1])
 

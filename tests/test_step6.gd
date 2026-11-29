@@ -50,7 +50,8 @@ func _ready() -> void:
 	tp.cooldowns["pause"] = 0.0
 	GameState.is_enemies_frozen = false
 
-	# 2) Paid Overclock: T5 (+125% speed, +30% crit dmg & instant build finish!)
+	# 2) Paid Overclock: T5 (+125% speed, +30% crit dmg & instant build finish on Nightmare timers!)
+	GameState.difficulty_key = "nightmare"
 	GameState.mission.ability_levels["haste"] = 5
 	var mortar: TowerUnit = map.build_tower_on_pad(10, "mortar")
 	assert(mortar != null and not mortar.is_built)
@@ -58,6 +59,7 @@ func _ready() -> void:
 	assert(tp.activate_power("haste"))
 	assert(GameState.mission.economy["money"] == cash_pre_h - 60, "Overclock must deduct $60 cast cost")
 	assert(mortar.is_built, "T5 Overclock (Hyper-Dilation) must instantly finish active tower builds!")
+	GameState.difficulty_key = "standard"
 	assert(is_equal_approx(GameState.get_tower_attack_speed_multiplier(), 2.25), "T5 Overclock must grant +125%% fire speed (2.25x)")
 	assert(is_equal_approx(GameState.get_overclock_crit_bonus(), 0.30))
 	assert(is_equal_approx(GameState.get_enemy_speed_multiplier(), 1.0), "Zero permanent enemy speed mutation after Overclock!")

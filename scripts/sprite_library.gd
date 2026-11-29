@@ -1,8 +1,8 @@
 extends RefCounted
 class_name SpriteLibrary
 
-## Central texture & pivot registry for all 43 custom TimeDefense sprites
-## (6 base towers, 21 combined towers, 10 enemies, 5 structures, 1 guide portrait).
+## Central texture & pivot registry for all 51 custom TimeDefense sprites
+## (7 base towers, 28 combined towers, 10 enemies, 5 structures, 1 guide portrait).
 ## Gracefully falls back to null if an asset is missing so procedural vectors can render instead.
 
 const ROOT: String = "res://assets/sprites/"
@@ -117,7 +117,7 @@ static func get_ui_badge_icon(kind: String, icon_size: int = 28) -> ImageTexture
 		return _icon_cache[cache_key]
 
 	var tex: Texture2D = null
-	if kind in ["blaster", "mortar", "laser", "slow", "railgun", "annihilator"] or kind.contains("+"):
+	if kind in ["blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay"] or kind.contains("+"):
 		tex = get_tower_texture(kind)
 	elif Balance.ENEMIES.has(kind):
 		tex = get_enemy_texture(kind)

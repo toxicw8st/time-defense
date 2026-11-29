@@ -1,6 +1,6 @@
 {
 	"character:vex": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 423,
 		"path": "res://assets/sprites/characters/vex.png",
 		"pivot_x": 0.5,
@@ -9,7 +9,7 @@
 		"w": 490
 	},
 	"enemy:blitzer": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 91,
 		"path": "res://assets/sprites/enemies/blitzer.png",
 		"pivot_x": 0.5,
@@ -18,7 +18,7 @@
 		"w": 152
 	},
 	"enemy:brute": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 115,
 		"path": "res://assets/sprites/enemies/brute.png",
 		"pivot_x": 0.5,
@@ -27,7 +27,7 @@
 		"w": 168
 	},
 	"enemy:carrier": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 163,
 		"path": "res://assets/sprites/enemies/carrier.png",
 		"pivot_x": 0.5,
@@ -36,7 +36,7 @@
 		"w": 192
 	},
 	"enemy:colossus": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 124,
 		"path": "res://assets/sprites/enemies/colossus.png",
 		"pivot_x": 0.5,
@@ -45,7 +45,7 @@
 		"w": 220
 	},
 	"enemy:conduit": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 165,
 		"path": "res://assets/sprites/enemies/conduit.png",
 		"pivot_x": 0.5,
@@ -54,7 +54,7 @@
 		"w": 180
 	},
 	"enemy:crawler": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 99,
 		"path": "res://assets/sprites/enemies/crawler.png",
 		"pivot_x": 0.5,
@@ -63,7 +63,7 @@
 		"w": 140
 	},
 	"enemy:juggernaut": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 136,
 		"path": "res://assets/sprites/enemies/juggernaut.png",
 		"pivot_x": 0.5,
@@ -72,7 +72,7 @@
 		"w": 200
 	},
 	"enemy:mender": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 143,
 		"path": "res://assets/sprites/enemies/mender.png",
 		"pivot_x": 0.5,
@@ -81,7 +81,7 @@
 		"w": 160
 	},
 	"enemy:rusher": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 70,
 		"path": "res://assets/sprites/enemies/rusher.png",
 		"pivot_x": 0.5,
@@ -90,7 +90,7 @@
 		"w": 140
 	},
 	"enemy:stalker": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 118,
 		"path": "res://assets/sprites/enemies/stalker.png",
 		"pivot_x": 0.5,
@@ -99,7 +99,7 @@
 		"w": 152
 	},
 	"structure:alien_base": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 184,
 		"path": "res://assets/sprites/structures/alien_base.png",
 		"pivot_x": 0.5,
@@ -108,7 +108,7 @@
 		"w": 240
 	},
 	"structure:chrono_manipulator": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 180,
 		"path": "res://assets/sprites/structures/chrono_manipulator.png",
 		"pivot_x": 0.5,
@@ -117,7 +117,7 @@
 		"w": 180
 	},
 	"structure:hive_destroyer": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 123,
 		"path": "res://assets/sprites/structures/hive_destroyer.png",
 		"pivot_x": 0.5,
@@ -126,7 +126,7 @@
 		"w": 210
 	},
 	"structure:player_base": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 234,
 		"path": "res://assets/sprites/structures/player_base.png",
 		"pivot_x": 0.5,
@@ -135,7 +135,7 @@
 		"w": 240
 	},
 	"structure:refinery": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 145,
 		"path": "res://assets/sprites/structures/refinery.png",
 		"pivot_x": 0.5,
@@ -160,6 +160,15 @@
 		"pivot_y": 0.5,
 		"radial": false,
 		"w": 196
+	},
+	"tower:annihilator+relay": {
+		"base_h_ratio": 0.96,
+		"h": 206,
+		"path": "res://assets/sprites/towers/annihilator_relay.png",
+		"pivot_x": 0.44,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 220
 	},
 	"tower:blaster": {
 		"base_h_ratio": 0.971,
@@ -215,6 +224,15 @@
 		"radial": false,
 		"w": 204
 	},
+	"tower:blaster+relay": {
+		"base_h_ratio": 0.96,
+		"h": 172,
+		"path": "res://assets/sprites/towers/blaster_relay.png",
+		"pivot_x": 0.42,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 210
+	},
 	"tower:blaster+slow": {
 		"base_h_ratio": 0.976,
 		"h": 153,
@@ -256,6 +274,15 @@
 		"h": 72,
 		"path": "res://assets/sprites/towers/laser_railgun.png",
 		"pivot_x": 0.22,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 210
+	},
+	"tower:laser+relay": {
+		"base_h_ratio": 0.96,
+		"h": 176,
+		"path": "res://assets/sprites/towers/laser_relay.png",
+		"pivot_x": 0.42,
 		"pivot_y": 0.5,
 		"radial": false,
 		"w": 210
@@ -314,6 +341,15 @@
 		"radial": false,
 		"w": 200
 	},
+	"tower:mortar+relay": {
+		"base_h_ratio": 0.96,
+		"h": 189,
+		"path": "res://assets/sprites/towers/mortar_relay.png",
+		"pivot_x": 0.44,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 210
+	},
 	"tower:mortar+slow": {
 		"base_h_ratio": 0.976,
 		"h": 134,
@@ -350,8 +386,35 @@
 		"radial": false,
 		"w": 210
 	},
+	"tower:railgun+relay": {
+		"base_h_ratio": 0.92,
+		"h": 175,
+		"path": "res://assets/sprites/towers/railgun_relay.png",
+		"pivot_x": 0.34,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 220
+	},
+	"tower:relay": {
+		"base_h_ratio": 1,
+		"h": 210,
+		"path": "res://assets/sprites/towers/relay.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": true,
+		"w": 210
+	},
+	"tower:relay+relay": {
+		"base_h_ratio": 1,
+		"h": 220,
+		"path": "res://assets/sprites/towers/relay_relay.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": true,
+		"w": 219
+	},
 	"tower:slow": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 180,
 		"path": "res://assets/sprites/towers/slow.png",
 		"pivot_x": 0.5,
@@ -377,8 +440,17 @@
 		"radial": false,
 		"w": 204
 	},
+	"tower:slow+relay": {
+		"base_h_ratio": 1,
+		"h": 210,
+		"path": "res://assets/sprites/towers/slow_relay.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": true,
+		"w": 208
+	},
 	"tower:slow+slow": {
-		"base_h_ratio": 1.0,
+		"base_h_ratio": 1,
 		"h": 173,
 		"path": "res://assets/sprites/towers/slow_slow.png",
 		"pivot_x": 0.5,

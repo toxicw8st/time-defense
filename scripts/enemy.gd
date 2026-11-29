@@ -59,6 +59,13 @@ var _hit_squish_timer: float = 0.0
 var _cached_conduit_shielded: bool = false
 var _conduit_cache_frame: int = -1
 
+# v3.2 Command Relay combat marks & bounty hooks
+var damage_mark_pct: float = 0.0
+var damage_mark_timer: float = 0.0
+var splash_mark_pct: float = 0.0
+var splash_mark_timer: float = 0.0
+var last_killer_bounty_bonus: float = 0.0
+
 
 func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node = null) -> void:
 	enemy_id = p_id
@@ -107,7 +114,28 @@ func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node
 	decay_tick_timer = 0.0
 	armor_shred_stacks = 0
 	armor_shred_timer = 0.0
+	damage_mark_pct = 0.0
+	damage_mark_timer = 0.0
+	splash_mark_pct = 0.0
+	splash_mark_timer = 0.0
+	last_killer_bounty_bonus = 0.0
 	_sync_transform_to_path()
+	queue_redraw()
+
+
+func apply_damage_mark(pct: float, duration: float = 5.0) -> void:
+	if is_dead_or_leaked or pct <= 0.0:
+		return
+	damage_mark_pct = maxf(damage_mark_pct, pct)
+	damage_mark_timer = maxf(damage_mark_timer, duration)
+	queue_redraw()
+
+
+func apply_splash_mark(pct: float, duration: float = 4.5) -> void:
+	if is_dead_or_leaked or pct <= 0.0:
+		return
+	splash_mark_pct = maxf(splash_mark_pct, pct)
+	splash_mark_timer = maxf(splash_mark_timer, duration)
 	queue_redraw()
 
 
@@ -200,9 +228,14 @@ func apply_time_hit(raw_slow_pct: float, slow_dur: float, raw_decay_flat: float,
 	reveal_cloak(4.5)
 	if raw_decay_flat > 0.0:
 		suppress_regen(2.8)
-	# Bosses (Juggernaut & Colossus) resist slow by half
+	# Bosses (Juggernaut & Colossus) and Mutated aliens each halve slow effectiveness!
 	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
-	var eff_slow: float = raw_slow_pct * (0.5 if is_boss else 1.0)
+	var slow_resist: float = 1.0
+	if is_boss:
+		slow_resist *= 0.5
+	if armour_tags.has("Mutated"):
+		slow_resist *= 0.5
+	var eff_slow: float = raw_slow_pct * slow_resist
 	if slow_remaining <= 0.0 or eff_slow >= slow_pct:
 		slow_pct = eff_slow
 	slow_remaining = maxf(slow_remaining, slow_dur)
@@ -231,7 +264,12 @@ func apply_bubble_aura(raw_slow_pct: float, slow_linger: float, raw_decay_flat: 
 	if raw_decay_flat > 0.0:
 		suppress_regen(2.2)
 	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
-	var eff_slow: float = raw_slow_pct * (0.5 if is_boss else 1.0)
+	var slow_resist: float = 1.0
+	if is_boss:
+		slow_resist *= 0.5
+	if armour_tags.has("Mutated"):
+		slow_resist *= 0.5
+	var eff_slow: float = raw_slow_pct * slow_resist
 	if slow_remaining <= 0.0 or eff_slow >= slow_pct:
 		slow_pct = eff_slow
 	slow_remaining = maxf(slow_remaining, slow_linger)
@@ -280,6 +318,16 @@ func step_status_effects(delta: float) -> void:
 		if armor_shred_timer <= 0.0:
 			armor_shred_stacks = 0
 			queue_redraw()
+	if damage_mark_timer > 0.0:
+		damage_mark_timer = maxf(0.0, damage_mark_timer - delta)
+		if damage_mark_timer <= 0.0:
+			damage_mark_pct = 0.0
+			queue_redraw()
+	if splash_mark_timer > 0.0:
+		splash_mark_timer = maxf(0.0, splash_mark_timer - delta)
+		if splash_mark_timer <= 0.0:
+			splash_mark_pct = 0.0
+			queue_redraw()
 
 	# Bio-Mender regeneration (heals 6% max HP/sec unless suppressed by Time Decay, Burn, Shred, or Pause!)
 	if regen_pct_per_sec > 0.0 and regen_suppressed_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0 and not GameState.is_enemies_frozen and hp < max_hp:
@@ -313,6 +361,10 @@ func apply_time_decay_tick(raw_flat_dmg: float) -> float:
 		hp = 0.0
 		is_dead_or_leaked = true
 		killed = true
+		if _decay_source_ref != null:
+			var dsrc = _decay_source_ref.get_ref()
+			if dsrc != null and is_instance_valid(dsrc) and dsrc.has_method("get_aura_bounty_bonus"):
+				last_killer_bounty_bonus = maxf(last_killer_bounty_bonus, float(dsrc.get_aura_bounty_bonus()))
 		if SfxManager != null:
 			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus") else "kill")
 		died.emit(self)
@@ -382,20 +434,75 @@ func _sync_transform_to_path() -> void:
 		last_tangent = delta_vec.normalized()
 
 
-func take_damage(amount: float, damage_type: String = "", source_tower: Node = null) -> float:
+func take_damage(amount: float, damage_type: String = "", source_tower: Node = null, is_splash: bool = false) -> float:
 	if is_dead_or_leaked:
 		return 0.0
 	var dmg: float = amount
+	var adaptive_mib: bool = false
+	var ignore_refl: bool = false
+	var armor_pen_pct: float = 0.0
+	var boss_bonus_pct: float = 0.0
+	var laser_echo_pct: float = 0.0
+	var ignores_aura: bool = false
+	var exec_pct: float = 0.0
+	if source_tower != null and is_instance_valid(source_tower):
+		if source_tower.has_method("has_apex_mod") and source_tower.has_apex_mod("strip_shield_aura"):
+			ignores_aura = true
+		if source_tower.has_method("has_shield_strip") and source_tower.has_shield_strip():
+			ignores_aura = true
+		if source_tower.has_method("get_apex_execute_pct"):
+			exec_pct = maxf(exec_pct, float(source_tower.get_apex_execute_pct()))
+		if source_tower.has_method("get_aura_combat_flags"):
+			var af: Dictionary = source_tower.get_aura_combat_flags()
+			adaptive_mib = bool(af.get("adaptive_mib", false))
+			ignore_refl = bool(af.get("ignore_reflective", false))
+			armor_pen_pct = float(af.get("armor_pen_pct", 0.0))
+			boss_bonus_pct = float(af.get("boss_dmg_bonus", 0.0))
+			laser_echo_pct = float(af.get("laser_echo_pct", 0.0))
+			if bool(af.get("strip_shield", false)):
+				ignores_aura = true
+			exec_pct = maxf(exec_pct, float(af.get("execute_hp_pct", 0.0)))
+
 	if damage_type != "":
-		dmg *= Balance.get_damage_multiplier(damage_type, armour_tags)
-		if damage_type == "Laser" and armour_tags.has("Reflective") and _shiny_ping_cd <= 0.0 and map_ref != null and map_ref.has_method("spawn_floater"):
+		var matrix_mult: float = Balance.get_damage_multiplier(damage_type, armour_tags)
+		if ignore_refl and damage_type == "Laser" and armour_tags.has("Reflective"):
+			var filtered_tags: Array = []
+			for tg in armour_tags:
+				if tg != "Reflective":
+					filtered_tags.append(tg)
+			matrix_mult = Balance.get_damage_multiplier("Laser", filtered_tags)
+		if adaptive_mib:
+			matrix_mult = maxf(1.0, matrix_mult)
+		dmg *= matrix_mult
+		if damage_type == "Laser" and armour_tags.has("Reflective") and not ignore_refl and not adaptive_mib and _shiny_ping_cd <= 0.0 and map_ref != null and map_ref.has_method("spawn_floater"):
 			_shiny_ping_cd = 5.5
 			if (enemy_id % 2) == 0:
 				map_ref.spawn_floater(position + Vector2(-24.0, -22.0), "PING! (SHINY)", Color(0.62, 0.88, 1.0))
+
+	# Relay Aura combat bonuses (Armor Penetration, Boss Damage, Laser Echo)
+	if armor_pen_pct > 0.0 and armour_tags.has("Armored"):
+		dmg *= (1.0 + armor_pen_pct)
+	if boss_bonus_pct > 0.0 and (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier"):
+		dmg *= (1.0 + boss_bonus_pct)
+	if laser_echo_pct > 0.0:
+		var echo_mult: float = Balance.get_damage_multiplier("Laser", armour_tags)
+		if ignore_refl and armour_tags.has("Reflective"):
+			var f_tags: Array = []
+			for tg in armour_tags:
+				if tg != "Reflective":
+					f_tags.append(tg)
+			echo_mult = Balance.get_damage_multiplier("Laser", f_tags)
+		if adaptive_mib:
+			echo_mult = maxf(1.0, echo_mult)
+		dmg += amount * laser_echo_pct * echo_mult
+
 	if armor_shred_stacks > 0 and damage_type != "Time":
 		dmg *= (1.0 + 0.10 * float(armor_shred_stacks))
-	# Aegis Conduit Shield Aura (-35% dmg taken unless attacker has Apex shield-strip!)
-	var ignores_aura: bool = (source_tower != null and source_tower.has_method("has_apex_mod") and source_tower.has_apex_mod("strip_shield_aura"))
+	if damage_mark_timer > 0.0 and damage_mark_pct > 0.0:
+		dmg *= (1.0 + damage_mark_pct)
+	if is_splash and splash_mark_timer > 0.0 and splash_mark_pct > 0.0:
+		dmg *= (1.0 + splash_mark_pct)
+	# Aegis Conduit Shield Aura (-35% dmg taken unless attacker has Apex or Relay shield-strip!)
 	if not ignores_aura and is_shielded_by_conduit():
 		dmg *= (1.0 - 0.35)
 	if GameState.is_enemies_frozen:
@@ -409,10 +516,9 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 	var dealt: float = minf(hp, dmg)
 	hp -= dmg
 	var killed: bool = false
-	# Tier-5 Apex Execute threshold (e.g., Omega Singularity Sovereign executes <12% HP!)
-	if hp > 0.0 and dealt > 0.0 and source_tower != null and source_tower.has_method("get_apex_execute_pct"):
-		var exec_pct: float = float(source_tower.get_apex_execute_pct())
-		if exec_pct > 0.0 and (hp / maxf(1.0, max_hp)) <= exec_pct:
+	# Tier-5 Apex or Dreadnought War-Core Execute threshold
+	if hp > 0.0 and dealt > 0.0 and exec_pct > 0.0:
+		if (hp / maxf(1.0, max_hp)) <= exec_pct:
 			dealt += hp
 			hp = 0.0
 			if map_ref != null and map_ref.has_method("spawn_floater"):
@@ -422,6 +528,8 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		hp = 0.0
 		is_dead_or_leaked = true
 		killed = true
+		if source_tower != null and is_instance_valid(source_tower) and source_tower.has_method("get_aura_bounty_bonus"):
+			last_killer_bounty_bonus = maxf(last_killer_bounty_bonus, float(source_tower.get_aura_bounty_bonus()))
 		if SfxManager != null:
 			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier") else "kill")
 		died.emit(self)
@@ -446,34 +554,34 @@ func _draw() -> void:
 	var fill_color := Color(0.92, 0.28, 0.24)
 	match enemy_type:
 		"crawler":
-			radius = 9.5
+			radius = 8.5
 			fill_color = Color(0.90, 0.26, 0.22)
 		"rusher":
-			radius = 8.5
+			radius = 7.5
 			fill_color = Color(1.0, 0.62, 0.14)
 		"brute":
-			radius = 14.5
+			radius = 16.5
 			fill_color = Color(0.76, 0.16, 0.34)
 		"blitzer":
-			radius = 10.5
+			radius = 10.0
 			fill_color = Color(0.20, 0.88, 0.96)
 		"juggernaut":
-			radius = 18.0
+			radius = 24.5
 			fill_color = Color(0.56, 0.16, 0.74)
 		"colossus":
-			radius = 22.0
+			radius = 32.0
 			fill_color = Color(0.78, 0.12, 0.36)
 		"stalker":
 			radius = 10.5
 			fill_color = Color(0.55, 0.32, 0.98)
 		"mender":
-			radius = 12.0
+			radius = 12.5
 			fill_color = Color(0.18, 0.86, 0.48)
 		"carrier":
-			radius = 16.5
+			radius = 20.0
 			fill_color = Color(0.84, 0.44, 0.14)
 		"conduit":
-			radius = 14.0
+			radius = 15.0
 			fill_color = Color(0.28, 0.88, 0.98)
 
 	var ang: float = last_tangent.angle()
@@ -514,24 +622,26 @@ func _draw() -> void:
 			draw_circle(Vector2.ZERO, dome_r, Color(0.32, 0.88, 1.0, 0.07))
 			draw_arc(Vector2.ZERO, dome_r, 0.0, TAU, 40, Color(0.98, 0.84, 0.34, 0.42), 1.8)
 			draw_arc(Vector2.ZERO, dome_r - 3.5, anim_time * 1.4, anim_time * 1.4 + PI * 1.2, 32, Color(0.38, 0.96, 1.0, 0.52), 1.5)
-		elif enemy_type == "mender":
-			var regen_active: bool = (regen_suppressed_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0)
+		elif regen_pct_per_sec > 0.0:
+			var regen_active: bool = (regen_suppressed_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0 and not GameState.is_enemies_frozen)
 			if regen_active and hp < max_hp:
-				var hp_wave: float = fmod(anim_time * 1.8, 1.0)
-				draw_arc(Vector2.ZERO, lerpf(10.0, 24.0, hp_wave), 0.0, TAU, 22, Color(0.30, 1.0, 0.55, (1.0 - hp_wave) * 0.85), 2.0)
+				var hp_wave: float = fmod(anim_time * 1.6, 1.0)
+				var base_r: float = maxf(10.0, radius * 0.72)
+				draw_arc(Vector2.ZERO, lerpf(base_r, base_r + 18.0, hp_wave), 0.0, TAU, 26, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.85), 2.4 if enemy_type == "colossus" else 2.0)
 
-		var target_max: float = 36.0
+		# Dramatic species size ladder: tiny swarmers (24px) -> hulking bosses (112px Colossus!)
+		var target_max: float = 34.0
 		match enemy_type:
-			"crawler": target_max = 34.0
-			"rusher": target_max = 34.0
-			"stalker": target_max = 40.0
-			"blitzer": target_max = 38.0
+			"rusher": target_max = 24.0
+			"crawler": target_max = 28.0
+			"blitzer": target_max = 34.0
+			"stalker": target_max = 36.0
 			"mender": target_max = 42.0
-			"brute": target_max = 50.0
-			"conduit": target_max = 48.0
-			"carrier": target_max = 58.0
-			"juggernaut": target_max = 68.0
-			"colossus": target_max = 82.0
+			"conduit": target_max = 50.0
+			"brute": target_max = 56.0
+			"carrier": target_max = 68.0
+			"juggernaut": target_max = 84.0
+			"colossus": target_max = 112.0
 
 		var sw: float = maxf(1.0, float(sprite_tex.get_width()))
 		var sh: float = maxf(1.0, float(sprite_tex.get_height()))
@@ -813,6 +923,17 @@ func _draw() -> void:
 	if armor_shred_stacks > 0:
 		draw_arc(Vector2.ZERO, radius + 2.5, 0.0, TAU, 20, Color(1.0, 0.45, 0.22, 0.75), 1.8)
 
+	# Relay Target-Lock / Flare Mark holographic crosshair ring
+	if damage_mark_timer > 0.0 or splash_mark_timer > 0.0:
+		var m_col := Color(1.0, 0.34, 0.86, 0.92) if damage_mark_timer > 0.0 else Color(1.0, 0.72, 0.24, 0.90)
+		var mr: float = radius + 6.0
+		draw_arc(Vector2.ZERO, mr, anim_time * 2.5, anim_time * 2.5 + PI * 0.75, 16, m_col, 2.0)
+		draw_arc(Vector2.ZERO, mr, anim_time * 2.5 + PI, anim_time * 2.5 + PI * 1.75, 16, m_col, 2.0)
+		draw_line(Vector2(-mr - 4.0, 0.0), Vector2(-mr + 2.0, 0.0), m_col, 1.8)
+		draw_line(Vector2(mr - 2.0, 0.0), Vector2(mr + 4.0, 0.0), m_col, 1.8)
+		draw_line(Vector2(0.0, -mr - 4.0), Vector2(0.0, -mr + 2.0), m_col, 1.8)
+		draw_line(Vector2(0.0, mr - 2.0), Vector2(0.0, mr + 4.0), m_col, 1.8)
+
 	# Frost crystal overlay when frozen by Pause
 	if GameState.is_enemies_frozen:
 		for f_i in range(3):
@@ -829,9 +950,9 @@ func _draw() -> void:
 				var da: float = -anim_time * 4.0 + float(d_i) * TAU / 3.0
 				draw_circle(Vector2(cos(da), sin(da)) * (radius + 4.2), 2.2, Color(0.95, 0.65, 1.0))
 
-	# Framed color-graded mini HP bar
-	var bar_w: float = maxf(22.0, radius * 2.5)
-	var bar_h: float = 5.5 if enemy_type == "juggernaut" else 4.2
+	# Framed color-graded mini HP bar (scales proportionally with dramatic alien size ladder!)
+	var bar_w: float = clampf(radius * 2.25, 20.0, 68.0)
+	var bar_h: float = 7.0 if enemy_type == "colossus" else (5.8 if enemy_type == "juggernaut" else 4.2)
 	var bar_pos := Vector2(-bar_w * 0.5, -radius - 11.0)
 	draw_rect(Rect2(bar_pos - Vector2(1, 1), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(0.04, 0.06, 0.10, 0.92))
 	var ratio: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)

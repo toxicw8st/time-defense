@@ -8,7 +8,7 @@ extends RefCounted
 ## s$ and b$ are strictly separate numbers.
 
 # --- Viewport & Map ---
-const BALANCE_VERSION: String = "v3.1-citadel-polish"
+const BALANCE_VERSION: String = "v3.2-command-relay"
 const DEFAULT_GAME_SPEED: float = 3.0 # Old 3x is now the crisp 1x default; options: 0.5x (1.5), 1x (3.0), 1.5x (4.5)
 const SPEED_OPTION_SLOW: float = 1.5  # 0.5x of default
 const SPEED_OPTION_NORMAL: float = 3.0 # 1.0x default
@@ -36,7 +36,7 @@ const THREAT_START_S_DOLLARS: float = 20.0 # Wave 1 = s$20
 const THREAT_GROWTH_RATE: float = 1.07     # ~7% s$ growth per wave (Wave 45 ~ s$393)
 const MODEL_DPS_PER_DOLLAR: float = 0.153  # Calibrates $180 W1 spend -> ~27.5 DPS (ratio 1.02 vs 27 needed)
 
-# --- 4x3 Damage Matrix (Normal, Piercing, Laser, Time vs Standard, Armored, Reflective) ---
+# --- 4x4 Damage Matrix (Normal, Piercing, Laser, Time vs Standard, Armored, Reflective, Mutated) ---
 const TIME_DECAY_MAX_TICK_PCT: float = 0.30 # Cap effective per-tick Time damage at 30% of current HP
 
 const DAMAGE_MATRIX: Dictionary = {
@@ -44,21 +44,25 @@ const DAMAGE_MATRIX: Dictionary = {
 		"Standard": 1.00,
 		"Armored": 0.50,
 		"Reflective": 1.10,
+		"Mutated": 1.50,
 	},
 	"Piercing": {
 		"Standard": 0.75,
 		"Armored": 1.50,
 		"Reflective": 1.20,
+		"Mutated": 0.85,
 	},
 	"Laser": {
 		"Standard": 1.50,
 		"Armored": 0.85,
 		"Reflective": 0.10,
+		"Mutated": 1.35,
 	},
 	"Time": {
 		"Standard": 1.00,
 		"Armored": 1.20,
 		"Reflective": 1.50,
+		"Mutated": 0.30,
 	},
 }
 
@@ -80,8 +84,8 @@ const TARGETING_SHORT_TAGS: Dictionary = {
 	"slowest": "SLW",
 }
 
-# --- Towers ($ costs, 4 Damage Types: Piercing, Normal, Laser, Time) ---
-const BASE_TOWER_KEYS: Array[String] = ["blaster", "mortar", "laser", "slow", "railgun", "annihilator"]
+# --- Towers ($ costs, 7 Base Towers + 28 Combined Towers = 35 Total) ---
+const BASE_TOWER_KEYS: Array[String] = ["blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay"]
 const MERGE_SURCHARGE_RATIO: float = 0.35
 const MERGE_BUILD_TIME_RATIO: float = 0.65
 const COMBINE_MIN_TOTAL_RANKS: int = 3 # BTD5-style earned merge: requires 3+ total upgrade ranks across base towers (Sandbox exempt)
@@ -202,9 +206,32 @@ const TOWERS: Dictionary = {
 		"speed_rating": "Medium",
 		"targeting": "strongest",
 	},
+	"relay": {
+		"name": "Command Relay",
+		"role": "Support aura hub: boosts nearby allies' Fire Rate, Damage & Range (highest aura only; Range Lv2 shares [CAMO])",
+		"cost": 220, # $220
+		"build_time": 6.0,
+		"damage": 0.0,
+		"fire_rate": 0.0,
+		"range": 95.0,
+		"min_range": 0.0,
+		"splash_radius": 0.0,
+		"splash_edge_ratio": 1.0,
+		"damage_type": "Support",
+		"damage_type_label": "Support Aura (Rate / Dmg / Range + Camo)",
+		"damage_rating": "Support Hub",
+		"speed_rating": "Passive Aura",
+		"targeting": "first",
+		"is_support_only": true,
+		"is_relay": true,
+		"aura_rate_by_level": [0.08, 0.12, 0.16, 0.21, 0.25, 0.30],
+		"aura_dmg_by_level": [0.06, 0.10, 0.14, 0.19, 0.23, 0.28],
+		"aura_range_by_level": [0.06, 0.09, 0.12, 0.15, 0.18, 0.20],
+		"aura_camo_min_range_lv": 2,
+	},
 
 	# =========================================================================
-	# === 21 COMBINED TOWERS (6 Same-Type Merges + 15 Cross-Type Hybrids) ===
+	# === 28 COMBINED TOWERS (7 Same-Type Merges + 21 Cross-Type Hybrids) ===
 	# =========================================================================
 
 	# 1. blaster + blaster
@@ -363,17 +390,17 @@ const TOWERS: Dictionary = {
 		"is_combo": true,
 		"recipe": ["blaster", "mortar"],
 		"merge_fee": 150,
-		"role": "Airburst flak shells (no blind spot): 15 Piercing center hit + 11 Normal 55px shrapnel splash",
+		"role": "Balanced airburst flak (no blind spot): 14 Piercing center + 13 Normal 55px shrapnel splash",
 		"cost": 260,
 		"build_time": 7.0,
-		"damage": 15.0,
+		"damage": 14.0,
 		"fire_rate": 0.90,
 		"range": 135.0,
 		"min_range": 0.0,
 		"splash_radius": 55.0,
 		"splash_edge_ratio": 0.65,
 		"damage_type": "Piercing",
-		"secondary_damage": 11.0,
+		"secondary_damage": 13.0,
 		"secondary_damage_type": "Normal",
 		"direct_primary_only": true,
 		"damage_type_label": "Piercing Direct + Normal Flak",
@@ -569,21 +596,21 @@ const TOWERS: Dictionary = {
 		"is_combo": true,
 		"recipe": ["mortar", "annihilator"],
 		"merge_fee": 250,
-		"role": "Bunker-buster shell: 62 Piercing center (112 vs Jugg) + 24 Normal 65px splash",
+		"role": "Mixed bunker-buster shell: 48 Piercing direct + 42 Normal 65px blast (shreds Armored & Mutated!)",
 		"cost": 455,
 		"build_time": 9.0,
-		"damage": 62.0,
+		"damage": 48.0,
 		"fire_rate": 0.42,
 		"range": 160.0,
 		"min_range": 45.0,
 		"splash_radius": 65.0,
-		"splash_edge_ratio": 0.55,
+		"splash_edge_ratio": 0.60,
 		"damage_type": "Piercing",
-		"secondary_damage": 24.0,
+		"secondary_damage": 42.0,
 		"secondary_damage_type": "Normal",
 		"direct_primary_only": true,
-		"damage_type_label": "Piercing Direct + Normal Splash",
-		"damage_rating": "Very High + AoE",
+		"damage_type_label": "Piercing Direct + Normal Blast",
+		"damage_rating": "Very High Mixed AoE",
 		"speed_rating": "Low (0.42/s)",
 		"targeting": "strongest",
 		"projectile_flight_time": 0.48,
@@ -624,7 +651,7 @@ const TOWERS: Dictionary = {
 		"is_combo": true,
 		"recipe": ["laser", "railgun"],
 		"merge_fee": 320,
-		"role": "290px lance every 2.2s: 50 Time + 28 Laser dmg + 45% slow + flat Time Decay",
+		"role": "290px dual-spectrum lance: 50 Laser + 34 Time impact + 45% slow + Decay (punishes Mutated & Reflective!)",
 		"cost": 620,
 		"build_time": 8.5,
 		"damage": 50.0,
@@ -633,17 +660,17 @@ const TOWERS: Dictionary = {
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
-		"damage_type": "Time",
-		"secondary_damage": 28.0,
-		"secondary_damage_type": "Laser",
-		"damage_type_label": "Time + Laser Long Lance",
-		"damage_rating": "High Long-Range",
+		"damage_type": "Laser",
+		"secondary_damage": 34.0,
+		"secondary_damage_type": "Time",
+		"damage_type_label": "Laser + Time Long Lance",
+		"damage_rating": "High Dual-Spectrum",
 		"speed_rating": "Medium-Low (0.46/s)",
 		"targeting": "first",
 		"slow_pct": 0.45,
 		"slow_duration": 3.5,
 		"decay_ticks": 3,
-		"decay_flat_by_level": [18.0, 38.0, 62.0, 92.0, 128.0, 170.0],
+		"decay_flat_by_level": [16.0, 34.0, 56.0, 84.0, 118.0, 155.0],
 	},
 	# 18. laser + annihilator
 	"laser+annihilator": {
@@ -651,20 +678,20 @@ const TOWERS: Dictionary = {
 		"is_combo": true,
 		"recipe": ["laser", "annihilator"],
 		"merge_fee": 250,
-		"role": "Gauss slugs superheat armor: +10% dmg taken per stack (max +30% vs Boss)",
+		"role": "Balanced 24 Laser + 20 Piercing melter; superheats armor +10%/stack (max +30%) & melts Colossus!",
 		"cost": 440,
 		"build_time": 7.5,
-		"damage": 32.0,
+		"damage": 24.0,
 		"fire_rate": 1.00,
 		"range": 152.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
-		"damage_type": "Piercing",
-		"secondary_damage": 10.0,
-		"secondary_damage_type": "Laser",
-		"damage_type_label": "Piercing/Laser + Armor Melt",
-		"damage_rating": "High Boss Debuff",
+		"damage_type": "Laser",
+		"secondary_damage": 20.0,
+		"secondary_damage_type": "Piercing",
+		"damage_type_label": "Laser/Piercing + Armor Melt",
+		"damage_rating": "High Boss & Colossus",
 		"speed_rating": "High (1.00/s)",
 		"targeting": "strongest",
 		"armor_shred_pct": 0.10,
@@ -756,6 +783,207 @@ const TOWERS: Dictionary = {
 		"decay_ticks": 3,
 		"decay_flat_by_level": [18.0, 36.0, 58.0, 86.0, 120.0, 160.0],
 	},
+
+	# =========================================================================
+	# === 7 COMMAND RELAY COMBINATIONS (v3.2 Tactical Support Ecosystem) ===
+	# =========================================================================
+
+	# 22. relay + relay
+	"relay+relay": {
+		"name": "Chrono-Command Nexus",
+		"is_combo": true,
+		"recipe": ["relay", "relay"],
+		"merge_fee": 150,
+		"role": "Master support hub: huge Rate/Dmg/Range auras, built-in shared [CAMO] & -10% linked upgrade discount!",
+		"cost": 590,
+		"build_time": 8.0,
+		"damage": 0.0,
+		"fire_rate": 0.0,
+		"range": 135.0,
+		"min_range": 0.0,
+		"splash_radius": 0.0,
+		"splash_edge_ratio": 1.0,
+		"damage_type": "Support",
+		"damage_type_label": "Master Aura (+40% Rate / +38% Dmg / -10% Cost)",
+		"damage_rating": "Apex Support",
+		"speed_rating": "Passive Aura",
+		"targeting": "first",
+		"is_support_only": true,
+		"is_relay": true,
+		"aura_rate_by_level": [0.12, 0.17, 0.22, 0.28, 0.34, 0.40],
+		"aura_dmg_by_level": [0.10, 0.15, 0.20, 0.26, 0.32, 0.38],
+		"aura_range_by_level": [0.10, 0.13, 0.17, 0.21, 0.24, 0.28],
+		"aura_camo_grant": true,
+		"aura_discount_pct": 0.10,
+	},
+	# 23. blaster + relay
+	"blaster+relay": {
+		"name": "Fire-Control Turret",
+		"is_combo": true,
+		"recipe": ["blaster", "relay"],
+		"merge_fee": 155,
+		"role": "Rapid 14 Piercing gun + Fire-Rate aura (+12..34% attack speed to all linked allies!)",
+		"cost": 465,
+		"build_time": 7.0,
+		"damage": 14.0,
+		"fire_rate": 1.85,
+		"range": 132.0,
+		"min_range": 0.0,
+		"splash_radius": 0.0,
+		"splash_edge_ratio": 1.0,
+		"damage_type": "Piercing",
+		"damage_type_label": "Piercing + Fire-Rate Aura",
+		"damage_rating": "High + Speed Hub",
+		"speed_rating": "Very High (1.85/s)",
+		"targeting": "first",
+		"is_relay": true,
+		"aura_rate_by_level": [0.12, 0.16, 0.20, 0.24, 0.29, 0.34],
+		"aura_camo_min_range_lv": 2,
+	},
+	# 24. mortar + relay
+	"mortar+relay": {
+		"name": "Artillery Flare Spotter",
+		"is_combo": true,
+		"recipe": ["mortar", "relay"],
+		"merge_fee": 155,
+		"role": "Fires 24 Normal flare shells exposing Cloaked (+18% AoE dmg mark) + boosts linked Splash & Range!",
+		"cost": 485,
+		"build_time": 8.0,
+		"damage": 24.0,
+		"fire_rate": 0.42,
+		"range": 158.0,
+		"min_range": 30.0,
+		"splash_radius": 72.0,
+		"splash_edge_ratio": 0.62,
+		"damage_type": "Normal",
+		"damage_type_label": "Normal Flare + Splash/Range Aura",
+		"damage_rating": "Med AoE + Spotter",
+		"speed_rating": "Low (0.42/s)",
+		"targeting": "first",
+		"projectile_flight_time": 0.48,
+		"is_relay": true,
+		"reveals_cloaked_on_hit": true,
+		"flare_splash_mark_pct": 0.18,
+		"flare_mark_dur": 4.5,
+		"aura_splash_by_level": [0.15, 0.17, 0.19, 0.21, 0.23, 0.25],
+		"aura_range_by_level": [0.10, 0.12, 0.14, 0.16, 0.18, 0.20],
+		"aura_camo_min_range_lv": 2,
+	},
+	# 25. laser + relay
+	"laser+relay": {
+		"name": "Prismatic Holo-Beacon",
+		"is_combo": true,
+		"recipe": ["laser", "relay"],
+		"merge_fee": 160,
+		"role": "Shield-stripping Laser beam + instant shared [CAMO] + Damage aura (+10..32% ally dmg!)",
+		"cost": 480,
+		"build_time": 7.0,
+		"damage": 9.2,
+		"fire_rate": 2.35,
+		"range": 135.0,
+		"min_range": 0.0,
+		"splash_radius": 0.0,
+		"splash_edge_ratio": 1.0,
+		"damage_type": "Laser",
+		"damage_type_label": "Laser + Shared Camo & Dmg Aura",
+		"damage_rating": "High + Camo Hub",
+		"speed_rating": "Very High (2.35/s)",
+		"targeting": "first",
+		"is_relay": true,
+		"strip_shield_aura_base": true,
+		"reveals_cloaked_on_hit": true,
+		"aura_camo_grant": true,
+		"aura_dmg_by_level": [0.10, 0.14, 0.18, 0.22, 0.27, 0.32],
+	},
+	# 26. slow + relay
+	"slow+relay": {
+		"name": "Chrono-Dilation Spire",
+		"is_combo": true,
+		"recipe": ["slow", "relay"],
+		"merge_fee": 160,
+		"role": "Slows aliens -35% in anti-regen Stasis Bubbles while accelerating linked towers +15..32% speed!",
+		"cost": 480,
+		"build_time": 7.5,
+		"damage": 0.0,
+		"fire_rate": 0.42,
+		"range": 136.0,
+		"min_range": 0.0,
+		"splash_radius": 0.0,
+		"splash_edge_ratio": 1.0,
+		"damage_type": "Time",
+		"damage_type_label": "Time Bubble + Ally Haste Aura",
+		"damage_rating": "0..46/s + Haste Hub",
+		"speed_rating": "Slow (0.42/s)",
+		"targeting": "first",
+		"is_relay": true,
+		"slow_pct": 0.35,
+		"slow_duration": 0.60,
+		"decay_ticks": 3,
+		"decay_flat_by_level": [0.0, 6.0, 13.0, 22.0, 32.0, 46.0],
+		"spawns_bubble": true,
+		"bubble_duration": 3.8,
+		"bubble_radius_by_level": [50.0, 56.0, 62.0, 68.0, 75.0, 82.0],
+		"bubble_anti_regen_base": true,
+		"bubble_color": Color(0.32, 0.96, 0.88),
+		"aura_rate_by_level": [0.15, 0.18, 0.21, 0.24, 0.28, 0.32],
+		"aura_camo_min_range_lv": 2,
+	},
+	# 27. railgun + relay
+	"railgun+relay": {
+		"name": "Orbital Uplink Array",
+		"is_combo": true,
+		"recipe": ["railgun", "relay"],
+		"merge_fee": 300,
+		"role": "310px Time Rail tagging bosses (+20% dmg taken from ALL towers!) + huge Range aura (+20..35%)!",
+		"cost": 895,
+		"build_time": 9.0,
+		"damage": 115.0,
+		"fire_rate": 0.28,
+		"range": 310.0,
+		"aura_radius": 175.0,
+		"min_range": 0.0,
+		"splash_radius": 0.0,
+		"splash_edge_ratio": 1.0,
+		"damage_type": "Time",
+		"damage_type_label": "Time Sniper + Boss Mark & Range Aura",
+		"damage_rating": "Very High + Boss Mark",
+		"speed_rating": "Slow (0.28/s)",
+		"targeting": "strongest",
+		"is_relay": true,
+		"slow_pct": 0.50,
+		"slow_duration": 4.0,
+		"decay_ticks": 3,
+		"decay_flat_by_level": [18.0, 38.0, 62.0, 92.0, 128.0, 170.0],
+		"boss_mark_pct": 0.20,
+		"boss_mark_dur": 5.5,
+		"aura_range_by_level": [0.20, 0.23, 0.26, 0.29, 0.32, 0.35],
+		"aura_camo_min_range_lv": 2,
+	},
+	# 28. annihilator + relay
+	"annihilator+relay": {
+		"name": "Siege Command Bastion",
+		"is_combo": true,
+		"recipe": ["annihilator", "relay"],
+		"merge_fee": 240,
+		"role": "58 Piercing heavy cannon + Damage aura (+12..36%) granting linked allies +20% Armor Penetration!",
+		"cost": 700,
+		"build_time": 8.5,
+		"damage": 58.0,
+		"fire_rate": 0.78,
+		"range": 165.0,
+		"min_range": 0.0,
+		"splash_radius": 0.0,
+		"splash_edge_ratio": 1.0,
+		"damage_type": "Piercing",
+		"damage_type_label": "Piercing Siege + Dmg & Armor-Pen Aura",
+		"damage_rating": "Very High + War Hub",
+		"speed_rating": "Medium (0.78/s)",
+		"targeting": "strongest",
+		"is_relay": true,
+		"aura_dmg_by_level": [0.12, 0.16, 0.21, 0.26, 0.31, 0.36],
+		"aura_armor_pen_pct": 0.20,
+		"aura_camo_min_range_lv": 2,
+	},
 }
 
 const TOWER_UPGRADE_MAX_LEVEL: int = 5
@@ -774,7 +1002,7 @@ const TOWER_FIRE_RATE_PER_LEVEL: float = 0.15
 const TOWER_SELL_REFUND_RATIO: float = 0.5 # LOCKED 50% refund
 
 # =========================================================================
-# === BTD5-STYLE TIER-4 MILESTONE PERKS & TIER-5 APEX OVERDRIVE (ALL 21) ==
+# === BTD5-STYLE TIER-4 MILESTONE PERKS & TIER-5 APEX OVERDRIVE (ALL 28) ==
 # =========================================================================
 # Unlocked directly on any Combined Tower (apex_tier 0 -> 1 -> 2).
 # Massive aspirational save-up targets that transform combat mechanics & visuals!
@@ -1115,6 +1343,118 @@ const COMBO_EVOLUTIONS: Dictionary = {
 			"mods": {"dmg_mult": 2.35, "rate_mult": 1.50, "range_mult": 1.18, "bonus_pierce": 2, "decay_mult": 2.30, "execute_hp_pct": 0.12, "strip_shield_aura": true, "reveals_cloaked": true},
 		},
 	},
+	"relay+relay": {
+		"t4": {
+			"name": "Aegis Breaker Grid",
+			"cost": 1800,
+			"build_time": 6.0,
+			"desc": "Linked allies ignore Conduit Shield Auras, earn +10% kill bounty, +5% Rate/Dmg aura & -15% upgrade discount!",
+			"mods": {"aura_strip_shield": true, "aura_bounty_bonus": 0.10, "aura_discount_add": 0.05, "aura_rate_add": 0.05, "aura_dmg_add": 0.05},
+		},
+		"t5": {
+			"name": "Omniscience Core",
+			"cost": 5400,
+			"build_time": 8.5,
+			"desc": "APEX: Linked towers NEVER suffer <1.0x matrix resistance (MIB!), +20% boss dmg, +25% aura radius, +15% bounty & -15% cost!",
+			"mods": {"aura_adaptive_mib": true, "aura_boss_dmg_bonus": 0.20, "range_mult": 1.25, "aura_strip_shield": true, "aura_bounty_bonus": 0.15, "aura_discount_add": 0.05, "aura_rate_add": 0.08, "aura_dmg_add": 0.08},
+		},
+	},
+	"blaster+relay": {
+		"t4": {
+			"name": "Synchronized Volley",
+			"cost": 1550,
+			"build_time": 5.5,
+			"desc": "+35% dmg, +10% Fire-Rate aura & linked allies trigger +20% Armor-Crack every 5th shot!",
+			"mods": {"dmg_mult": 1.35, "aura_rate_add": 0.10, "aura_armor_crack": true},
+		},
+		"t5": {
+			"name": "Hyper-Link Firestorm",
+			"cost": 4800,
+			"build_time": 8.0,
+			"desc": "APEX: +95% dmg, +25% speed, 2 ricochets, painted targets take +25% dmg from ALL towers & +14% Fire-Rate aura!",
+			"mods": {"dmg_mult": 1.95, "rate_mult": 1.25, "ricochet_count": 2, "ricochet_ratio": 0.65, "paint_mark_pct": 0.25, "paint_mark_dur": 4.5, "aura_rate_add": 0.14, "aura_armor_crack": true},
+		},
+	},
+	"mortar+relay": {
+		"t4": {
+			"name": "Target-Lock Flares",
+			"cost": 1500,
+			"build_time": 5.5,
+			"desc": "+35% flare dmg, 0.5s concussive stun, +10% extra linked Splash aura & aura shares [CAMO]!",
+			"mods": {"dmg_mult": 1.35, "stun_duration": 0.50, "aura_splash_add": 0.10, "aura_camo_grant": true, "reveals_cloaked": true},
+		},
+		"t5": {
+			"name": "Orbital Designator",
+			"cost": 4600,
+			"build_time": 8.0,
+			"desc": "APEX: Every 4th shot calls a 280-dmg Orbital Strike, +15% linked Splash aura & flare-marked foes take +30% AoE dmg!",
+			"mods": {"dmg_mult": 2.00, "rate_mult": 1.25, "stun_duration": 0.70, "orbital_strike_every": 4, "orbital_strike_dmg": 280.0, "aura_splash_add": 0.15, "flare_splash_mark_add": 0.12, "aura_camo_grant": true, "reveals_cloaked": true},
+		},
+	},
+	"laser+relay": {
+		"t4": {
+			"name": "Phase-Lock Array",
+			"cost": 1600,
+			"build_time": 5.5,
+			"desc": "Beam chains to 3 targets, +35% dmg, linked allies pierce Conduit Shield Auras & permanent shared [CAMO]!",
+			"mods": {"dmg_mult": 1.35, "bonus_refract_targets": 2, "refract_radius_add": 78.0, "refract_ratio_add": 0.45, "aura_strip_shield": true, "aura_camo_grant": true, "reveals_cloaked": true},
+		},
+		"t5": {
+			"name": "Solaris Prism Matrix",
+			"cost": 5000,
+			"build_time": 8.0,
+			"desc": "APEX: Chains 5 targets, +100% dmg, linked allies deal +20% bonus Laser echo & IGNORE Reflective resistance!",
+			"mods": {"dmg_mult": 2.00, "rate_mult": 1.25, "bonus_refract_targets": 4, "refract_radius_add": 96.0, "refract_ratio_add": 0.60, "aura_strip_shield": true, "aura_laser_echo_pct": 0.20, "aura_ignore_reflective": true, "aura_camo_grant": true, "reveals_cloaked": true},
+		},
+	},
+	"slow+relay": {
+		"t4": {
+			"name": "Paradox Field",
+			"cost": 1650,
+			"build_time": 5.5,
+			"desc": "+25% wider Stasis Bubbles, +10% slow, 1.5x Decay, +10% extra Ally Haste aura & shared [CAMO]!",
+			"mods": {"bubble_radius_mult": 1.25, "bubble_slow_add": 0.10, "decay_mult": 1.50, "aura_rate_add": 0.10, "aura_camo_grant": true, "bubble_anti_regen": true, "reveals_cloaked": true},
+		},
+		"t5": {
+			"name": "Chronosphere Sovereign",
+			"cost": 5100,
+			"build_time": 8.0,
+			"desc": "APEX: Giant Vortex Pull Bubbles (-10 px/s), 2.2x Decay, +15% extra Ally Haste aura & +20% Range aura!",
+			"mods": {"bubble_radius_mult": 1.40, "bubble_duration_add": 2.0, "bubble_slow_add": 0.16, "bubble_pull_px_per_sec": 10.0, "decay_mult": 2.20, "aura_rate_add": 0.15, "aura_range_add": 0.20, "aura_camo_grant": true, "bubble_anti_regen": true, "reveals_cloaked": true},
+		},
+	},
+	"railgun+relay": {
+		"t4": {
+			"name": "Satellite Telemetry",
+			"cost": 2100,
+			"build_time": 6.0,
+			"desc": "Pierces 2 targets, +35% dmg, +40% Decay, +15% linked kill bounty & linked shield-strip!",
+			"mods": {"dmg_mult": 1.35, "bonus_pierce": 1, "decay_mult": 1.40, "aura_bounty_bonus": 0.15, "aura_strip_shield": true, "strip_shield_aura": true},
+		},
+		"t5": {
+			"name": "Panopticon Rail-Link",
+			"cost": 6500,
+			"build_time": 8.5,
+			"desc": "APEX: Pierces 4 targets, +105% dmg, +15% Range aura, shared [CAMO], +20% bounty & tagged bosses take +35% dmg!",
+			"mods": {"dmg_mult": 2.05, "rate_mult": 1.30, "bonus_pierce": 3, "decay_mult": 2.10, "aura_range_add": 0.15, "aura_camo_grant": true, "boss_mark_add": 0.15, "aura_bounty_bonus": 0.20, "aura_strip_shield": true, "strip_shield_aura": true, "reveals_cloaked": true},
+		},
+	},
+	"annihilator+relay": {
+		"t4": {
+			"name": "Heavy Ordnance Hub",
+			"cost": 1950,
+			"build_time": 6.0,
+			"desc": "+40% dmg & linked allies gain +20% Boss Damage + Conduit Shield-Strip!",
+			"mods": {"dmg_mult": 1.40, "aura_boss_dmg_bonus": 0.20, "aura_strip_shield": true, "strip_shield_aura": true},
+		},
+		"t5": {
+			"name": "Dreadnought War-Core",
+			"cost": 6100,
+			"build_time": 8.5,
+			"desc": "APEX: +110% dmg, +12% Dmg aura, +25% Boss Dmg & linked towers EXECUTE any foe <8% HP!",
+			"mods": {"dmg_mult": 2.10, "rate_mult": 1.25, "aura_dmg_add": 0.12, "aura_boss_dmg_bonus": 0.25, "aura_execute_hp_pct": 0.08, "aura_strip_shield": true, "strip_shield_aura": true},
+		},
+	},
 }
 
 # --- Enemies (Fixed HP — NEVER scaled by wave number; separate s$ and b$) ---
@@ -1191,13 +1531,14 @@ const ENEMIES: Dictionary = {
 	},
 	"colossus": {
 		"name": "Colossus",
-		"spawn_cost_s": 95, # s$95 Wave 16+ Tier-2 Siege Boss (preserves Fixed Unit HP!)
+		"spawn_cost_s": 95, # s$95 Wave 16+ Tier-2 Bio-Titan Boss (Armored + Mutated + 2.5%/s Regen!)
 		"bounty_b": 75,     # b$75
 		"base_hp": 14000.0,
 		"speed_mult": 1.05,
 		"speed": BASE_UNIT_SPEED_PX * 1.05,
-		"armour_label": "Armored + Reflective",
-		"armour_tags": ["Armored", "Reflective"],
+		"armour_label": "Armored + Mutated + Regen",
+		"armour_tags": ["Armored", "Mutated"],
+		"regen_pct_per_sec": 0.025, # Heals 2.5% max HP/sec (350 HP/s) unless suppressed by Shred/Burn/Decay/Freeze!
 		"money_on_kill": 75,
 		"research_on_kill": 8,
 		"leak_cost": 8,
@@ -1226,8 +1567,8 @@ const ENEMIES: Dictionary = {
 		"base_hp": 1100.0,
 		"speed_mult": 1.05,
 		"speed": BASE_UNIT_SPEED_PX * 1.05,
-		"armour_label": "Standard + Regen",
-		"armour_tags": ["Standard"],
+		"armour_label": "Mutated + Regen",
+		"armour_tags": ["Mutated"],
 		"regen_pct_per_sec": 0.06, # Heals 6% max HP/sec unless suppressed by Decay/Burn/Shred
 		"money_on_kill": 26,
 		"research_on_kill": 2,
@@ -1274,21 +1615,24 @@ const DIFFICULTY_PRESETS: Dictionary = {
 		"hp_mult": 1.0,
 		"speed_mult": 1.0,
 		"bounty_mult": 1.0,
-		"desc": "Baseline Chrono Command tuning.",
+		"has_construction_timers": false,
+		"desc": "Baseline Chrono Command tuning. Instant builds & upgrades.",
 	},
 	"hard": {
 		"name": "Hard",
 		"hp_mult": 1.22,
 		"speed_mult": 1.08,
 		"bounty_mult": 0.92,
-		"desc": "Aliens +22% HP, +8% speed, -8% kill bounty.",
+		"has_construction_timers": false,
+		"desc": "Aliens +22% HP, +8% speed, -8% kill bounty. Instant builds & upgrades.",
 	},
 	"nightmare": {
 		"name": "Chrono Nightmare",
 		"hp_mult": 1.55,
 		"speed_mult": 1.16,
 		"bounty_mult": 0.84,
-		"desc": "Aliens +55% HP, +16% speed, -16% kill bounty.",
+		"has_construction_timers": true,
+		"desc": "Aliens +55% HP, +16% speed, -16% bounty + Construction Timers on all builds & upgrades!",
 	},
 }
 
@@ -1538,7 +1882,7 @@ const CITADEL_SACRIFICES: Dictionary = {
 	},
 	"chrono": {
 		"name": "Global Time-Dilation Field",
-		"source_hint": "Chrono Slow / Railgun ($1,200+)",
+		"source_hint": "Chrono Slow / Railgun / Relay ($1,200+)",
 		"desc": "All enemies on map slowed -20% + constant flat Time Decay!",
 	},
 	"economy": {
@@ -1704,18 +2048,13 @@ static func get_damage_multiplier(damage_type: String, armour_tags: Array) -> fl
 	if not DAMAGE_MATRIX.has(damage_type):
 		return 1.0
 	var row: Dictionary = DAMAGE_MATRIX[damage_type]
-	if damage_type == "Time":
-		var max_mult: float = 1.0
-		var found: bool = false
-		for tag in armour_tags:
-			if row.has(tag):
-				var val: float = float(row[tag])
-				max_mult = val if not found else maxf(max_mult, val)
-				found = true
-		return max_mult if found else 1.0
 	var mult: float = 1.0
 	for tag in armour_tags:
 		mult *= float(row.get(tag, 1.0))
+	if damage_type == "Time":
+		# Time caps upside at 1.50x (so Armored+Reflective Juggernaut stays 1.50x)
+		# while honoring Mutated's 0.30x resistance (Armored+Mutated Colossus = 0.36x!).
+		return minf(1.50, mult)
 	return mult
 
 
@@ -1780,7 +2119,7 @@ static func get_tower_sacrifice_categories(tower_type: String) -> Array[String]:
 			c = "explosive"
 		elif p == "laser":
 			c = "energy"
-		elif p == "slow" or p == "railgun":
+		elif p == "slow" or p == "railgun" or p == "relay":
 			c = "chrono"
 		if c != "" and not cats.has(c):
 			cats.append(c)

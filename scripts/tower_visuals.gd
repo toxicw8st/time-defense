@@ -1,7 +1,7 @@
 extends RefCounted
 class_name TowerVisuals
 
-## Procedural bespoke top-down turret artwork for all 6 base towers + all 21 combined towers (27 unique designs).
+## Procedural bespoke top-down turret artwork for all 7 base towers + all 28 combined towers (35 unique designs).
 
 static func get_accent_color(tower_type: String) -> Color:
 	match tower_type:
@@ -17,6 +17,8 @@ static func get_accent_color(tower_type: String) -> Color:
 			return Color(0.75, 0.46, 1.0)
 		"annihilator":
 			return Color(1.0, 0.72, 0.24)
+		"relay":
+			return Color(0.30, 0.96, 0.86)
 		"blaster+blaster":
 			return Color(0.45, 0.86, 1.0)
 		"mortar+mortar":
@@ -29,6 +31,8 @@ static func get_accent_color(tower_type: String) -> Color:
 			return Color(0.86, 0.55, 1.0)
 		"annihilator+annihilator":
 			return Color(1.0, 0.82, 0.28)
+		"relay+relay":
+			return Color(1.0, 0.88, 0.38)
 		"blaster+mortar":
 			return Color(0.38, 0.85, 0.82)
 		"blaster+laser":
@@ -39,6 +43,8 @@ static func get_accent_color(tower_type: String) -> Color:
 			return Color(0.58, 0.68, 1.0)
 		"blaster+annihilator":
 			return Color(0.86, 0.76, 0.45)
+		"blaster+relay":
+			return Color(0.38, 0.94, 0.98)
 		"mortar+laser":
 			return Color(0.95, 0.56, 0.68)
 		"mortar+slow":
@@ -47,18 +53,28 @@ static func get_accent_color(tower_type: String) -> Color:
 			return Color(0.62, 0.78, 0.85)
 		"mortar+annihilator":
 			return Color(0.88, 0.68, 0.32)
+		"mortar+relay":
+			return Color(1.0, 0.68, 0.32)
 		"laser+slow":
 			return Color(0.68, 0.68, 1.0)
 		"laser+railgun":
 			return Color(0.92, 0.52, 1.0)
 		"laser+annihilator":
 			return Color(1.0, 0.55, 0.52)
+		"laser+relay":
+			return Color(0.98, 0.55, 0.98)
 		"slow+railgun":
 			return Color(0.52, 0.82, 1.0)
 		"slow+annihilator":
 			return Color(0.78, 0.85, 0.65)
+		"slow+relay":
+			return Color(0.35, 0.98, 0.85)
 		"railgun+annihilator":
 			return Color(0.98, 0.78, 0.52)
+		"railgun+relay":
+			return Color(0.72, 0.66, 1.0)
+		"annihilator+relay":
+			return Color(1.0, 0.76, 0.34)
 	return Color(0.48, 0.78, 1.0)
 
 

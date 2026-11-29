@@ -24,7 +24,7 @@ const SPEAKERS: Dictionary = {
 	},
 }
 
-# --- All 27 Tower Flavor Taglines (6 Base + 21 Combined) ---
+# --- All 35 Tower Flavor Taglines (7 Base + 28 Combined) ---
 const TOWER_FLAVOR: Dictionary = {
 	"blaster": "Pointy metal, delivered enthusiastically.",
 	"mortar": "Accuracy is overrated when the crater is big enough.",
@@ -32,27 +32,35 @@ const TOWER_FLAVOR: Dictionary = {
 	"slow": "Puts aliens in a temporal waiting room with terrible hold music.",
 	"railgun": "Shoots targets so hard they age 40 years mid-air.",
 	"annihilator": "Technically an anti-ship cannon. Legally a 'lawn ornament.'",
+	"relay": "Doesn't shoot anything. Just yells inspiring math at neighboring guns.",
 	"blaster+blaster": "We doubled the barrels and removed the safety latch. You're welcome.",
 	"blaster+mortar": "For when you can't decide between shrapnel and more shrapnel.",
 	"blaster+laser": "Auto-picks whichever beam hurts more. Science calls it 'rude.'",
 	"blaster+slow": "Freezes their boots, then politely perforates their armor.",
 	"blaster+railgun": "Fires needles faster than most planets spin.",
 	"blaster+annihilator": "Shreds boss plating like a blender chewing on a toaster.",
+	"blaster+relay": "Links every barrel in range to one shared trigger finger.",
 	"mortar+mortar": "Drops a bomb that drops smaller bombs. Geometry has gone too far.",
 	"mortar+laser": "Superheated mortar shells. Great for bugs and impromptu barbecues.",
 	"mortar+slow": "Flash-freezes an entire zip code in one convenient shell.",
 	"mortar+railgun": "Launches localized gravity wells. Please secure loose mugs.",
 	"mortar+annihilator": "Cracks armor wide open with a noise audible from orbit.",
+	"mortar+relay": "Paints invisible bugs with giant neon 'BOMB HERE' flares.",
 	"laser+laser": "The longer it stares, the hotter it gets. Do not make eye contact.",
 	"laser+slow": "A cozy glowing snowglobe that gently microwaves everyone inside.",
 	"laser+railgun": "Draws one neat glowing line through your entire problem.",
 	"laser+annihilator": "Turns solid alien titanium into decorative puddles.",
+	"laser+relay": "Hands out free night-vision goggles and extra wattage to the whole block.",
 	"slow+slow": "Technically a miniature black hole. Legally a 'speed bump.'",
 	"slow+railgun": "Stops time just long enough to calculate an insultingly accurate shot.",
 	"slow+annihilator": "Holds bosses completely still so the big gun doesn't miss.",
+	"slow+relay": "Steals time from the aliens and mails it straight to your turrets.",
 	"railgun+railgun": "Shoots straight through three aliens and a mild paradox.",
 	"railgun+annihilator": "Voided warranties across four separate timelines.",
+	"railgun+relay": "Puts a glowing orbital kick-me sign right on every boss's forehead.",
 	"annihilator+annihilator": "Bolted two anti-ship cannons together. Recoil moved the planet 3mm.",
+	"annihilator+relay": "Hands nearby turrets depleted-uranium rounds and a motivational speech.",
+	"relay+relay": "Overclocked Wi-Fi router so strong it gives nearby guns a 10% coupon.",
 }
 
 # --- All 10 Alien Field-Manual Quips ---
@@ -62,9 +70,9 @@ const ENEMY_FLAVOR: Dictionary = {
 	"brute": "Six hundred pounds of bad attitude and discount plating.",
 	"blitzer": "Polished its shell to a mirror finish purely to spite Laser users.",
 	"juggernaut": "Four tons of shiny chrome. Loves long walks straight into your Citadel.",
-	"colossus": "Like a Juggernaut, except someone left it in the growth-ray overnight.",
-	"stalker": "Thinks it's invisible. Technically right until a turret puts on glasses (Rng Lv2).",
-	"mender": "The guy who brings snacks to an invasion and heals his buddies.",
+	"colossus": "Bio-mutated siege titan that shrugs off Time beams and grows its limbs back. Bring Lasers, Mortars & Shred!",
+	"stalker": "Thinks it's invisible. Technically right until a turret puts on glasses (Rng Lv2) or links to a Relay.",
+	"mender": "Mutated bio-medic that resists Time tricks. Blast it with Mortars, Lasers, or Shred!",
 	"carrier": "A cursed alien piñata packed with Blitzers and Rushers. Bring splash!",
 	"conduit": "Projects a smug -35% shield bubble. Everyone hates this guy.",
 }

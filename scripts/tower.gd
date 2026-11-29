@@ -49,6 +49,225 @@ var _recoil_vel: float = 0.0
 var _idle_home_angle: float = -PI * 0.5
 var _shell_casings: Array[Dictionary] = []
 
+# v3.2 Zero-cost event-driven Command Relay aura cache (recomputed ONLY on tower state change!)
+var aura_dmg_bonus: float = 0.0
+var aura_rate_bonus: float = 0.0
+var aura_range_bonus: float = 0.0
+var aura_splash_bonus: float = 0.0
+var aura_camo_grant: bool = false
+var aura_strip_shield: bool = false
+var aura_adaptive_mib: bool = false
+var aura_discount_pct: float = 0.0
+var aura_bounty_bonus: float = 0.0
+var aura_boss_dmg_bonus: float = 0.0
+var aura_execute_hp_pct: float = 0.0
+var aura_armor_pen_pct: float = 0.0
+var aura_armor_crack: bool = false
+var aura_laser_echo_pct: float = 0.0
+var aura_ignore_reflective: bool = false
+var aura_source_count: int = 0
+
+
+func reset_aura_buffs() -> void:
+	aura_dmg_bonus = 0.0
+	aura_rate_bonus = 0.0
+	aura_range_bonus = 0.0
+	aura_splash_bonus = 0.0
+	aura_camo_grant = false
+	aura_strip_shield = false
+	aura_adaptive_mib = false
+	aura_discount_pct = 0.0
+	aura_bounty_bonus = 0.0
+	aura_boss_dmg_bonus = 0.0
+	aura_execute_hp_pct = 0.0
+	aura_armor_pen_pct = 0.0
+	aura_armor_crack = false
+	aura_laser_echo_pct = 0.0
+	aura_ignore_reflective = false
+	aura_source_count = 0
+
+
+func is_pure_support_tower() -> bool:
+	return bool(Balance.TOWERS.get(tower_type, {}).get("is_support_only", false))
+
+
+func is_relay_tower() -> bool:
+	return bool(Balance.TOWERS.get(tower_type, {}).get("is_relay", false))
+
+
+func has_shield_strip() -> bool:
+	return bool(Balance.TOWERS.get(tower_type, {}).get("strip_shield_aura_base", false)) or has_apex_mod("strip_shield_aura") or aura_strip_shield
+
+
+func get_aura_bounty_bonus() -> float:
+	return aura_bounty_bonus
+
+
+func get_aura_combat_flags() -> Dictionary:
+	return {
+		"adaptive_mib": aura_adaptive_mib,
+		"ignore_reflective": aura_ignore_reflective,
+		"armor_pen_pct": aura_armor_pen_pct,
+		"boss_dmg_bonus": aura_boss_dmg_bonus,
+		"laser_echo_pct": aura_laser_echo_pct,
+		"strip_shield": aura_strip_shield,
+		"execute_hp_pct": aura_execute_hp_pct,
+	}
+
+
+func get_effective_aura_radius() -> float:
+	var cfg: Dictionary = Balance.TOWERS.get(tower_type, {})
+	if cfg.has("aura_radius"):
+		var base_a: float = float(cfg["aura_radius"])
+		var rng_lvl: int = clampi(int(levels["range"]), 0, Balance.TOWER_RANGE_TOTAL_BONUSES.size() - 1)
+		var upg_mult: float = 1.0 + Balance.TOWER_RANGE_TOTAL_BONUSES[rng_lvl]
+		return base_a * upg_mult * GameState.get_tower_range_research_multiplier() * GameState.get_level_tower_range_multiplier() * get_apex_mod_float("range_mult", 1.0)
+	return get_effective_range()
+
+
+func get_provided_aura() -> Dictionary:
+	if not is_relay_tower():
+		return {}
+	var cfg: Dictionary = Balance.TOWERS.get(tower_type, {})
+	var d_lvl: int = clampi(int(levels.get("damage", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL)
+	var r_lvl: int = clampi(int(levels.get("range", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL)
+	var s_lvl: int = clampi(int(levels.get("fire_rate", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL)
+	var a_rate: float = 0.0
+	var rate_arr: Array = cfg.get("aura_rate_by_level", [])
+	if not rate_arr.is_empty():
+		a_rate = float(rate_arr[clampi(s_lvl, 0, rate_arr.size() - 1)])
+	a_rate += get_apex_mod_float("aura_rate_add", 0.0)
+	var a_dmg: float = 0.0
+	var dmg_arr: Array = cfg.get("aura_dmg_by_level", [])
+	if not dmg_arr.is_empty():
+		a_dmg = float(dmg_arr[clampi(d_lvl, 0, dmg_arr.size() - 1)])
+	a_dmg += get_apex_mod_float("aura_dmg_add", 0.0)
+	var a_rng: float = 0.0
+	var rng_arr: Array = cfg.get("aura_range_by_level", [])
+	if not rng_arr.is_empty():
+		a_rng = float(rng_arr[clampi(r_lvl, 0, rng_arr.size() - 1)])
+	a_rng += get_apex_mod_float("aura_range_add", 0.0)
+	var a_splash: float = 0.0
+	var spl_arr: Array = cfg.get("aura_splash_by_level", [])
+	if not spl_arr.is_empty():
+		a_splash = float(spl_arr[clampi(d_lvl, 0, spl_arr.size() - 1)])
+	a_splash += get_apex_mod_float("aura_splash_add", 0.0)
+	var min_camo_lv: int = int(cfg.get("aura_camo_min_range_lv", 99))
+	var grants_camo: bool = bool(cfg.get("aura_camo_grant", false)) or (r_lvl >= min_camo_lv) or has_apex_mod("aura_camo_grant")
+	var discount: float = float(cfg.get("aura_discount_pct", 0.0)) + get_apex_mod_float("aura_discount_add", 0.0)
+	return {
+		"rate": a_rate,
+		"dmg": a_dmg,
+		"range": a_rng,
+		"splash": a_splash,
+		"camo": grants_camo,
+		"discount": discount,
+		"strip_shield": has_apex_mod("aura_strip_shield"),
+		"adaptive_mib": has_apex_mod("aura_adaptive_mib"),
+		"bounty_bonus": get_apex_mod_float("aura_bounty_bonus", 0.0),
+		"boss_dmg_bonus": get_apex_mod_float("aura_boss_dmg_bonus", 0.0),
+		"execute_hp_pct": get_apex_mod_float("aura_execute_hp_pct", 0.0),
+		"armor_pen_pct": float(cfg.get("aura_armor_pen_pct", 0.0)),
+		"armor_crack": has_apex_mod("aura_armor_crack"),
+		"laser_echo_pct": get_apex_mod_float("aura_laser_echo_pct", 0.0),
+		"ignore_reflective": has_apex_mod("aura_ignore_reflective"),
+	}
+
+
+func get_provided_aura_summary() -> String:
+	var a: Dictionary = get_provided_aura()
+	if a.is_empty():
+		return ""
+	var parts: Array[String] = []
+	if float(a["rate"]) > 0.001:
+		parts.append("+%d%% Spd" % int(round(float(a["rate"]) * 100.0)))
+	if float(a["dmg"]) > 0.001:
+		parts.append("+%d%% Dmg" % int(round(float(a["dmg"]) * 100.0)))
+	if float(a["range"]) > 0.001:
+		parts.append("+%d%% Rng" % int(round(float(a["range"]) * 100.0)))
+	if float(a["splash"]) > 0.001:
+		parts.append("+%d%% Blast" % int(round(float(a["splash"]) * 100.0)))
+	if bool(a["camo"]):
+		parts.append("[CAMO]")
+	if float(a["discount"]) > 0.001:
+		parts.append("-%d%% Cost" % int(round(float(a["discount"]) * 100.0)))
+	if float(a["armor_pen_pct"]) > 0.001:
+		parts.append("+%d%% ArmPen" % int(round(float(a["armor_pen_pct"]) * 100.0)))
+	if bool(a["strip_shield"]):
+		parts.append("Pierce-Shield")
+	if bool(a["adaptive_mib"]):
+		parts.append("MIB-Adaptive")
+	if float(a["boss_dmg_bonus"]) > 0.001:
+		parts.append("+%d%% Boss" % int(round(float(a["boss_dmg_bonus"]) * 100.0)))
+	if float(a["bounty_bonus"]) > 0.001:
+		parts.append("+%d%% Bounty" % int(round(float(a["bounty_bonus"]) * 100.0)))
+	if bool(a["armor_crack"]):
+		parts.append("5th-Crack")
+	if float(a["laser_echo_pct"]) > 0.001:
+		parts.append("+%d%% LaserEcho" % int(round(float(a["laser_echo_pct"]) * 100.0)))
+	if bool(a["ignore_reflective"]):
+		parts.append("No-Refl")
+	if float(a["execute_hp_pct"]) > 0.001:
+		parts.append("Exec<%d%%" % int(round(float(a["execute_hp_pct"]) * 100.0)))
+	return " · ".join(parts)
+
+
+func get_aura_buffs_summary() -> String:
+	if aura_source_count <= 0:
+		return ""
+	var parts: Array[String] = []
+	if aura_rate_bonus > 0.001:
+		parts.append("+%d%% Spd" % int(round(aura_rate_bonus * 100.0)))
+	if aura_dmg_bonus > 0.001:
+		parts.append("+%d%% Dmg" % int(round(aura_dmg_bonus * 100.0)))
+	if aura_range_bonus > 0.001:
+		parts.append("+%d%% Rng" % int(round(aura_range_bonus * 100.0)))
+	if aura_splash_bonus > 0.001:
+		parts.append("+%d%% Blast" % int(round(aura_splash_bonus * 100.0)))
+	if aura_camo_grant:
+		parts.append("[CAMO]")
+	if aura_discount_pct > 0.001:
+		parts.append("-%d%% Cost" % int(round(aura_discount_pct * 100.0)))
+	if aura_armor_pen_pct > 0.001:
+		parts.append("+%d%% ArmPen" % int(round(aura_armor_pen_pct * 100.0)))
+	if aura_strip_shield:
+		parts.append("Pierce-Shield")
+	if aura_adaptive_mib:
+		parts.append("MIB")
+	if aura_boss_dmg_bonus > 0.001:
+		parts.append("+%d%% Boss" % int(round(aura_boss_dmg_bonus * 100.0)))
+	if aura_bounty_bonus > 0.001:
+		parts.append("+%d%% $" % int(round(aura_bounty_bonus * 100.0)))
+	if aura_armor_crack:
+		parts.append("5th-Crack")
+	if aura_laser_echo_pct > 0.001:
+		parts.append("+%d%% Echo" % int(round(aura_laser_echo_pct * 100.0)))
+	if aura_ignore_reflective:
+		parts.append("No-Refl")
+	if aura_execute_hp_pct > 0.001:
+		parts.append("Exec<%d%%" % int(round(aura_execute_hp_pct * 100.0)))
+	return " · ".join(parts)
+
+
+func get_upgrade_cost_effective(stat_key: String) -> int:
+	var lvl: int = clampi(int(levels.get(stat_key, 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL - 1)
+	var base_cost: int = Balance.get_tower_upgrade_cost(stat_key, lvl, tower_type)
+	if aura_discount_pct > 0.001:
+		var discounted: float = float(base_cost) * (1.0 - clampf(aura_discount_pct, 0.0, 0.50))
+		return maxi(5, int(round(discounted / 5.0)) * 5)
+	return base_cost
+
+
+func get_apex_cost_effective() -> int:
+	var next_cfg: Dictionary = get_next_apex_cfg()
+	if next_cfg.is_empty():
+		return 0
+	var base_cost: int = int(next_cfg["cost"])
+	if aura_discount_pct > 0.001:
+		var discounted: float = float(base_cost) * (1.0 - clampf(aura_discount_pct, 0.0, 0.50))
+		return maxi(50, int(round(discounted / 10.0)) * 10)
+	return base_cost
+
 
 func record_damage(amount: float, killed: bool = false) -> void:
 	if amount > 0.0:
@@ -102,7 +321,7 @@ func can_evolve_apex() -> bool:
 	var next_cfg: Dictionary = get_next_apex_cfg()
 	if next_cfg.is_empty():
 		return false
-	var cost: int = int(next_cfg["cost"])
+	var cost: int = get_apex_cost_effective()
 	return GameState.is_sandbox_mode or GameState.mission.economy["money"] >= cost
 
 
@@ -111,22 +330,21 @@ func start_apex_evolution() -> bool:
 		return false
 	var next_tier: int = apex_tier + 1
 	var next_cfg: Dictionary = get_next_apex_cfg()
-	var cost: int = int(next_cfg["cost"])
+	var cost: int = get_apex_cost_effective()
 	var btime: float = float(next_cfg.get("build_time", 6.0))
-	if GameState.is_sandbox_mode and GameState.sandbox_instant_build:
-		total_spent += cost
-		apex_tier = next_tier
-		if AnalyticsManager != null:
-			AnalyticsManager.record_tower_upgrade(tower_type, "apex", apex_tier, cost)
-		_celebrate_apex_unlock(next_cfg)
-		construction_completed.emit(self)
-		queue_redraw()
-		return true
 	if not GameState.spend_money(cost, true):
 		return false
 	total_spent += cost
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_upgrade(tower_type, "apex", next_tier, cost)
+	if not GameState.uses_construction_timers():
+		apex_tier = next_tier
+		_celebrate_apex_unlock(next_cfg)
+		if map_ref != null and map_ref.has_method("recompute_support_auras"):
+			map_ref.recompute_support_auras()
+		construction_completed.emit(self)
+		queue_redraw()
+		return true
 	current_job = ConstructionJob.new("tower_apex", btime, str(next_tier))
 	queue_redraw()
 	return true
@@ -149,9 +367,13 @@ func _celebrate_apex_unlock(evo_cfg: Dictionary) -> void:
 func can_detect_cloaked() -> bool:
 	if GameState.has_global_camo_reveal():
 		return true
+	if aura_camo_grant:
+		return true
 	if int(levels.get("range", 0)) >= 2:
 		return true
 	if apex_tier >= 1 or has_apex_mod("reveals_cloaked"):
+		return true
+	if bool(Balance.TOWERS.get(tower_type, {}).get("reveals_cloaked_on_hit", false)) or bool(Balance.TOWERS.get(tower_type, {}).get("aura_camo_grant", false)):
 		return true
 	if spawner_creates_bubble():
 		return true
@@ -160,11 +382,13 @@ func can_detect_cloaked() -> bool:
 
 
 func get_estimated_dps() -> float:
+	if is_pure_support_tower():
+		return 0.0
 	var cfg: Dictionary = Balance.TOWERS[tower_type]
 	var rate: float = get_effective_fire_rate()
 	var dmg: float = get_effective_damage()
 	var dmg_lvl: int = clampi(int(levels["damage"]), 0, Balance.TOWER_DAMAGE_TOTAL_BONUSES.size() - 1)
-	var dmg_scale: float = (1.0 + Balance.TOWER_DAMAGE_TOTAL_BONUSES[dmg_lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0)
+	var dmg_scale: float = (1.0 + Balance.TOWER_DAMAGE_TOTAL_BONUSES[dmg_lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0) * (1.0 + aura_dmg_bonus)
 	var sec: float = float(cfg.get("secondary_damage", 0.0)) * dmg_scale
 	var direct: float = (dmg + sec) * rate
 	var decay: float = get_decay_flat_damage()
@@ -191,9 +415,12 @@ func setup(p_id: int, p_type: String, p_pad_index: int, p_pos: Vector2, p_map: G
 	_opened_enemy_ids.clear()
 	total_damage_dealt = 0.0
 	total_kills = 0
-	if GameState.is_sandbox_mode and GameState.sandbox_instant_build:
+	if not GameState.uses_construction_timers():
 		current_job = null
 		is_built = true
+		if SfxManager != null:
+			SfxManager.play("build")
+		GameState.event_logged.emit("%s built on P%d" % [Balance.TOWERS[tower_type]["name"], pad_index + 1])
 	else:
 		current_job = ConstructionJob.new("tower_build", float(cfg["build_time"]))
 	queue_redraw()
@@ -228,9 +455,11 @@ func transform_to_combo(
 	combine_badge_text = ""
 	combine_badge_affordable = false
 	combine_badge_meets_ranks = false
-	if instant_complete or (GameState.is_sandbox_mode and GameState.sandbox_instant_build):
+	if instant_complete or not GameState.uses_construction_timers():
 		current_job = null
 		is_built = true
+		if map_ref != null and map_ref.has_method("recompute_support_auras"):
+			map_ref.recompute_support_auras()
 		construction_completed.emit(self)
 	else:
 		is_built = false
@@ -243,6 +472,8 @@ func is_constructing() -> bool:
 
 
 func can_fire() -> bool:
+	if is_pure_support_tower():
+		return false
 	return is_built and current_job == null and not GameState.mission.is_over
 
 
@@ -277,7 +508,7 @@ func get_decay_flat_damage() -> float:
 		return 0.0
 	var ladder: Array = Balance.TOWERS[tower_type].get("decay_flat_by_level", [0.0, 5.0, 11.0, 18.0, 27.0, 38.0])
 	var lvl: int = clampi(int(levels["damage"]), 0, ladder.size() - 1)
-	return float(ladder[lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("decay_mult", 1.0)
+	return float(ladder[lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("decay_mult", 1.0) * (1.0 + aura_dmg_bonus)
 
 
 func get_bubble_decay_flat_damage() -> float:
@@ -287,7 +518,7 @@ func get_bubble_decay_flat_damage() -> float:
 	if cfg.has("bubble_decay_flat_by_level"):
 		var b_ladder: Array = cfg["bubble_decay_flat_by_level"]
 		var lvl: int = clampi(int(levels["damage"]), 0, b_ladder.size() - 1)
-		return float(b_ladder[lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("decay_mult", 1.0)
+		return float(b_ladder[lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("decay_mult", 1.0) * (1.0 + aura_dmg_bonus)
 	return get_decay_flat_damage()
 
 
@@ -299,14 +530,14 @@ func get_effective_damage() -> float:
 	var base: float = float(Balance.TOWERS[tower_type]["damage"])
 	var dmg_lvl: int = clampi(int(levels["damage"]), 0, Balance.TOWER_DAMAGE_TOTAL_BONUSES.size() - 1)
 	var upg_mult: float = 1.0 + Balance.TOWER_DAMAGE_TOTAL_BONUSES[dmg_lvl]
-	return base * upg_mult * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0)
+	return base * upg_mult * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0) * (1.0 + aura_dmg_bonus)
 
 
 func get_effective_fire_rate() -> float:
 	var base: float = float(Balance.TOWERS[tower_type]["fire_rate"])
 	var spd_lvl: int = clampi(int(levels["fire_rate"]), 0, Balance.TOWER_FIRE_RATE_TOTAL_BONUSES.size() - 1)
 	var upg_mult: float = 1.0 + Balance.TOWER_FIRE_RATE_TOTAL_BONUSES[spd_lvl]
-	return base * upg_mult * GameState.get_tower_attack_speed_multiplier() * get_apex_mod_float("rate_mult", 1.0)
+	return base * upg_mult * GameState.get_tower_attack_speed_multiplier() * get_apex_mod_float("rate_mult", 1.0) * (1.0 + aura_rate_bonus)
 
 
 ## Total range progression per level: Lv0 = 1.0x, Lv1 = +25% (1.25x), Lv2 = +60% (1.60x), Lv3 = +100% (2.00x).
@@ -314,7 +545,8 @@ func get_effective_range() -> float:
 	var base: float = float(Balance.TOWERS[tower_type]["range"])
 	var rng_lvl: int = clampi(int(levels["range"]), 0, Balance.TOWER_RANGE_TOTAL_BONUSES.size() - 1)
 	var upg_mult: float = 1.0 + Balance.TOWER_RANGE_TOTAL_BONUSES[rng_lvl]
-	return base * upg_mult * GameState.get_tower_range_research_multiplier() * GameState.get_level_tower_range_multiplier() * get_apex_mod_float("range_mult", 1.0)
+	var a_rng_mult: float = 1.0 if is_pure_support_tower() else (1.0 + aura_range_bonus)
+	return base * upg_mult * GameState.get_tower_range_research_multiplier() * GameState.get_level_tower_range_multiplier() * get_apex_mod_float("range_mult", 1.0) * a_rng_mult
 
 
 func get_min_range() -> float:
@@ -345,7 +577,7 @@ func can_start_upgrade(stat_key: String) -> bool:
 	var lvl: int = int(levels.get(stat_key, 0))
 	if lvl >= Balance.TOWER_UPGRADE_MAX_LEVEL:
 		return false
-	var cost: int = Balance.get_tower_upgrade_cost(stat_key, lvl, tower_type)
+	var cost: int = get_upgrade_cost_effective(stat_key)
 	return GameState.is_sandbox_mode or GameState.mission.economy["money"] >= cost
 
 
@@ -353,26 +585,39 @@ func start_upgrade(stat_key: String) -> bool:
 	if not can_start_upgrade(stat_key):
 		return false
 	var lvl: int = int(levels[stat_key])
-	var cost: int = Balance.get_tower_upgrade_cost(stat_key, lvl, tower_type)
+	var cost: int = get_upgrade_cost_effective(stat_key)
 	var build_time: float = Balance.TOWER_UPGRADE_BUILD_TIMES[lvl]
-	if GameState.is_sandbox_mode and GameState.sandbox_instant_build:
-		total_spent += cost
-		levels[stat_key] = lvl + 1
-		if AnalyticsManager != null:
-			AnalyticsManager.record_tower_upgrade(tower_type, stat_key, lvl + 1, cost)
-		var inst_disp: String = "Decay" if (stat_key == "damage" and uses_decay_upgrades()) else stat_key.capitalize()
-		GameState.event_logged.emit("%s %s upgraded to Lvl %d" % [Balance.TOWERS[tower_type]["name"], inst_disp, levels[stat_key]])
-		construction_completed.emit(self)
-		queue_redraw()
-		return true
 	if not GameState.spend_money(cost, true):
 		return false
 	total_spent += cost
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_upgrade(tower_type, stat_key, lvl + 1, cost)
+	if not GameState.uses_construction_timers():
+		levels[stat_key] = lvl + 1
+		if SfxManager != null:
+			SfxManager.play("build")
+		var inst_disp: String = _get_upgrade_display_name(stat_key)
+		GameState.event_logged.emit("%s %s upgraded to Lvl %d" % [Balance.TOWERS[tower_type]["name"], inst_disp, levels[stat_key]])
+		if map_ref != null and map_ref.has_method("recompute_support_auras"):
+			map_ref.recompute_support_auras()
+		construction_completed.emit(self)
+		queue_redraw()
+		return true
 	current_job = ConstructionJob.new("tower_upgrade", build_time, stat_key)
 	queue_redraw()
 	return true
+
+
+func _get_upgrade_display_name(stat_key: String) -> String:
+	if is_pure_support_tower():
+		if stat_key == "damage":
+			return "Amp"
+		if stat_key == "range":
+			return "Radius"
+		return "Overdrive"
+	if stat_key == "damage" and uses_decay_upgrades():
+		return "Decay"
+	return stat_key.capitalize()
 
 
 func _process(delta: float) -> void:
@@ -417,7 +662,7 @@ func advance_tower(delta: float) -> void:
 		if not GameState.is_wave_active and not GameState.is_sandbox_mode:
 			return
 		var speed_mult: float = GameState.get_construction_speed_multiplier()
-		if GameState.is_sandbox_mode and GameState.sandbox_instant_build:
+		if not GameState.uses_construction_timers():
 			speed_mult = 999.0
 		var finished: bool = current_job.advance(delta, speed_mult)
 		queue_redraw()
@@ -443,8 +688,10 @@ func advance_tower(delta: float) -> void:
 				levels[key] = int(levels.get(key, 0)) + 1
 				if SfxManager != null:
 					SfxManager.play("build")
-				var disp_key: String = "Decay" if (key == "damage" and uses_decay_upgrades()) else key.capitalize()
+				var disp_key: String = _get_upgrade_display_name(key)
 				GameState.event_logged.emit("%s %s upgraded to Lvl %d" % [Balance.TOWERS[tower_type]["name"], disp_key, levels[key]])
+			if map_ref != null and map_ref.has_method("recompute_support_auras"):
+				map_ref.recompute_support_auras()
 			construction_completed.emit(self)
 			queue_redraw()
 		return
@@ -552,7 +799,7 @@ func _fire_at(target: EnemyUnit) -> void:
 	var cfg: Dictionary = Balance.TOWERS[tower_type]
 	var dmg: float = get_effective_damage() * (1.0 + GameState.get_overclock_crit_bonus())
 	var dmg_lvl: int = clampi(int(levels["damage"]), 0, Balance.TOWER_DAMAGE_TOTAL_BONUSES.size() - 1)
-	var dmg_scale: float = (1.0 + Balance.TOWER_DAMAGE_TOTAL_BONUSES[dmg_lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0)
+	var dmg_scale: float = (1.0 + Balance.TOWER_DAMAGE_TOTAL_BONUSES[dmg_lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0) * (1.0 + aura_dmg_bonus)
 	var dtype: String = get_damage_type()
 	var accent_col: Color = Visuals.get_accent_color(tower_type)
 
@@ -591,11 +838,15 @@ func _fire_at(target: EnemyUnit) -> void:
 		dmg *= (1.0 + opener_bonus)
 		triggered_opener = true
 
-	# Every-Nth-shot armor crack burst (exact +25% multiplier per spec, boosted by Apex T5)
+	# Every-Nth-shot armor crack burst (native +25%, or linked Synchronized Volley +20% every 5th shot!)
 	var crack_every: int = int(cfg.get("armor_crack_every", 0))
-	var is_crack_shot: bool = crack_every > 0 and (_shot_counter % crack_every == 0)
-	if is_crack_shot:
+	var is_crack_shot: bool = false
+	if crack_every > 0 and (_shot_counter % crack_every == 0):
+		is_crack_shot = true
 		dmg *= (float(cfg.get("armor_crack_mult", 1.25)) + get_apex_mod_float("armor_crack_mult_add", 0.0))
+	elif aura_armor_crack and (_shot_counter % 5 == 0):
+		is_crack_shot = true
+		dmg *= 1.20
 
 	# Precision Camo Optics perk: Range Lv2+ grants +25%..+40% bonus damage vs Cloaked enemies!
 	var rng_lvl: int = int(levels.get("range", 0))
@@ -611,9 +862,17 @@ func _fire_at(target: EnemyUnit) -> void:
 	var creates_bubble: bool = spawner_creates_bubble()
 	var apex_stun: float = get_apex_mod_float("stun_duration", 0.0)
 	var apex_slag_nova: float = get_apex_mod_float("slag_nova_dmg", 0.0)
-	var apex_anti_regen: bool = has_apex_mod("bubble_anti_regen")
-	var apex_reveals: bool = has_apex_mod("reveals_cloaked")
+	var apex_anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false))
+	var apex_reveals: bool = has_apex_mod("reveals_cloaked") or bool(cfg.get("reveals_cloaked_on_hit", false))
 	var apex_vortex_pull: float = get_apex_mod_float("bubble_pull_px_per_sec", 0.0)
+	var flare_mark_pct: float = float(cfg.get("flare_splash_mark_pct", 0.0)) + get_apex_mod_float("flare_splash_mark_add", 0.0)
+	var flare_mark_dur: float = float(cfg.get("flare_mark_dur", 4.5))
+	var boss_mark_pct: float = float(cfg.get("boss_mark_pct", 0.0)) + get_apex_mod_float("boss_mark_add", 0.0)
+	var boss_mark_dur: float = float(cfg.get("boss_mark_dur", 5.5))
+	var paint_mark_pct: float = get_apex_mod_float("paint_mark_pct", 0.0)
+	var paint_mark_dur: float = get_apex_mod_float("paint_mark_dur", 4.5)
+	var orbital_every: int = get_apex_mod_int("orbital_strike_every", 0)
+	var orbital_dmg: float = get_apex_mod_float("orbital_strike_dmg", 0.0) * GameState.get_tower_damage_research_multiplier() * (1.0 + aura_dmg_bonus)
 	var shred_bonus: int = get_apex_mod_int("bonus_shred_stacks", 0)
 	var shred_pct: float = float(cfg.get("armor_shred_pct", 0.0))
 	var shred_max: int = int(cfg.get("armor_shred_max_stacks", 3)) + shred_bonus
@@ -638,7 +897,7 @@ func _fire_at(target: EnemyUnit) -> void:
 			"anti_regen": apex_anti_regen,
 		}
 
-	var splash_r: float = float(cfg.get("splash_radius", 0.0)) * get_apex_mod_float("splash_mult", 1.0)
+	var splash_r: float = float(cfg.get("splash_radius", 0.0)) * get_apex_mod_float("splash_mult", 1.0) * (1.0 + aura_splash_bonus)
 	if splash_r > 0.0:
 		# Mortar & mortar-hybrid shell delivery
 		if SfxManager != null:
@@ -673,8 +932,20 @@ func _fire_at(target: EnemyUnit) -> void:
 				apex_slag_nova,
 				shred_max if shred_pct > 0.0 else 0,
 				apex_reveals,
-				apex_anti_regen
+				apex_anti_regen,
+				flare_mark_pct,
+				flare_mark_dur
 			)
+			# mortar+relay T5 Orbital Designator: every 4th shot calls down an instant orbital beam strike!
+			if orbital_every > 0 and orbital_dmg > 0.0 and (_shot_counter % orbital_every == 0):
+				var strike_pos: Vector2 = target.position
+				map_ref.spawn_citadel_beam(strike_pos + Vector2(0.0, -240.0), strike_pos, Color(1.0, 0.78, 0.30), 6.2)
+				map_ref.spawn_apex_shockwave(strike_pos, Color(1.0, 0.72, 0.28), 78.0, 0.45)
+				for o_e in map_ref.get_active_enemies():
+					if is_instance_valid(o_e) and o_e.is_alive() and o_e.position.distance_to(strike_pos) <= 78.0:
+						o_e.take_damage(orbital_dmg, "Normal", self, true)
+						if flare_mark_pct > 0.0 and o_e.is_alive():
+							o_e.apply_splash_mark(flare_mark_pct, flare_mark_dur)
 		return
 
 	# Direct beam / rail / tracer / bubble-projector fire
@@ -789,6 +1060,10 @@ func _fire_at(target: EnemyUnit) -> void:
 				h_target.reveal_cloak(4.5)
 			if apex_anti_regen:
 				h_target.suppress_regen(2.8)
+			if paint_mark_pct > 0.0:
+				h_target.apply_damage_mark(paint_mark_pct, paint_mark_dur)
+			if boss_mark_pct > 0.0 and (h_target.enemy_type == "juggernaut" or h_target.enemy_type == "colossus" or h_target.enemy_type == "carrier"):
+				h_target.apply_damage_mark(boss_mark_pct, boss_mark_dur)
 
 	# Secondary Prism Chain Refraction (laser+laser native 1 target, boosted to 3/5 targets + added on Apex combos!)
 	var base_refract_r: float = float(cfg.get("refract_radius", 0.0))
@@ -874,14 +1149,27 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var eff_range: float = get_effective_range()
 	var min_r: float = get_min_range()
+	var is_relay: bool = is_relay_tower()
+	var aura_rad: float = get_effective_aura_radius() if is_relay else 0.0
+
+	# Subtle ambient Relay aura perimeter when built (so players can read network coverage effortlessly)
+	if is_relay and is_built and current_job == null and not is_selected:
+		var r_col := Color(1.0, 0.86, 0.36, 0.24) if tower_type == "relay+relay" else Color(0.32, 0.96, 0.88, 0.20)
+		draw_arc(Vector2.ZERO, aura_rad, 0.0, TAU, 48, r_col, 1.3)
 
 	# Range ring + animated radar sweep when selected
 	if is_selected:
-		draw_circle(Vector2.ZERO, eff_range, Color(0.30, 0.72, 1.0, 0.07))
-		draw_arc(Vector2.ZERO, eff_range, 0.0, TAU, 64, Color(0.45, 0.86, 1.0, 0.75), 1.8)
-		draw_arc(Vector2.ZERO, maxf(18.0, eff_range - 4.0), 0.0, TAU, 48, Color(0.45, 0.86, 1.0, 0.22), 1.0)
+		var sel_fill := Color(0.32, 0.96, 0.88, 0.09) if is_pure_support_tower() else Color(0.30, 0.72, 1.0, 0.07)
+		var sel_edge := Color(1.0, 0.88, 0.38, 0.85) if tower_type == "relay+relay" else (Color(0.35, 0.98, 0.88, 0.82) if is_pure_support_tower() else Color(0.45, 0.86, 1.0, 0.75))
+		draw_circle(Vector2.ZERO, eff_range, sel_fill)
+		draw_arc(Vector2.ZERO, eff_range, 0.0, TAU, 64, sel_edge, 1.8)
+		draw_arc(Vector2.ZERO, maxf(18.0, eff_range - 4.0), 0.0, TAU, 48, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.22), 1.0)
 		var sweep_a: float = fmod(anim_time * 1.6, TAU)
-		draw_line(Vector2.ZERO, Vector2(cos(sweep_a), sin(sweep_a)) * eff_range, Color(0.55, 0.92, 1.0, 0.22), 1.5)
+		draw_line(Vector2.ZERO, Vector2(cos(sweep_a), sin(sweep_a)) * eff_range, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.22), 1.5)
+		# Dual ring for hybrid Relays whose aura radius differs from weapon range (e.g. railgun+relay!)
+		if is_relay and absf(aura_rad - eff_range) > 6.0:
+			draw_circle(Vector2.ZERO, aura_rad, Color(0.35, 0.98, 0.88, 0.06))
+			draw_arc(Vector2.ZERO, aura_rad, 0.0, TAU, 56, Color(1.0, 0.88, 0.38, 0.78), 1.8)
 		if min_r > 0.0:
 			draw_circle(Vector2.ZERO, min_r, Color(1.0, 0.30, 0.30, 0.08))
 			draw_arc(Vector2.ZERO, min_r, 0.0, TAU, 36, Color(1.0, 0.45, 0.45, 0.75), 1.5)
@@ -973,7 +1261,7 @@ func _draw() -> void:
 	var sq_x: float = clampf(1.0 - _recoil_spring * 0.14, 0.84, 1.10)
 	var sq_y: float = clampf(1.0 + _recoil_spring * 0.13, 0.92, 1.16)
 	var shot_period: float = 1.0 / maxf(0.05, get_effective_fire_rate())
-	var ch_ratio: float = (1.0 - clampf(fire_cooldown / shot_period, 0.0, 1.0)) if (shot_period >= 1.2 and GameState.is_wave_active) else 0.0
+	var ch_ratio: float = (1.0 - clampf(fire_cooldown / shot_period, 0.0, 1.0)) if (not is_pure_support_tower() and shot_period >= 1.2 and GameState.is_wave_active) else 0.0
 	Visuals.draw_turret(self, tower_type, aim_angle, recoil, anim_time, muzzle_flash_timer, levels, ch_ratio, Vector2(sq_x, sq_y))
 
 	# Draw ejected brass shell casings / mortar smoke puffs
@@ -987,11 +1275,20 @@ func _draw() -> void:
 			var d_v := Vector2(cos(cr), sin(cr)) * 2.6
 			draw_line(cp - d_v, cp + d_v, Color(1.0, 0.86, 0.36, ca), 1.8)
 
-	# Compact target mode pill at bottom of pedestal
-	var tgt_tag: String = str(Balance.TARGETING_SHORT_TAGS.get(target_mode, "1ST"))
+	# Compact target mode pill at bottom of pedestal (or HUB badge on pure support Relays)
+	var tgt_tag: String = "HUB" if is_pure_support_tower() else str(Balance.TARGETING_SHORT_TAGS.get(target_mode, "1ST"))
 	draw_rect(Rect2(Vector2(-13, 8), Vector2(26, 11)), Color(0.05, 0.08, 0.13, 0.88))
 	draw_rect(Rect2(Vector2(-13, 8), Vector2(26, 11)), accent_col.darkened(0.2), false, 1.0)
-	draw_string(font, Vector2(-10, 17), tgt_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.98, 0.95, 0.68))
+	draw_string(font, Vector2(-10, 17), tgt_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.38, 1.0, 0.90) if is_pure_support_tower() else Color(0.98, 0.95, 0.68))
+
+	# Command Relay linked-buff uplink pip on buffed combat towers!
+	if aura_source_count > 0:
+		var bp: float = 0.65 + 0.35 * sin(anim_time * 5.2)
+		var b_col := Color(1.0, 0.88, 0.38, bp) if (aura_adaptive_mib or aura_discount_pct > 0.0) else Color(0.35, 1.0, 0.90, bp)
+		draw_arc(Vector2.ZERO, 18.6, anim_time * 1.4, anim_time * 1.4 + PI * 0.65, 16, b_col, 1.8)
+		draw_arc(Vector2.ZERO, 18.6, anim_time * 1.4 + PI, anim_time * 1.4 + PI * 1.65, 16, b_col, 1.8)
+		var tri := PackedVector2Array([Vector2(-17.0, -4.0), Vector2(-13.5, -10.0), Vector2(-10.0, -4.0)])
+		draw_colored_polygon(tri, b_col)
 
 	# Individual color-coded upgrade pips (Damage=Red/Violet, Range=Cyan, FireRate=Gold) + total level / Apex badge
 	var d_lvl: int = int(levels["damage"])

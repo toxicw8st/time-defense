@@ -41,6 +41,7 @@ signal start_wave_requested
 @onready var build_slow_button: Button = $RightPanel/Margin/VBox/Scroll/ContentVBox/BuildMenuBox/BuildSlowButton
 @onready var build_railgun_button: Button = $RightPanel/Margin/VBox/Scroll/ContentVBox/BuildMenuBox/BuildRailgunButton
 @onready var build_annihilator_button: Button = $RightPanel/Margin/VBox/Scroll/ContentVBox/BuildMenuBox/BuildAnnihilatorButton
+@onready var build_relay_button: Button = $RightPanel/Margin/VBox/Scroll/ContentVBox/BuildMenuBox/BuildRelayButton
 
 @onready var tower_panel_box: VBoxContainer = $RightPanel/Margin/VBox/Scroll/ContentVBox/TowerPanelBox
 @onready var tower_header_label: Label = $RightPanel/Margin/VBox/Scroll/ContentVBox/TowerPanelBox/TowerHeaderLabel
@@ -119,7 +120,7 @@ var _icons: Dictionary = {}
 var _hover_descriptions: Dictionary = {}
 var _hovered_button: Button = null
 var _tapped_info_button: Button = null
-var _armed_style_state: Dictionary = {"blaster": false, "mortar": false, "laser": false, "slow": false, "railgun": false, "annihilator": false}
+var _armed_style_state: Dictionary = {"blaster": false, "mortar": false, "laser": false, "slow": false, "railgun": false, "annihilator": false, "relay": false}
 var _drag_candidate_type: String = ""
 var _drag_start_screen_pos: Vector2 = Vector2.ZERO
 var _is_dragging_tower: bool = false
@@ -327,18 +328,21 @@ func _ready() -> void:
 	build_slow_button.pressed.connect(func() -> void: _build_tower("slow"))
 	build_railgun_button.pressed.connect(func() -> void: _build_tower("railgun"))
 	build_annihilator_button.pressed.connect(func() -> void: _build_tower("annihilator"))
+	build_relay_button.pressed.connect(func() -> void: _build_tower("relay"))
 	build_blaster_button.mouse_entered.connect(func() -> void: _set_preview_type("blaster"))
 	build_mortar_button.mouse_entered.connect(func() -> void: _set_preview_type("mortar"))
 	build_laser_button.mouse_entered.connect(func() -> void: _set_preview_type("laser"))
 	build_slow_button.mouse_entered.connect(func() -> void: _set_preview_type("slow"))
 	build_railgun_button.mouse_entered.connect(func() -> void: _set_preview_type("railgun"))
 	build_annihilator_button.mouse_entered.connect(func() -> void: _set_preview_type("annihilator"))
+	build_relay_button.mouse_entered.connect(func() -> void: _set_preview_type("relay"))
 	build_blaster_button.mouse_exited.connect(func() -> void: _set_preview_type(""))
 	build_mortar_button.mouse_exited.connect(func() -> void: _set_preview_type(""))
 	build_laser_button.mouse_exited.connect(func() -> void: _set_preview_type(""))
 	build_slow_button.mouse_exited.connect(func() -> void: _set_preview_type(""))
 	build_railgun_button.mouse_exited.connect(func() -> void: _set_preview_type(""))
 	build_annihilator_button.mouse_exited.connect(func() -> void: _set_preview_type(""))
+	build_relay_button.mouse_exited.connect(func() -> void: _set_preview_type(""))
 
 	_connect_tower_drag(build_blaster_button, "blaster")
 	_connect_tower_drag(build_mortar_button, "mortar")
@@ -346,6 +350,7 @@ func _ready() -> void:
 	_connect_tower_drag(build_slow_button, "slow")
 	_connect_tower_drag(build_railgun_button, "railgun")
 	_connect_tower_drag(build_annihilator_button, "annihilator")
+	_connect_tower_drag(build_relay_button, "relay")
 
 	target_mode_button.pressed.connect(_on_cycle_target_mode_pressed)
 	upg_dmg_button.pressed.connect(func() -> void: _upgrade_selected("damage"))
@@ -833,7 +838,7 @@ func _build_start_menu() -> void:
 
 		pause_recipes_button = Button.new()
 		pause_recipes_button.name = "PauseRecipesButton"
-		pause_recipes_button.text = "21 Recipes"
+		pause_recipes_button.text = "28 Recipes"
 		pause_recipes_button.pressed.connect(func() -> void:
 			if pause_overlay.visible:
 				_toggle_pause_menu()
@@ -958,14 +963,14 @@ func _build_combine_and_sandbox_ui() -> void:
 		if sell_button != null:
 			tower_panel_box.move_child(combine_button, sell_button.get_index())
 
-	# 1b) Add 21 Combo Recipes button to BuildMenuBox
+	# 1b) Add 28 Combo Recipes button to BuildMenuBox (gives exact 4x2 mobile grid with 7 base towers!)
 	if build_menu_box != null and build_recipes_button == null:
 		build_recipes_button = Button.new()
 		build_recipes_button.name = "BuildRecipesButton"
 		build_recipes_button.custom_minimum_size = Vector2(0, 28)
 		build_recipes_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		build_recipes_button.add_theme_font_size_override("font_size", 11)
-		build_recipes_button.text = "21 Combos & Apex Overdrives..."
+		build_recipes_button.text = "28 Combos & Apex Overdrives..."
 		build_recipes_button.pressed.connect(open_recipes_overlay)
 		build_menu_box.add_child(build_recipes_button)
 
@@ -1000,7 +1005,7 @@ func _build_combine_and_sandbox_ui() -> void:
 	r_vbox.add_child(r_top)
 
 	var r_title := Label.new()
-	r_title.text = "21 COMBINATIONS + TIER-4 PERKS & TIER-5 APEX OVERDRIVE (NEED 3+ UPGRADE RANKS TO FUSE)"
+	r_title.text = "28 COMBINATIONS + TIER-4 PERKS & TIER-5 APEX OVERDRIVE (NEED 3+ UPGRADE RANKS TO FUSE)"
 	r_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r_title.add_theme_font_size_override("font_size", 13)
@@ -1881,11 +1886,11 @@ func _get_enemy_trait_badge(utype: String) -> Dictionary:
 		"juggernaut":
 			return {"tag": "BOSS • Arm+Refl", "color": Color(1.0, 0.50, 0.28)}
 		"colossus":
-			return {"tag": "SIEGE BOSS", "color": Color(1.0, 0.36, 0.28)}
+			return {"tag": "BIO-TITAN • MUT+REGEN", "color": Color(1.0, 0.36, 0.28)}
 		"stalker":
 			return {"tag": "CLOAKED • Refl", "color": Color(0.95, 0.45, 1.0)}
 		"mender":
-			return {"tag": "REGEN 6%/s", "color": Color(0.45, 1.0, 0.58)}
+			return {"tag": "MUTATED • REGEN 6%/s", "color": Color(0.45, 1.0, 0.58)}
 		"carrier":
 			return {"tag": "SPLITS x6", "color": Color(1.0, 0.68, 0.28)}
 		"conduit":
@@ -1897,17 +1902,17 @@ func _get_enemy_trait_badge(utype: String) -> Dictionary:
 func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String:
 	var tips: PackedStringArray = []
 	if counts.has("stalker"):
-		tips.append("CLOAKED ALERT: Normal Blasters/Mortars/Annihilators CANNOT SEE Phase Stalkers! Upgrade Range to Lv2 (+CAMO & +25% dmg), OR use Laser / Chrono Slow / Railgun.")
+		tips.append("CLOAKED ALERT: Normal Blasters/Mortars/Annihilators CANNOT SEE Phase Stalkers! Upgrade Range to Lv2 (+CAMO & +25% dmg), link to a Command Relay, OR use Laser / Chrono Slow / Railgun.")
 	if counts.has("conduit"):
 		tips.append("SHIELD AURA: Aegis Conduits cut damage to nearby aliens by 35% — set a Railgun/Sniper to Strongest or use T4/T5 Shield-Strip!")
 	if counts.has("colossus"):
-		tips.append("SIEGE BOSS: Colossus costs 8♥ if leaked! Stack Piercing (180%), Railgun Decay, Tier-4/5 evolutions & PAUSE.")
+		tips.append("BIO-TITAN BOSS (8♥): Armored + Mutated + 2.5%/s Regen! Resists Time (36% dmg / 25% slow) — melt it with Lasers, Armor Shred (Laser+Annihilator), Piercing, Mortars & Command Relays!")
 	elif counts.has("juggernaut"):
 		tips.append("BOSS WAVE: Each Juggernaut costs 5♥ if leaked! Stack Piercing (Blaster/Annihilator 180%), Chrono Slow bubbles & PAUSE.")
 	if counts.has("carrier"):
 		tips.append("SPLITTER: Brood Carriers burst into 2 Blitzers + 4 Rushers on death — pair Mortar/Splash AoE with Slow Bubbles!")
 	if counts.has("mender"):
-		tips.append("HEALER: Bio-Menders regen 6% HP/s — suppress regen with Chrono Decay, Laser+Slow Burn, or Armor Shred.")
+		tips.append("MUTATED HEALER: Bio-Menders resist Time (30%) & regen 6% HP/s — counter with Normal/Mortar (150%), Laser (135%), Burn, or Armor Shred!")
 	if tips.is_empty():
 		if counts.has("blitzer"):
 			tips.append("REFLECTIVE (3x speed): Blitzers bounce Lasers (only 10% dmg!) — counter with Piercing (Blaster/Annihilator) or Chrono Slow.")
@@ -2655,7 +2660,7 @@ func _setup_responsive_grids() -> void:
 		build_menu_box.add_child(build_buttons_grid)
 		var shop_btns: Array[Button] = [
 			build_blaster_button, build_mortar_button, build_laser_button,
-			build_slow_button, build_railgun_button, build_annihilator_button,
+			build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button,
 		]
 		if build_recipes_button != null:
 			shop_btns.append(build_recipes_button)
@@ -2788,7 +2793,7 @@ func _setup_right_panel_buttons() -> void:
 	hover_info_panel.add_theme_stylebox_override("panel", UIIcons.make_button_style(Color(0.10, 0.13, 0.19), Color(0.32, 0.44, 0.62), 1))
 
 	var icon_keys: Array[String] = [
-		"blaster", "mortar", "laser", "slow", "railgun", "annihilator", "target", "damage", "range", "fire_rate", "sell", "manipulator",
+		"blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay", "target", "damage", "range", "fire_rate", "sell", "manipulator",
 		"rapid_cycling", "reinforced_shots", "extended_optics", "efficient_manipulator", "hive_breaker",
 	]
 	for k in icon_keys:
@@ -2800,6 +2805,7 @@ func _setup_right_panel_buttons() -> void:
 	_init_styled_button(build_slow_button, _icons["slow"], Color(0.25, 0.82, 0.92))
 	_init_styled_button(build_railgun_button, _icons["railgun"], Color(0.68, 0.42, 0.95))
 	_init_styled_button(build_annihilator_button, _icons["annihilator"], Color(1.0, 0.72, 0.25))
+	_init_styled_button(build_relay_button, _icons["relay"], Color(0.30, 0.96, 0.86))
 	_init_styled_button(target_mode_button, _icons["target"], Color(0.95, 0.85, 0.40))
 	_init_styled_button(upg_dmg_button, _icons["damage"], Color(0.92, 0.48, 0.35))
 	_init_styled_button(upg_rng_button, _icons["range"], Color(0.35, 0.82, 0.95))
@@ -2809,7 +2815,7 @@ func _setup_right_panel_buttons() -> void:
 		_init_styled_button(combine_button, _icons["target"], Color(1.0, 0.82, 0.30))
 	if build_recipes_button != null:
 		_init_styled_button(build_recipes_button, _icons["target"], Color(0.95, 0.78, 0.30))
-		_set_button_description(build_recipes_button, "Browse all 21 tower recipes, costs, and synergy roles.")
+		_set_button_description(build_recipes_button, "Browse all 28 tower recipes, Command Relay fusions, and Apex evolutions.")
 	_init_styled_button(manip_upgrade_button, _icons["manipulator"], Color(0.68, 0.52, 0.95))
 	if refinery_tech_button != null:
 		_init_styled_button(refinery_tech_button, _icons["sell"], Color(0.35, 0.88, 0.65))
@@ -3375,10 +3381,15 @@ func _refresh_refinery_tech_button() -> void:
 		_set_button_description(refinery_tech_button, "Upgrading Refinery Annex tech tier (accelerated by Haste).")
 		return
 	if cur_tier >= Balance.REFINERY_MAX_TIER:
+		var max_cfg: Dictionary = Balance.get_refinery_tier_cfg(Balance.REFINERY_MAX_TIER)
 		refinery_tech_button.text = "Refinery T4: Singularity Mint MAX"
 		refinery_tech_button.disabled = true
 		refinery_tech_button.modulate = Color(0.55, 0.98, 0.85)
-		_set_button_description(refinery_tech_button, "MAX Tier 4: $3.25/s per Refinery + 15% Bank interest (up to $1,800/wave).")
+		_set_button_description(refinery_tech_button, "MAX Tier 4: $%.2f/s per Refinery + %d%% Bank interest (up to $%d/wave)." % [
+			float(max_cfg["rate_per_sec"]),
+			int(round(float(max_cfg["bank_interest_pct"]) * 100.0)),
+			int(max_cfg["bank_interest_cap"]),
+		])
 		return
 	var next_t: int = cur_tier + 1
 	var tcfg: Dictionary = Balance.get_refinery_tier_cfg(next_t)
@@ -3483,20 +3494,32 @@ func _refresh_selection_panel() -> void:
 		var eff_dmg: float = _selected_tower.get_effective_damage()
 		var eff_rate: float = _selected_tower.get_effective_fire_rate()
 		var eff_rng: float = _selected_tower.get_effective_range()
-		if _selected_tower.spawner_creates_bubble():
-			tower_ratings_label.text = "DPS %.1f | Bub %.0fpx (%.1fs) | Rng %.0f" % [
+		var is_pure_sup: bool = _selected_tower.is_pure_support_tower()
+		var is_relay_t: bool = _selected_tower.is_relay_tower()
+		var linked_cnt: int = map_ref.get_relay_linked_count(_selected_tower) if (is_relay_t and map_ref != null and map_ref.has_method("get_relay_linked_count")) else 0
+		if is_pure_sup:
+			var prov_s: String = _selected_tower.get_provided_aura_summary()
+			tower_ratings_label.text = "HUB (%d linked) | Aura %.0fpx\n%s" % [linked_cnt, _selected_tower.get_effective_aura_radius(), prov_s]
+		elif _selected_tower.spawner_creates_bubble():
+			var bub_txt: String = "DPS %.1f | Bub %.0fpx (%.1fs) | Rng %.0f" % [
 				eff_dps,
 				_selected_tower.get_effective_bubble_radius(),
 				float(cfg.get("bubble_duration", 3.5)) + _selected_tower.get_apex_mod_float("bubble_duration_add", 0.0),
 				eff_rng,
 			]
+			if is_relay_t:
+				bub_txt += "\nAURA (%d): %s" % [linked_cnt, _selected_tower.get_provided_aura_summary()]
+			tower_ratings_label.text = bub_txt
 		else:
-			tower_ratings_label.text = "DPS %.1f | %.0f @ %.2f/s | Rng %.0f" % [
+			var gun_txt: String = "DPS %.1f | %.0f @ %.2f/s | Rng %.0f" % [
 				eff_dps,
 				eff_dmg,
 				eff_rate,
 				eff_rng,
 			]
+			if is_relay_t:
+				gun_txt += "\nAURA (%d): %s" % [linked_cnt, _selected_tower.get_provided_aura_summary()]
+			tower_ratings_label.text = gun_txt
 		if _selected_tower.current_job != null:
 			var kind_txt: String = "Building" if not _selected_tower.is_built else ("Combining..." if _selected_tower.current_job.kind == "tower_combine" else ("Evolving T%s..." % _selected_tower.current_job.target_key if _selected_tower.current_job.kind == "tower_apex" else ("Upgrading %s" % _selected_tower.current_job.target_key.capitalize())))
 			var wave_tag: String = "" if (GameState.is_wave_active or GameState.is_sandbox_mode) else " [starts in wave]"
@@ -3505,28 +3528,49 @@ func _refresh_selection_panel() -> void:
 		else:
 			var status_badge: String = " [★APEX]" if _selected_tower.apex_tier >= 2 else (" [T4]" if _selected_tower.apex_tier == 1 else (" [COMBO]" if Balance.is_combo_tower(_selected_tower.tower_type) else ""))
 			var camo_badge: String = " [CAMO]" if _selected_tower.can_detect_cloaked() else ""
-			tower_status_label.text = "Active | Dmg %d | Kills %d%s%s" % [
-				int(round(_selected_tower.total_damage_dealt)),
-				_selected_tower.total_kills,
-				status_badge,
-				camo_badge,
-			]
-			tower_status_label.modulate = Color(0.45, 0.98, 1.0) if _selected_tower.apex_tier >= 2 else (Color(1.0, 0.90, 0.45) if Balance.is_combo_tower(_selected_tower.tower_type) else Color(0.55, 0.95, 0.65))
+			if is_pure_sup:
+				var a_camo: String = " [SHARES CAMO]" if bool(_selected_tower.get_provided_aura().get("camo", false)) else " (Camo@Rad L2)"
+				tower_status_label.text = "Passive Aura Active | %d Linked%s%s" % [linked_cnt, status_badge, a_camo]
+				tower_status_label.modulate = Color(0.38, 1.0, 0.90) if _selected_tower.apex_tier < 2 else Color(1.0, 0.90, 0.42)
+			else:
+				var buff_line: String = ""
+				if _selected_tower.aura_source_count > 0:
+					buff_line = "\n★ RELAY: %s" % _selected_tower.get_aura_buffs_summary()
+				tower_status_label.text = "Active | Dmg %d | Kills %d%s%s%s" % [
+					int(round(_selected_tower.total_damage_dealt)),
+					_selected_tower.total_kills,
+					status_badge,
+					camo_badge,
+					buff_line,
+				]
+				tower_status_label.modulate = Color(0.45, 0.98, 1.0) if (_selected_tower.apex_tier >= 2 or _selected_tower.aura_source_count > 0) else (Color(1.0, 0.90, 0.45) if Balance.is_combo_tower(_selected_tower.tower_type) else Color(0.55, 0.95, 0.65))
 
 		var compact_2col: bool = (_current_layout_mode == "landscape_wide")
-		var tlabel: String = str(Balance.TARGETING_LABELS.get(_selected_tower.target_mode, "First"))
-		target_mode_button.text = ("Target: %s" % tlabel) if compact_2col else ("Target: %s (tap to cycle)" % tlabel)
-		target_mode_button.disabled = GameState.mission.is_over
-		_set_button_description(target_mode_button, "Targeting (%s): First/Last/Strongest/Weakest/Fastest/Slowest." % tlabel)
+		if is_pure_sup:
+			target_mode_button.text = "Passive Aura Hub" if compact_2col else "Mode: Passive Aura Hub (No Gun)"
+			target_mode_button.disabled = true
+			_set_button_description(target_mode_button, "Command Relays buff linked allies (highest aura only; never buffs other pure Relays).")
+		else:
+			var tlabel: String = str(Balance.TARGETING_LABELS.get(_selected_tower.target_mode, "First"))
+			target_mode_button.text = ("Target: %s" % tlabel) if compact_2col else ("Target: %s (tap to cycle)" % tlabel)
+			target_mode_button.disabled = GameState.mission.is_over
+			_set_button_description(target_mode_button, "Targeting (%s): First/Last/Strongest/Weakest/Fastest/Slowest." % tlabel)
 
-		if _selected_tower.uses_decay_upgrades():
+		if is_pure_sup:
+			var is_nx: bool = (_selected_tower.tower_type == "relay+relay")
+			_style_upgrade_button(upg_dmg_button, "Amp" if compact_2col else "Damage Amp", "damage", _selected_tower, money, "Boosts linked allies' Damage (+10..38%)" if is_nx else "Boosts linked allies' Damage (+6..28%)")
+			_style_upgrade_button(upg_rng_button, "Rad" if compact_2col else "Aura Radius", "range", _selected_tower, money, "Expands aura radius + linked Range (+10..28%)" if is_nx else "Expands aura radius + linked Range (+6..20%) | Lv2 shares [CAMO]!")
+			_style_upgrade_button(upg_spd_button, "Ovd" if compact_2col else "Overdrive", "fire_rate", _selected_tower, money, "Boosts linked allies' Fire Rate (+12..40%)" if is_nx else "Boosts linked allies' Fire Rate (+8..30%)")
+		elif _selected_tower.uses_decay_upgrades():
 			var decay_desc: String = "Decay DoT + Bubble Radius (%.0fpx)" % _selected_tower.get_effective_bubble_radius() if _selected_tower.spawner_creates_bubble() else "Flat Time Decay DoT/sec (150%% vs Refl/Jugg)"
 			var decay_lbl: String = "Decay" if compact_2col else ("Decay+Rad" if _selected_tower.spawner_creates_bubble() else "Decay DoT")
 			_style_upgrade_button(upg_dmg_button, decay_lbl, "damage", _selected_tower, money, decay_desc)
+			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "+25%..+160% range | Lv2+ unlocks CAMO detect & +25%..+40% dmg vs Cloaked!")
+			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "+18% / +38% / +62% / +90% / +120% fire speed")
 		else:
 			_style_upgrade_button(upg_dmg_button, "Dmg" if compact_2col else "Damage", "damage", _selected_tower, money, "+30% / +68% / +115% / +170% / +235% total damage")
-		_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "+25%..+160% range | Lv2+ unlocks CAMO detect & +25%..+40% dmg vs Cloaked!")
-		_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "+18% / +38% / +62% / +90% / +120% fire speed")
+			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "+25%..+160% range | Lv2+ unlocks CAMO detect & +25%..+40% dmg vs Cloaked!")
+			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "+18% / +38% / +62% / +90% / +120% fire speed")
 
 		if combine_button != null:
 			var is_already_combo: bool = Balance.is_combo_tower(_selected_tower.tower_type)
@@ -3581,7 +3625,7 @@ func _refresh_selection_panel() -> void:
 					var next_tier: int = _selected_tower.apex_tier + 1
 					var next_evo: Dictionary = _selected_tower.get_next_apex_cfg()
 					var evo_name: String = str(next_evo.get("name", "Evolve"))
-					var evo_cost: int = int(next_evo.get("cost", 1500))
+					var evo_cost: int = _selected_tower.get_apex_cost_effective()
 					var can_evo: bool = _selected_tower.can_evolve_apex()
 					if next_tier == 1:
 						combine_button.text = ("T4 %s ($%d)" % [evo_name, evo_cost]) if compact_2col else ("Evolve T4: %s ($%d)" % [evo_name, evo_cost])
@@ -3621,6 +3665,7 @@ func _refresh_selection_panel() -> void:
 		_style_build_button(build_slow_button, "slow", money, false)
 		_style_build_button(build_railgun_button, "railgun", money, false)
 		_style_build_button(build_annihilator_button, "annihilator", money, false)
+		_style_build_button(build_relay_button, "relay", money, false)
 	else:
 		if combine_partner_box != null:
 			combine_partner_box.visible = false
@@ -3642,6 +3687,7 @@ func _refresh_selection_panel() -> void:
 		_style_build_button(build_slow_button, "slow", money, pending == "slow")
 		_style_build_button(build_railgun_button, "railgun", money, pending == "railgun")
 		_style_build_button(build_annihilator_button, "annihilator", money, pending == "annihilator")
+		_style_build_button(build_relay_button, "relay", money, pending == "relay")
 
 
 func _refresh_research_panel() -> void:
@@ -3792,7 +3838,8 @@ func _refresh_refinery_button() -> void:
 	var r_tier: int = GameState.get_refinery_tier()
 	var r_rate: float = GameState.get_refinery_rate_per_sec()
 	var t_tag: String = (" [T%d]" % r_tier) if r_tier > 1 else ""
-	refinery_button.text = "Build Refinery ($%d, %.0fs)\n+$%.2f/sec%s" % [cost, Balance.REFINERY_BUILD_TIME, r_rate, t_tag]
+	var r_time_tag: String = (", %.0fs" % Balance.REFINERY_BUILD_TIME) if GameState.uses_construction_timers() else ""
+	refinery_button.text = "Build Refinery ($%d%s)\n+$%.2f/sec%s" % [cost, r_time_tag, r_rate, t_tag]
 	refinery_button.disabled = not affordable
 	refinery_button.modulate = Color.WHITE if affordable else Color(1.0, 0.45, 0.45)
 
@@ -3809,6 +3856,7 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 		"slow": "Chrono Slow",
 		"railgun": "Rail Gun",
 		"annihilator": "Annihilator",
+		"relay": "Cmd Relay",
 	}
 	var disp_name: String = str(short_names.get(tower_type, cfg["name"])) if is_2col else str(cfg["name"])
 	var armed_prefix: String = "[TAP] " if (is_armed and is_2col) else ("[CLICK PAD] " if is_armed else "")
@@ -3827,21 +3875,26 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 			accent = Color(0.68, 0.42, 0.95)
 		elif tower_type == "annihilator":
 			accent = Color(1.0, 0.72, 0.25)
+		elif tower_type == "relay":
+			accent = Color(0.30, 0.96, 0.86)
 		UIIcons.apply_right_button_theme(btn, accent, is_armed)
 
+	var build_tag: String = ("(%ds)" % int(cfg["build_time"])) if GameState.uses_construction_timers() else "(Instant)"
 	var desc: String = ""
 	if tower_type == "mortar":
-		desc = "$%d (%ds) Splash AoE — \"%s\"" % [cost, int(cfg["build_time"]), ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s Splash AoE (150%% Mutated) — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "laser":
-		desc = "$%d (%ds) 150%% Std / 10%% Refl — \"%s\"" % [cost, int(cfg["build_time"]), ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s 150%% Std / 135%% Mut — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "slow":
-		desc = "$%d (%ds) 30%% Slow+Decay — \"%s\"" % [cost, int(cfg["build_time"]), ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s 30%% Slow+Decay — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "railgun":
-		desc = "$%d (%ds) 140+Slow+Decay — \"%s\"" % [cost, int(cfg["build_time"]), ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s 140+Slow+Decay — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "annihilator":
-		desc = "$%d (%ds) Anti-Boss — \"%s\"" % [cost, int(cfg["build_time"]), ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s Anti-Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+	elif tower_type == "relay":
+		desc = "$%d %s Support Aura (Rate/Dmg/Rng + Camo@L2) — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	else:
-		desc = "$%d (%ds) Piercing 180%% Boss — \"%s\"" % [cost, int(cfg["build_time"]), ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d %s Piercing 180%% Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	_set_button_description(btn, desc)
 
 	if is_armed:
@@ -3866,28 +3919,46 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 		btn.modulate = Color(0.75, 0.92, 0.78)
 		_set_button_description(btn, "%s MAX (%d/%d): %s." % [title, Balance.TOWER_UPGRADE_MAX_LEVEL, Balance.TOWER_UPGRADE_MAX_LEVEL, desc_detail])
 		return
-	var cost: int = Balance.get_tower_upgrade_cost(key, lvl, tower.tower_type)
+	var cost: int = tower.get_upgrade_cost_effective(key)
 	var btime: int = int(Balance.TOWER_UPGRADE_BUILD_TIMES[lvl])
 	var can_buy: bool = tower.can_start_upgrade(key)
 	var camo_suffix: String = ""
 	var is_camo_unlock_step: bool = false
 	if key == "range":
-		if tower.can_detect_cloaked():
+		if tower.is_pure_support_tower():
+			var shares_now: bool = bool(tower.get_provided_aura().get("camo", false))
+			if shares_now:
+				camo_suffix = " [CAMO]"
+			elif lvl == 1:
+				camo_suffix = " [+CAMO!]"
+				is_camo_unlock_step = true
+			elif lvl == 0:
+				camo_suffix = " (Camo@L2)"
+		elif tower.can_detect_cloaked():
 			camo_suffix = " [CAMO]"
 		elif lvl == 1:
 			camo_suffix = " [+CAMO!]"
 			is_camo_unlock_step = true
 		elif lvl == 0:
 			camo_suffix = " (Camo@L2)"
-	btn.text = "%s %s ($%d)%s" % [title, pips, cost, camo_suffix]
+	var disc_tag: String = (" -%d%%" % int(round(tower.aura_discount_pct * 100.0))) if tower.aura_discount_pct > 0.001 else ""
+	btn.text = "%s %s ($%d%s)%s" % [title, pips, cost, disc_tag, camo_suffix]
 	btn.disabled = not can_buy
-	_set_button_description(btn, "Lvl %d/%d ($%d, %ds): %s. No fire while building." % [
-		lvl + 1,
-		Balance.TOWER_UPGRADE_MAX_LEVEL,
-		cost,
-		btime,
-		desc_detail,
-	])
+	if GameState.uses_construction_timers():
+		_set_button_description(btn, "Lvl %d/%d ($%d, %ds): %s. No fire while building." % [
+			lvl + 1,
+			Balance.TOWER_UPGRADE_MAX_LEVEL,
+			cost,
+			btime,
+			desc_detail,
+		])
+	else:
+		_set_button_description(btn, "Lvl %d/%d ($%d, Instant): %s." % [
+			lvl + 1,
+			Balance.TOWER_UPGRADE_MAX_LEVEL,
+			cost,
+			desc_detail,
+		])
 	if money < cost:
 		btn.modulate = Color(1.0, 0.65, 0.65)
 	elif not can_buy:
@@ -4068,6 +4139,13 @@ func _get_combo_synergy_tag(combo_key: String) -> String:
 		"slow+railgun": return "Sniper + 55% Bubble"
 		"slow+annihilator": return "Boss-Lock Bubble"
 		"railgun+annihilator": return "Apex Boss Killer"
+		"relay+relay": return "Master Aura + -10% $"
+		"blaster+relay": return "Fire-Rate Hub"
+		"mortar+relay": return "Flare Mark + Blast Aura"
+		"laser+relay": return "Instant Camo + Dmg Hub"
+		"slow+relay": return "Slow Foes + Haste Allies"
+		"railgun+relay": return "Boss +20% Mark + Rng"
+		"annihilator+relay": return "Dmg + Armor-Pen Hub"
 		_: return "Combo"
 
 
@@ -4274,13 +4352,19 @@ func _refresh_enemy_inspector() -> void:
 	if _inspected_enemy.enemy_type == "stalker":
 		best_tip = "Time/Laser/Rng Lv2+ reveals Cloak!"
 	elif _inspected_enemy.enemy_type == "mender":
-		best_tip = "Decay/Burn/Shred stops 6%/s Regen!"
+		best_tip = "Normal 150% / Laser 135% | Resists Time 30% | Shred/Burn blocks Regen!"
+	elif _inspected_enemy.enemy_type == "colossus":
+		best_tip = "Piercing 128% / Laser 115% | Resists Time 36% | Shred/Burn stops 2.5%/s Regen!"
 	elif _inspected_enemy.enemy_type == "carrier":
 		best_tip = "Piercing 150% + AoE for 6-unit Split!"
 	elif _inspected_enemy.enemy_type == "conduit":
 		best_tip = "SNIPE FIRST! Shields allies -35% dmg"
+	elif armour.contains("Armored") and armour.contains("Mutated"):
+		best_tip = "Piercing 128% | Laser 115% | Resists Time"
 	elif armour.contains("Armored") and armour.contains("Reflective"):
 		best_tip = "Piercing 180% | Time 150%"
+	elif armour.contains("Mutated"):
+		best_tip = "Normal 150% | Laser 135% | Avoid Time (30%)"
 	elif armour.contains("Reflective"):
 		best_tip = "Time 150% | Avoid Laser"
 	elif armour.contains("Armored"):
@@ -4294,9 +4378,13 @@ func _refresh_enemy_inspector() -> void:
 		if _inspected_enemy.regen_suppressed_timer > 0.0 or _inspected_enemy.decay_ticks_remaining > 0 or _inspected_enemy.armor_shred_stacks > 0:
 			statuses.append("Regen Blocked")
 		else:
-			statuses.append("Regen +6%/s")
+			statuses.append("Regen +%.1f%%/s" % (_inspected_enemy.regen_pct_per_sec * 100.0))
 	if _inspected_enemy.is_shielded_by_conduit():
 		statuses.append("Aegis -35% Dmg")
+	if _inspected_enemy.damage_mark_timer > 0.0 and _inspected_enemy.damage_mark_pct > 0.0:
+		statuses.append("Marked +%d%%" % int(round(_inspected_enemy.damage_mark_pct * 100.0)))
+	if _inspected_enemy.splash_mark_timer > 0.0 and _inspected_enemy.splash_mark_pct > 0.0:
+		statuses.append("Flared +%d%% AoE" % int(round(_inspected_enemy.splash_mark_pct * 100.0)))
 	if _inspected_enemy.stun_remaining > 0.0:
 		statuses.append("STUNNED")
 	if _inspected_enemy.slow_remaining > 0.0 and _inspected_enemy.slow_pct > 0.0:
@@ -4564,7 +4652,7 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	var shop_btn_h: float = 88.0 if is_port else (48.0 if is_wide else 28.0)
 	var shop_btn_fs: int = 22 if is_port else (14 if is_wide else 11)
 	var shop_lbl_fs: int = 21 if is_port else (13 if is_wide else 11)
-	for sb in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_recipes_button, target_mode_button, upg_dmg_button, upg_rng_button, upg_spd_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
+	for sb in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, build_recipes_button, target_mode_button, upg_dmg_button, upg_rng_button, upg_spd_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
 		if sb != null:
 			sb.custom_minimum_size.y = shop_btn_h
 			sb.add_theme_font_size_override("font_size", shop_btn_fs)
@@ -4939,13 +5027,13 @@ func _on_wave_state_changed(new_state: int) -> void:
 
 func _populate_how_time_works() -> void:
 	how_time_works_label.text = "\n".join([
-		"HOW TIME DEFENSE WORKS (v3.0):",
+		"HOW TIME DEFENSE WORKS (v3.2):",
 		"1. TIME FREEZE ($75): Freeze all aliens while towers keep firing! Upgrade T1-T5 for Cloaked reveal, +40% brittle dmg & shatter.",
-		"2. OVERCLOCK ($60): Supercharge tower fire & build speed! Upgrade T1-T5 for +125% speed, +30% bonus dmg & instant builds.",
+		"2. OVERCLOCK ($60): Supercharge tower fire speed! Upgrade T1-T5 for +125% speed, +30% bonus dmg & instant Nightmare builds.",
 		"3. TEMPORAL REWIND ($100): Yank ALL active aliens 18%-48% BACKWARD along the path! Upgrades strip shields/regen, deal Paradox dmg & stun.",
-		"4. ZERO SURGE & ZERO MUTATIONS: Time Abilities are purely tactical — no reactor penalties or permanent alien buffs!",
-		"5. CHRONO-CITADEL ASCENSION: Tap your Base or the Citadel button to awaken Stage 1-3 Super-Weapons (with optional Sun-God Tower Sacrifices!).",
-		"6. MILESTONE & ENDLESS: Clear Wave 40 to earn your Sector Medal, then push Endless Freeplay for your Best Wave record!",
+		"4. COMMAND RELAYS & 28 COMBOS: Place Command Relays ($220) to buff linked towers' Rate/Dmg/Range + share [CAMO] (highest aura only) or fuse them into 7 specialized support hybrids!",
+		"5. 4x4 DAMAGE MATRIX: Standard, Armored, Reflective & MUTATED (Bio-Mender & Colossus resist Time 30%-36% — counter with Normal, Laser & Armor Shred!).",
+		"6. CHRONO-CITADEL & ENDLESS: Clear Wave 40 for your Sector Medal, awaken Stage 1-3 Citadel Super-Weapons, and push Endless Freeplay!",
 	])
 
 
@@ -4971,7 +5059,7 @@ func trigger_guide_beat(beat_id: String) -> void:
 			_present_guide_beat(
 				"first_combine",
 				"VEX  —  MAD SCIENCE UNLOCKED!",
-				"Ooh, a tower fusion! Combined turrets save precious zone slots AND share one upgrade track. Tap '21 Recipes' anytime when you're ready to cook up even deadlier combos.",
+				"Ooh, a tower fusion! Combined turrets save precious zone slots AND share one upgrade track. Tap '28 Recipes' anytime when you're ready to cook up even deadlier combos.",
 				"proud",
 				"Sweet!"
 			)

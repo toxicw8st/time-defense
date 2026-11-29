@@ -545,10 +545,11 @@ func _test_e_wave_length_speed_toggle_and_wave_10_tightness() -> void:
 	assert(is_equal_approx(Balance.get_wave_length(2), 190.0))
 	assert(is_equal_approx(Balance.get_wave_length(10), 270.0))
 
-	# 2) Verify Speed Toggle (1x / 2x / 3x + Pause) scales enemies, towers, refinery income, and construction!
+	# 2) Verify Speed Toggle (1x / 2x / 3x + Pause) scales enemies, towers, refinery income, and Nightmare construction!
+	GameState.difficulty_key = "nightmare"
 	GameState.mission.economy["money"] = 1000
 	GameState.mission.economy["refineries_owned"] = 1
-	var tower: TowerUnit = map.build_tower_on_pad(4, "blaster") # 4.0s build time
+	var tower: TowerUnit = map.build_tower_on_pad(4, "blaster") # 4.0s build time on Nightmare
 	wm.start_wave()
 	var enemy: EnemyUnit = map.spawn_enemy("crawler", 1)
 
@@ -567,7 +568,7 @@ func _test_e_wave_length_speed_toggle_and_wave_10_tightness() -> void:
 	assert(is_equal_approx(sim_dt_3x, 3.0))
 	enemy.advance_along_path(sim_dt_3x)
 	tower.advance_tower(sim_dt_3x)
-	assert(is_equal_approx(enemy.distance_along_path, Balance.ENEMIES["crawler"]["speed"] * 3.0))
+	assert(is_equal_approx(enemy.distance_along_path, Balance.ENEMIES["crawler"]["speed"] * 3.0 * GameState.get_enemy_speed_multiplier()))
 	assert(is_equal_approx(tower.current_job.remaining_time, 1.0), "3x speed must advance 4s build by 3s in 1 real second")
 
 	# Another 0.5 real seconds at 3x (= 1.5s sim) finishes tower build AND triggers 4.0s refinery tick!
@@ -576,6 +577,7 @@ func _test_e_wave_length_speed_toggle_and_wave_10_tightness() -> void:
 	econ.step_economy(1.5)
 	tower.advance_tower(1.5)
 	assert(tower.is_built and GameState.mission.economy["money"] == money_before_tick + 1)
+	GameState.difficulty_key = "standard"
 	GameState.set_game_speed(1.0)
 
 	remove_child(inst)
@@ -952,9 +954,9 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 
 
 func _test_g_combos_bubble_and_sandbox() -> void:
-	# 1) Verify all 21 combinations exist in Balance.TOWERS and have bespoke accent colors & visual handlers
+	# 1) Verify all 28 combinations exist in Balance.TOWERS and have bespoke accent colors & visual handlers
 	var base_keys: Array[String] = Balance.BASE_TOWER_KEYS
-	assert(base_keys.size() == 6)
+	assert(base_keys.size() == 7)
 	var seen_combos: Dictionary = {}
 	for i in range(base_keys.size()):
 		for j in range(i, base_keys.size()):
@@ -964,7 +966,7 @@ func _test_g_combos_bubble_and_sandbox() -> void:
 			var col: Color = Visuals.get_accent_color(k)
 			assert(col.a > 0.5)
 			seen_combos[k] = true
-	assert(seen_combos.size() == 21, "Must define all 21 2-tower combinations, got %d" % seen_combos.size())
+	assert(seen_combos.size() == 28, "Must define all 28 2-tower combinations, got %d" % seen_combos.size())
 
 	# 2) Verify Chrono Slow tower Status Bubble mechanics (slower 0.40/s rate, AoE slow, Decay + Radius grow on Damage upgrade)
 	GameState.set_sandbox_mode(false)
@@ -1082,7 +1084,7 @@ func _test_g_combos_bubble_and_sandbox() -> void:
 	GameState.prompts_muted = false
 	remove_child(inst)
 	inst.queue_free()
-	print("CHECK_COMBOS_BUBBLE_SANDBOX_PASS combos=21 bubble=ok sandbox=ok")
+	print("CHECK_COMBOS_BUBBLE_SANDBOX_PASS combos=28 bubble=ok sandbox=ok")
 
 
 func _test_h_rebalance_and_pass2_polish() -> void:
@@ -1213,7 +1215,7 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	hud._refresh_all()
 	assert(hud.enemy_inspector_panel.visible and hud.enemy_inspector_label.text.contains("Juggernaut"), "Enemy Inspector must display tapped enemy details")
 	hud.open_recipes_overlay()
-	assert(hud.recipes_overlay.visible and hud.recipes_list_box.get_child_count() == 21, "RecipesOverlay must list all 21 combinations")
+	assert(hud.recipes_overlay.visible and hud.recipes_list_box.get_child_count() == 28, "RecipesOverlay must list all 28 combinations")
 	for test_vp in [Vector2(1280.0, 720.0), Vector2(1600.0, 720.0), Vector2(1280.0, 2844.0)]:
 		hud.apply_responsive_layout(test_vp)
 		await get_tree().process_frame
@@ -1394,7 +1396,7 @@ func _test_i_analytics_telemetry_and_ui() -> void:
 
 
 func _test_j_v2_btd5_evolution() -> void:
-	# 1) Verify all 21 combinations have unique Tier-4 Milestone Perks & Tier-5 APEX OVERDRIVE definitions
+	# 1) Verify all 28 combinations have unique Tier-4 Milestone Perks & Tier-5 APEX OVERDRIVE definitions
 	var base_keys: Array[String] = Balance.BASE_TOWER_KEYS
 	var evo_count: int = 0
 	for i in range(base_keys.size()):
@@ -1406,7 +1408,7 @@ func _test_j_v2_btd5_evolution() -> void:
 			assert(not t5.is_empty() and int(t5["cost"]) >= 3600 and str(t5["name"]) != "", "Missing/invalid T5 APEX evolution for %s" % ck)
 			assert(Balance.get_merge_surcharge(base_keys[i], base_keys[j]) >= 145, "Merge fee for %s must be bumped to BTD5 milestone scale" % ck)
 			evo_count += 1
-	assert(evo_count == 21, "All 21 combinations must have T4 & T5 Apex evolutions")
+	assert(evo_count == 28, "All 28 combinations must have T4 & T5 Apex evolutions")
 
 	# 2) Verify all 6 Signature Exam Waves (W15, 20, 23, 28, 35, 45) & 4 new enemies
 	for ek in ["stalker", "mender", "carrier", "conduit"]:
@@ -1504,15 +1506,11 @@ func _test_j_v2_btd5_evolution() -> void:
 	hud._refresh_all()
 	assert(hud.combine_button.visible and hud.combine_button.text.contains("T4"), "Selected Combo tower must show Tier-4 Evolution button")
 	assert(omega_t.start_apex_evolution())
-	omega_t.advance_tower(10.0) # not in wave yet -> pauses until wave; start wave!
-	GameState.is_wave_active = true
-	omega_t.advance_tower(10.0)
-	assert(omega_t.apex_tier == 1, "Tier-4 Evolution must complete during wave")
+	assert(omega_t.apex_tier == 1, "Tier-4 Evolution must complete instantly on Standard")
 	hud._refresh_all()
 	assert(hud.combine_button.text.contains("T5"), "Tier-4 tower must show Tier-5 APEX button")
 	assert(omega_t.start_apex_evolution())
-	omega_t.advance_tower(12.0)
-	assert(omega_t.apex_tier == 2, "Tier-5 APEX OVERDRIVE must complete")
+	assert(omega_t.apex_tier == 2, "Tier-5 APEX OVERDRIVE must complete instantly on Standard")
 	hud._refresh_all()
 	assert(hud.combine_button.disabled and hud.combine_button.text.contains("MAX"), "Tier-5 APEX tower must show MAX badge")
 
@@ -1553,8 +1551,8 @@ func _test_j_v2_btd5_evolution() -> void:
 	assert(not econ.can_upgrade_refinery_tier(), "Refinery Tech T2 must require owning at least 1 Refinery outside Sandbox")
 	GameState.mission.economy["refineries_owned"] = 1
 	assert(econ.can_upgrade_refinery_tier() and econ.start_upgrade_refinery_tier())
-	econ.step_economy(10.0)
-	assert(GameState.get_refinery_tier() == 2, "Refinery Tech must upgrade to T2 Chrono-Plant")
+	assert(GameState.get_refinery_tier() == 2, "Refinery Tech must upgrade instantly to T2 Chrono-Plant on Standard")
+	GameState.is_wave_active = true
 	var cash_t2_before: int = GameState.mission.economy["money"]
 	econ._tick_accum = 0.0
 	econ.step_economy(Balance.REFINERY_TICK_INTERVAL)
@@ -1562,8 +1560,7 @@ func _test_j_v2_btd5_evolution() -> void:
 
 	# Upgrade to T3 Temporal Bank & verify wave-clear compound interest + W11+ stipend!
 	assert(econ.start_upgrade_refinery_tier())
-	econ.step_economy(15.0)
-	assert(GameState.get_refinery_tier() == 3, "Refinery Tech must upgrade to T3 Temporal Bank")
+	assert(GameState.get_refinery_tier() == 3, "Refinery Tech must upgrade instantly to T3 Temporal Bank on Standard")
 	GameState.mission.wave_number = 20
 	GameState.mission.economy["money"] = 4000
 	wm._lives_at_wave_start = GameState.mission.lives
@@ -1581,7 +1578,7 @@ func _test_j_v2_btd5_evolution() -> void:
 	GameState.mission.wave_number = 40
 	assert(is_equal_approx(GameState.get_enemy_bounty_multiplier(), 0.28))
 
-	# 3g) Verify all 43 custom sprites load cleanly via SpriteLibrary (27 towers + 10 enemies + 5 structures + Vex)
+	# 3g) Verify all 51 custom sprites load cleanly via SpriteLibrary (35 towers + 10 enemies + 5 structures + Vex)
 	var sprite_count: int = 0
 	for tk in Balance.TOWERS.keys():
 		var t_tex: Texture2D = SpriteLibrary.get_tower_texture(tk)
@@ -1600,7 +1597,7 @@ func _test_j_v2_btd5_evolution() -> void:
 	var vex_tex: Texture2D = SpriteLibrary.get_character_texture("vex")
 	assert(vex_tex != null and vex_tex.get_width() > 128 and vex_tex.get_height() > 128, "Missing Vex portrait sprite")
 	sprite_count += 1
-	assert(sprite_count == 43, "Expected exactly 43 custom sprites loaded, got %d" % sprite_count)
+	assert(sprite_count == 51, "Expected exactly 51 custom sprites loaded, got %d" % sprite_count)
 
 	# 3h) Verify Guide Vex ALWAYS starts enabled after load_meta_progress() even if previously muted/completed
 	var vex_save_path: String = "user://test_vex_startup_check.cfg"
@@ -1768,10 +1765,72 @@ func _test_j_v2_btd5_evolution() -> void:
 	assert(not hud.citadel_overlay.visible)
 	map.sell_tower(anim_b)
 
+	# 3n) Verify v3.2 Command Relay Ecosystem + 4x4 Mutated Colossus Rework!
+	GameState.mission.economy["money"] = 60000
+	# Colossus is Armored + Mutated + 2.5%/s Regen and resists Time slows (0.25x)!
+	var col_v32: EnemyUnit = map.spawn_enemy("colossus", 16)
+	assert(col_v32.armour_tags.has("Armored") and col_v32.armour_tags.has("Mutated"), "Colossus must be Armored + Mutated")
+	assert(is_equal_approx(col_v32.regen_pct_per_sec, 0.025), "Colossus must have 2.5%%/s regen")
+	col_v32.hp = col_v32.max_hp * 0.5
+	var col_hp0: float = col_v32.hp
+	col_v32.step_status_effects(1.0)
+	assert(col_v32.hp > col_hp0 + 300.0, "Colossus must regenerate ~350 HP/s when unsuppressed (was %.1f -> %.1f)" % [col_hp0, col_v32.hp])
+	col_v32.apply_time_hit(0.50, 4.0, 0.0, 3)
+	assert(is_equal_approx(col_v32.slow_pct, 0.125), "Armored+Mutated Colossus must resist Time slow to 25%% effectiveness (0.50 -> 0.125, got %.3f)" % col_v32.slow_pct)
+	map.clear_all_enemies()
+
+	# Command Relay aura, HUD labels, shared [CAMO] @ Range Lv2, strict highest-only anti-stacking & no Relay-to-Relay buff!
+	assert(hud.build_relay_button != null and hud.build_relay_button.visible, "BuildRelayButton must be wired in HUD")
+	var rel_b: TowerUnit = map.build_tower_on_pad(0, "blaster")  # P1 (220, 32)
+	var base_b_rate: float = rel_b.get_effective_fire_rate()
+	var base_b_dmg: float = rel_b.get_effective_damage()
+	var base_b_rng: float = rel_b.get_effective_range()
+	var rel_1: TowerUnit = map.build_tower_on_pad(14, "relay")   # P15 (300, 32) -> 80px from P1 (<95px aura!)
+	assert(rel_1 != null and rel_1.is_pure_support_tower() and not rel_1.can_fire(), "Pure Command Relay must never fire")
+	assert(rel_b.aura_source_count == 1, "Blaster within 95px of Command Relay must be linked")
+	assert(is_equal_approx(rel_b.get_effective_fire_rate(), base_b_rate * 1.08), "Lv0 Relay must grant +8%% Fire Rate")
+	assert(is_equal_approx(rel_b.get_effective_damage(), base_b_dmg * 1.06), "Lv0 Relay must grant +6%% Damage")
+	assert(is_equal_approx(rel_b.get_effective_range(), base_b_rng * 1.06), "Lv0 Relay must grant +6%% Range")
+	assert(not rel_b.can_detect_cloaked(), "Lv0 Relay must not grant [CAMO] before Range Lv2")
+	map.select_tower_unit(rel_1)
+	hud._refresh_all()
+	assert(hud.upg_dmg_button.text.contains("Amp") and hud.upg_rng_button.text.contains("Radius") and hud.upg_spd_button.text.contains("Overdrive"), "Relay inspector must show Amp/Radius/Overdrive labels")
+	assert(rel_1.start_upgrade("range") and rel_1.start_upgrade("range"), "Relay Range Lv2 upgrade must succeed")
+	assert(rel_b.can_detect_cloaked(), "Relay Range Lv2 must share [CAMO] to all linked towers!")
+	map.select_tower_unit(rel_b)
+	hud._refresh_all()
+	assert(hud.tower_status_label.text.contains("RELAY"), "Buffed tower inspector must display live ★ RELAY buff line")
+
+	# Anti-cheese: 2nd overlapping Relay must take HIGHEST ONLY (no additive stacking!) and NEVER buff Relay #1!
+	var rel_2: TowerUnit = map.build_tower_on_pad(1, "relay")    # P2 (380, 32) -> 80px from rel_1, 160px from rel_b
+	assert(rel_2.start_upgrade("range") and rel_2.start_upgrade("range") and rel_2.start_upgrade("range")) # Radius 190px covers rel_b too!
+	assert(rel_1.start_upgrade("fire_rate") and rel_1.start_upgrade("fire_rate") and rel_1.start_upgrade("fire_rate")) # Overdrive Lv3 = +21%
+	assert(rel_b.aura_source_count == 2, "Both overlapping Relays should link to Blaster")
+	assert(is_equal_approx(rel_b.aura_rate_bonus, 0.21), "Overlapping Relays MUST use highest-only (+21%%), NOT additive (+29%%), got %.3f" % rel_b.aura_rate_bonus)
+	assert(rel_1.aura_source_count == 0 and rel_2.aura_source_count == 0, "Pure Relays MUST NEVER buff other pure Relays!")
+
+	# Fuse Relay + Relay -> Chrono-Command Nexus (-10% upgrade discount + T5 Omniscience Core MIB!)
+	var nexus: TowerUnit = map.combine_two_towers(rel_1, rel_2)
+	assert(nexus != null and nexus.tower_type == "relay+relay", "Relay + Relay must fuse into Chrono-Command Nexus")
+	var raw_dmg_cost: int = Balance.get_tower_upgrade_cost("damage", 0, "blaster")
+	assert(rel_b.get_upgrade_cost_effective("damage") < raw_dmg_cost, "Nexus aura must discount linked tower upgrade costs (-10%%)")
+	assert(nexus.start_apex_evolution() and nexus.start_apex_evolution() and nexus.apex_tier == 2, "Nexus must evolve to T5 Omniscience Core")
+	assert(rel_b.aura_adaptive_mib, "T5 Omniscience Core must grant MIB Adaptive Penetration to linked towers")
+	# Laser linked to T5 Omniscience Core deals >= 1.0x to Reflective Blitzer (ignoring 0.10x Reflective penalty!)
+	var rel_las: TowerUnit = map.build_tower_on_pad(15, "laser") # P16 (460, 32), within T5 Nexus aura
+	assert(rel_las != null and rel_las.aura_adaptive_mib)
+	var refl_b: EnemyUnit = map.spawn_enemy("blitzer", 8)
+	var mib_dealt: float = refl_b.take_damage(10.0, "Laser", rel_las)
+	assert(mib_dealt >= 9.9, "T5 Omniscience Core MIB must eliminate 0.10x Laser vs Reflective penalty (dealt=%.2f)" % mib_dealt)
+	map.clear_all_enemies()
+	map.sell_tower(rel_b)
+	map.sell_tower(rel_las)
+	map.sell_tower(nexus)
+
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
 
 	GameState.is_wave_active = false
 	GameState.prompts_muted = false
 	remove_child(inst)
 	inst.queue_free()
-	print("CHECK_V2_BTD5_EVOLUTION_PASS evolutions=21 enemies=4 exams=6 refinery_tech=4 sprites=%d vex_startup=always_on combine_pricing_ui=ok zoom_pan=ok wave_intel_v24=ok comedy_v25=ok v3_ascension_anim=ok" % sprite_count)
+	print("CHECK_V2_BTD5_EVOLUTION_PASS evolutions=28 enemies=4 exams=6 refinery_tech=4 sprites=%d vex_startup=always_on combine_pricing_ui=ok zoom_pan=ok wave_intel_v24=ok comedy_v25=ok v3_ascension_anim=ok v32_relay_mutated=ok" % sprite_count)

@@ -6,7 +6,7 @@ func _ready() -> void:
 	assert(Balance.VIEWPORT_HEIGHT == 720)
 	assert(Balance.PLAYER_STARTING_LIVES == 20)
 	assert(Balance.STARTING_MONEY == 200)
-	assert(Balance.TOWERS.has("blaster") and Balance.TOWERS.has("mortar") and Balance.TOWERS.has("laser") and Balance.TOWERS.has("slow") and Balance.TOWERS.has("railgun") and Balance.TOWERS.has("annihilator"))
+	assert(Balance.TOWERS.has("blaster") and Balance.TOWERS.has("mortar") and Balance.TOWERS.has("laser") and Balance.TOWERS.has("slow") and Balance.TOWERS.has("railgun") and Balance.TOWERS.has("annihilator") and Balance.TOWERS.has("relay"))
 	assert(Balance.TOWER_UPGRADE_MAX_LEVEL == 5)
 	assert(Balance.DAMAGE_MATRIX.has("Time") and Balance.DAMAGE_MATRIX.size() == 4)
 	assert(Balance.ENEMIES.has("crawler") and Balance.ENEMIES.has("rusher") and Balance.ENEMIES.has("brute") and Balance.ENEMIES.has("blitzer") and Balance.ENEMIES.has("juggernaut"))

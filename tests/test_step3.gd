@@ -38,14 +38,63 @@ func _ready() -> void:
 	assert(is_equal_approx(Balance.get_damage_multiplier("Time", ["Standard"]), 1.00))
 	assert(is_equal_approx(Balance.get_damage_multiplier("Time", ["Armored"]), 1.20))
 	assert(is_equal_approx(Balance.get_damage_multiplier("Time", ["Reflective"]), 1.50))
-	assert(is_equal_approx(Balance.get_damage_multiplier("Time", ["Armored", "Reflective"]), 1.50), "Time vs Armored+Reflective MUST use HIGHEST only (1.50), NOT 1.80!")
+	assert(is_equal_approx(Balance.get_damage_multiplier("Time", ["Armored", "Reflective"]), 1.50), "Time vs Armored+Reflective MUST cap at 1.50, NOT 1.80!")
+	# v3.2 4x4 Damage Matrix: Mutated 4th defense type + Armored+Mutated Colossus!
+	assert(is_equal_approx(Balance.get_damage_multiplier("Normal", ["Mutated"]), 1.50))
+	assert(is_equal_approx(Balance.get_damage_multiplier("Piercing", ["Mutated"]), 0.85))
+	assert(is_equal_approx(Balance.get_damage_multiplier("Laser", ["Mutated"]), 1.35))
+	assert(is_equal_approx(Balance.get_damage_multiplier("Time", ["Mutated"]), 0.30))
+	assert(is_equal_approx(Balance.get_damage_multiplier("Normal", ["Armored", "Mutated"]), 0.75))
+	assert(is_equal_approx(Balance.get_damage_multiplier("Piercing", ["Armored", "Mutated"]), 1.275))
+	assert(is_equal_approx(Balance.get_damage_multiplier("Laser", ["Armored", "Mutated"]), 1.1475))
+	assert(is_equal_approx(Balance.get_damage_multiplier("Time", ["Armored", "Mutated"]), 0.36), "Time vs Armored+Mutated Colossus MUST be 0.36 (1.20 * 0.30), resisting Time!")
 
 	GameState.enemy_killed.connect(func(_t: String, _m: int, _r: int, _p: Vector2) -> void: killed_count += 1)
+	# 1a) Standard & Hard difficulties build & upgrade INSTANTLY (while still charging money!)
+	GameState.difficulty_key = "standard"
+	assert(not GameState.uses_construction_timers())
+	var inst_b: TowerUnit = map1.build_tower_on_pad(0, "blaster")
+	assert(inst_b != null and inst_b.is_built and not inst_b.is_constructing(), "Standard builds must be instant!")
+	GameState.mission.economy["money"] = 200
+	assert(inst_b.start_upgrade("damage"))
+	assert(inst_b.levels["damage"] == 1 and not inst_b.is_constructing() and GameState.mission.economy["money"] == 140, "Standard upgrades must be instant & deduct exact cost!")
+	GameState.difficulty_key = "hard"
+	assert(not GameState.uses_construction_timers(), "Hard difficulty must also use instant builds & upgrades")
+	GameState.difficulty_key = "standard"
+	GameState.reset_mission()
+
+	# 1b) Construction timers are exclusive to Chrono Nightmare (hardest difficulty)!
+	GameState.difficulty_key = "nightmare"
+	assert(GameState.uses_construction_timers())
+	var nm_blaster: TowerUnit = map1.build_tower_on_pad(5, "blaster") # P6 ($90)
+	assert(nm_blaster != null and not nm_blaster.can_fire(), "Tower under construction on Nightmare must NEVER fire")
+	# Advance 5.0 s in BUILD: construction must stay paused!
+	_step_sim(map1, wm1, 5.0, 0.05)
+	assert(nm_blaster.is_constructing() and is_equal_approx(nm_blaster.current_job.remaining_time, 4.0), "Nightmare construction must pause between waves")
+	# Advance 3.5 s during active wave: still building; another 0.6 s completes it!
+	GameState.is_wave_active = true
+	_step_sim(map1, wm1, 3.5, 0.05)
+	assert(nm_blaster.is_constructing() and not nm_blaster.can_fire(), "Nightmare tower must not fire until 4.0 s build completes")
+	_step_sim(map1, wm1, 0.6, 0.05)
+	assert(nm_blaster.is_built and nm_blaster.can_fire())
+	# Upgrade on Nightmare pauses firing & refunds 50% of total spent on sell
+	GameState.mission.economy["money"] = 200
+	assert(nm_blaster.get_sell_refund() == 45, "floor($90 * 0.5) must be $45")
+	assert(nm_blaster.start_upgrade("damage")) # +$60 -> $150 total
+	assert(not nm_blaster.can_fire(), "Nightmare upgrading tower must NOT fire")
+	assert(nm_blaster.get_sell_refund() == 75, "floor($150 * 0.5) must be $75")
+	var money_before_sell: int = GameState.mission.economy["money"]
+	var refund: int = map1.sell_tower(nm_blaster)
+	assert(refund == 75 and GameState.mission.economy["money"] == money_before_sell + 75)
+	assert(map1.pad_occupancy[5] == null, "Selling must free the pad")
+
+	# 1c) Standard Wave 1 combat: 2 instant starting towers hold Wave 1 (20 Crawlers) with 0 leaks
+	GameState.difficulty_key = "standard"
+	GameState.reset_mission()
 	var laser1: TowerUnit = map1.build_tower_on_pad(4, "laser") # P5 ($100)
 	var blaster1: TowerUnit = map1.build_tower_on_pad(5, "blaster") # P6 ($90)
-	assert(laser1 != null and blaster1 != null)
+	assert(laser1 != null and blaster1 != null and laser1.is_built and blaster1.is_built)
 	assert(laser1.target_mode == "first" and blaster1.target_mode == "first")
-	assert(not blaster1.can_fire(), "Tower under construction must NEVER fire")
 
 	# Verify Range upgrade costs ($75 / $160 / $320) and total range progression (+25% / +60% / +100%)
 	assert(Balance.get_tower_upgrade_cost("range", 0) == 75)
@@ -61,14 +110,7 @@ func _ready() -> void:
 	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 2.00))
 	laser1.levels["range"] = 0
 
-	# Advance 5.0 s in BUILD: construction must stay paused!
-	_step_sim(map1, wm1, 5.0, 0.05)
-	assert(blaster1.is_constructing() and is_equal_approx(blaster1.current_job.remaining_time, 4.0), "Construction must pause between waves")
-
-	# Start Wave 1: towers build during first 4-5 s and hold Wave 1 (20 Crawlers) with 0 leaks
 	assert(wm1.start_wave())
-	_step_sim(map1, wm1, 3.5, 0.05)
-	assert(blaster1.is_constructing() and not blaster1.can_fire(), "Must not fire until 4.0 s build completes")
 	var ticks: int = 0
 	while wm1.state != WaveManager.State.BUILD and ticks < 5000:
 		ticks += 1
@@ -76,16 +118,6 @@ func _ready() -> void:
 	assert(blaster1.is_built and laser1.is_built)
 	assert(GameState.mission.lives == 20, "2 starting towers must hold Wave 1 with 0 leaks, lives=%d" % GameState.mission.lives)
 	assert(killed_count == 20, "Expected 20 Crawler kills on Wave 1, got %d" % killed_count)
-
-	# 2) Verify Sell refunds exact floor(50% of total_spent) + upgrade cannot fire while upgrading
-	assert(blaster1.get_sell_refund() == 45, "floor($90 * 0.5) must be $45")
-	assert(blaster1.start_upgrade("damage")) # +$60 -> $150 total
-	assert(not blaster1.can_fire(), "Upgrading tower must NOT fire")
-	assert(blaster1.get_sell_refund() == 75, "floor($150 * 0.5) must be $75")
-	var money_before_sell: int = GameState.mission.economy["money"]
-	var refund: int = map1.sell_tower(blaster1)
-	assert(refund == 75 and GameState.mission.economy["money"] == money_before_sell + 75)
-	assert(map1.pad_occupancy[5] == null, "Selling must free the pad")
 
 	main1.queue_free()
 
