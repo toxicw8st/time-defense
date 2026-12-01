@@ -30,12 +30,27 @@ func setup(p_map: GameMap) -> void:
 	map_ref = p_map
 	if not GameState.mission_reset.is_connected(_on_mission_reset):
 		GameState.mission_reset.connect(_on_mission_reset)
+	if not GameState.endless_started.is_connected(enter_endless_build_phase):
+		GameState.endless_started.connect(enter_endless_build_phase)
 	_reset_state()
 
 
 func _exit_tree() -> void:
 	if GameState.mission_reset.is_connected(_on_mission_reset):
 		GameState.mission_reset.disconnect(_on_mission_reset)
+	if GameState.endless_started.is_connected(enter_endless_build_phase):
+		GameState.endless_started.disconnect(enter_endless_build_phase)
+
+
+func enter_endless_build_phase() -> void:
+	if GameState.mission == null:
+		return
+	if GameState.mission.wave_number <= max_waves_limit:
+		GameState.mission.wave_number = max_waves_limit + 1
+	state = State.BUILD
+	GameState.is_wave_active = false
+	_auto_wave_countdown = 0.0
+	state_changed.emit(state)
 
 
 func _on_mission_reset() -> void:

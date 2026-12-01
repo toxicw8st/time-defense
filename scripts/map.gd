@@ -116,14 +116,26 @@ var visual_time: float = 0.0
 
 # P0 Performance caches: static backdrop canvas, projectile pool, per-frame active enemy & Conduit shield caches
 const MAX_PROJECTILE_POOL: int = 160
+const MAX_ACTIVE_BUBBLES: int = 8
+const MAX_ACTIVE_TRACERS: int = 48
+const MAX_FLOATING_TEXTS: int = 24
+const MAX_DEATH_BURSTS: int = 12
+const MAX_APEX_SHOCKWAVES: int = 10
 var _static_layer: Node2D = null
+var _battlefield_fx_overlay: Node2D = null
+var _tower_badges_layer: Node2D = null
 var _projectile_pool: Array[ProjectileEffect] = []
+var _active_bubbles: Array[ProjectileEffect] = []
+var _active_tracers: Array[ProjectileEffect] = []
 var _active_enemies_cache: Array[EnemyUnit] = []
 var _live_conduits_cache: Array[EnemyUnit] = []
+var _cached_path_pts: PackedVector2Array = PackedVector2Array()
+var _cached_chevrons: Array[Dictionary] = []
 var _enemies_cache_frame: int = -1
 var _enemies_cache_dirty: bool = true
 var _conduit_refresh_accum: float = 0.0
 var _idle_redraw_accum: float = 0.0
+var _combat_redraw_accum: float = 0.0
 var _ambient_particles: Array[Dictionary] = []
 
 var drag_tower_type: String = ""
@@ -755,6 +767,8 @@ func show_refinery_tick_floaters(owned_count: int, per_tick: int = Balance.REFIN
 
 
 func spawn_apex_shockwave(local_pos: Vector2, col: Color, max_rad: float = 92.0, duration: float = 0.55) -> void:
+	if apex_shockwaves.size() >= MAX_APEX_SHOCKWAVES:
+		apex_shockwaves.remove_at(0)
 	apex_shockwaves.append({
 		"pos": local_pos,
 		"color": col,
@@ -773,19 +787,16 @@ func trigger_screen_shake(duration: float = 0.25, intensity: float = 3.5) -> voi
 	_shake_intensity = maxf(_shake_intensity, intensity)
 
 
-func trigger_hit_stop(duration: float = 0.05, slow_scale: float = 0.08) -> void:
+func trigger_hit_stop(duration: float = 0.045, _slow_scale: float = 0.12) -> void:
+	# Gameplay-sim-only micro hit-stop via GameState so Engine.time_scale stays 1.0
+	# and music / AudioServer / UI NEVER slow down or hitch during rapid boss kills.
 	if DisplayServer.get_name() == "headless":
 		return
 	if GameState.reduce_screen_shake or GameState.mission == null or GameState.mission.is_over:
 		return
 	if get_tree() == null or get_tree().paused:
 		return
-	_hit_stop_id += 1
-	var my_id: int = _hit_stop_id
-	Engine.time_scale = clampf(slow_scale, 0.02, 0.5)
-	await get_tree().create_timer(clampf(duration, 0.02, 0.12), true, false, true).timeout
-	if my_id == _hit_stop_id:
-		Engine.time_scale = 1.0
+	GameState.trigger_sim_hit_stop(duration)
 
 
 func trigger_hive_beam_effect(dmg: int = Balance.BASE_ATTACK_TEST_DAMAGE_OVERRIDE) -> void:
@@ -897,6 +908,40 @@ func _ensure_static_layer() -> void:
 	_static_layer.draw.connect(_draw_static_layer)
 
 
+func _ensure_battlefield_fx_overlay() -> void:
+	if _battlefield_fx_overlay != null and is_instance_valid(_battlefield_fx_overlay):
+		return
+	_battlefield_fx_overlay = Node2D.new()
+	_battlefield_fx_overlay.name = "BattlefieldFxOverlay"
+	_battlefield_fx_overlay.z_index = 15
+	add_child(_battlefield_fx_overlay)
+	_battlefield_fx_overlay.draw.connect(_draw_battlefield_fx_overlay)
+
+
+func _ensure_tower_badges_layer() -> void:
+	if _tower_badges_layer != null and is_instance_valid(_tower_badges_layer):
+		return
+	_tower_badges_layer = Node2D.new()
+	_tower_badges_layer.name = "TowerBadgesLayer"
+	_tower_badges_layer.z_index = 16
+	add_child(_tower_badges_layer)
+	_tower_badges_layer.draw.connect(_draw_tower_badges_layer)
+
+
+func uses_batched_unit_overlays() -> bool:
+	return _battlefield_fx_overlay != null and is_instance_valid(_battlefield_fx_overlay)
+
+
+func queue_fx_overlay_redraw() -> void:
+	if _battlefield_fx_overlay != null and is_instance_valid(_battlefield_fx_overlay):
+		_battlefield_fx_overlay.queue_redraw()
+
+
+func queue_tower_badges_redraw() -> void:
+	if _tower_badges_layer != null and is_instance_valid(_tower_badges_layer):
+		_tower_badges_layer.queue_redraw()
+
+
 func _queue_static_redraw() -> void:
 	if _static_layer != null and is_instance_valid(_static_layer):
 		_static_layer.queue_redraw()
@@ -904,6 +949,8 @@ func _queue_static_redraw() -> void:
 
 func _ready() -> void:
 	_ensure_static_layer()
+	_ensure_battlefield_fx_overlay()
+	_ensure_tower_badges_layer()
 	load_level(GameState.selected_map_level)
 	if map_click_area != null:
 		map_click_area.gui_input.connect(_on_map_gui_input)
@@ -1023,29 +1070,41 @@ func _process(delta: float) -> void:
 			_conduit_refresh_accum = 0.0
 			_refresh_conduit_shields()
 
-	var is_dynamic_active: bool = (
-		GameState.is_wave_active
-		or _shake_timer > 0.0
+	var is_high_freq_fx: bool = (
+		_shake_timer > 0.0
 		or drag_tower_type != ""
 		or pending_build_type != ""
+	)
+	var is_active_combat_fx: bool = (
+		GameState.is_wave_active
+		or not floating_texts.is_empty()
 		or leak_flash_timer > 0.0
 		or hive_beam_timer > 0.0
 		or surge_explosion_timer > 0.0
 		or ability_fx_timer > 0.0
-		or not floating_texts.is_empty()
 		or not apex_shockwaves.is_empty()
 		or not death_bursts.is_empty()
 		or not citadel_beams.is_empty()
 		or not rewind_trails.is_empty()
 	)
-	if is_dynamic_active:
+	if is_high_freq_fx:
 		_idle_redraw_accum = 0.0
+		_combat_redraw_accum = 0.0
 		queue_redraw()
+		queue_fx_overlay_redraw()
+	elif is_active_combat_fx:
+		_idle_redraw_accum = 0.0
+		_combat_redraw_accum += delta
+		if _combat_redraw_accum >= 0.033:
+			_combat_redraw_accum = 0.0
+			queue_redraw()
+			queue_fx_overlay_redraw()
 	else:
 		_idle_redraw_accum += delta
-		if _idle_redraw_accum >= 0.08:
+		if _idle_redraw_accum >= 0.12:
 			_idle_redraw_accum = 0.0
 			queue_redraw()
+			queue_fx_overlay_redraw()
 
 
 func _find_tower_at(local_pos: Vector2, search_radius: float = 36.0) -> TowerUnit:
@@ -1346,6 +1405,7 @@ func _clear_combine_highlights() -> void:
 			t.combine_badge_affordable = false
 			t.combine_badge_meets_ranks = false
 			t.queue_redraw()
+	queue_tower_badges_redraw()
 
 
 func get_two_tower_combine_quote(tower_a: TowerUnit, tower_b: TowerUnit) -> Dictionary:
@@ -1425,6 +1485,7 @@ func refresh_combine_partner_badges() -> int:
 		else:
 			t.combine_badge_text = "%d/%d RK" % [int(q["combined_ranks"]), Balance.COMBINE_MIN_TOTAL_RANKS]
 		t.queue_redraw()
+	queue_tower_badges_redraw()
 	return ready_rank_count
 
 
@@ -1619,6 +1680,8 @@ func recompute_support_auras() -> void:
 				})
 	for t in towers:
 		t.queue_redraw()
+	queue_tower_badges_redraw()
+	queue_fx_overlay_redraw()
 	queue_redraw()
 
 
@@ -1650,6 +1713,22 @@ func _build_path_curve() -> void:
 		curve.add_point(pt)
 	if enemy_path != null:
 		enemy_path.curve = curve
+	_cached_path_pts = curve.get_baked_points()
+	_cached_chevrons.clear()
+	var plen: float = curve.get_baked_length()
+	var d_cur: float = 48.0
+	while d_cur < plen - 36.0:
+		var c_pos: Vector2 = curve.sample_baked(d_cur, false)
+		var c_next: Vector2 = curve.sample_baked(minf(plen, d_cur + 4.0), false)
+		var dir: Vector2 = (c_next - c_pos).normalized()
+		if dir.length_squared() > 0.01:
+			var perp := Vector2(-dir.y, dir.x)
+			_cached_chevrons.append({
+				"tip": c_pos + dir * 4.5,
+				"w_l": c_pos - dir * 3.5 + perp * 5.0,
+				"w_r": c_pos - dir * 3.5 - perp * 5.0,
+			})
+		d_cur += 92.0
 
 
 func _reset_pad_occupancy() -> void:
@@ -1708,7 +1787,7 @@ func _on_enemy_killed(enemy_type: String, money_gained: int, research_gained: in
 		trigger_screen_shake(0.28, 4.2)
 		trigger_hit_stop(0.05, 0.08)
 	var local_p: Vector2 = to_local(world_pos)
-	if floating_texts.size() < 32:
+	if floating_texts.size() < MAX_FLOATING_TEXTS:
 		floating_texts.append({
 			"pos": local_p + Vector2(-18.0, -14.0),
 			"money_text": "+%d$" % money_gained,
@@ -1720,7 +1799,7 @@ func _on_enemy_killed(enemy_type: String, money_gained: int, research_gained: in
 
 
 func spawn_damage_popup(local_pos: Vector2, dmg_val: int, col: Color, is_crit: bool = false) -> void:
-	if floating_texts.size() >= 32:
+	if floating_texts.size() >= MAX_FLOATING_TEXTS:
 		return
 	floating_texts.append({
 		"pos": local_pos + Vector2(randf_range(-10.0, 10.0), -18.0),
@@ -1733,6 +1812,8 @@ func spawn_damage_popup(local_pos: Vector2, dmg_val: int, col: Color, is_crit: b
 
 
 func spawn_floater(local_pos: Vector2, text: String, col: Color) -> void:
+	if floating_texts.size() >= MAX_FLOATING_TEXTS:
+		floating_texts.remove_at(0)
 	floating_texts.append({
 		"pos": local_pos,
 		"custom_text": text,
@@ -1747,6 +1828,44 @@ func get_path_length() -> float:
 	if enemy_path == null or enemy_path.curve == null:
 		return 0.0
 	return enemy_path.curve.get_baked_length()
+
+
+func find_overlapping_bubble(center: Vector2, merge_dist: float = 28.0) -> ProjectileEffect:
+	var md2: float = merge_dist * merge_dist
+	for b in _active_bubbles:
+		if b != null and is_instance_valid(b) and not b._pooled and b.is_bubble:
+			if b.position.distance_squared_to(center) <= md2:
+				return b
+	return null
+
+
+func register_active_bubble(proj: ProjectileEffect) -> void:
+	if proj == null:
+		return
+	if _active_bubbles.has(proj):
+		return
+	while _active_bubbles.size() >= MAX_ACTIVE_BUBBLES:
+		var oldest: ProjectileEffect = _active_bubbles.pop_front()
+		if oldest != null and is_instance_valid(oldest) and not oldest._pooled and oldest != proj:
+			oldest._recycle()
+	_active_bubbles.append(proj)
+
+
+func register_active_tracer(proj: ProjectileEffect) -> void:
+	if proj == null:
+		return
+	while _active_tracers.size() >= MAX_ACTIVE_TRACERS:
+		var oldest: ProjectileEffect = _active_tracers.pop_front()
+		if oldest != null and is_instance_valid(oldest) and not oldest._pooled and oldest != proj:
+			oldest._recycle()
+	_active_tracers.append(proj)
+
+
+func get_active_projectile_count() -> int:
+	if projectiles_container == null:
+		return 0
+	var total_children: int = projectiles_container.get_child_count()
+	return maxi(0, total_children - _projectile_pool.size())
 
 
 func spawn_projectile() -> ProjectileEffect:
@@ -1767,6 +1886,10 @@ func spawn_projectile() -> ProjectileEffect:
 func release_projectile(proj: ProjectileEffect) -> void:
 	if proj == null or not is_instance_valid(proj) or proj.is_queued_for_deletion():
 		return
+	if proj.is_bubble:
+		_active_bubbles.erase(proj)
+	elif proj.is_tracer:
+		_active_tracers.erase(proj)
 	if _projectile_pool.size() < MAX_PROJECTILE_POOL:
 		proj.visible = false
 		proj.set_process(false)
@@ -1833,6 +1956,10 @@ func _on_unit_leaked(enemy: EnemyUnit) -> void:
 
 func spawn_death_burst(world_pos: Vector2, enemy_type: String) -> void:
 	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
+	if death_bursts.size() >= MAX_DEATH_BURSTS:
+		if not is_boss:
+			return
+		death_bursts.remove_at(0)
 	var col := Color(0.95, 0.34, 0.28)
 	match enemy_type:
 		"rusher": col = Color(1.0, 0.68, 0.22)
@@ -1844,7 +1971,7 @@ func spawn_death_burst(world_pos: Vector2, enemy_type: String) -> void:
 		"conduit": col = Color(0.38, 0.92, 1.0)
 		"juggernaut": col = Color(1.0, 0.58, 0.24)
 		"colossus": col = Color(1.0, 0.38, 0.32)
-	var shard_cnt: int = 16 if is_boss else 7
+	var shard_cnt: int = 12 if is_boss else 5
 	var shards: Array[Dictionary] = []
 	for si in range(shard_cnt):
 		var sa: float = float(si) * TAU / float(shard_cnt) + randf_range(-0.25, 0.25)
@@ -1939,10 +2066,11 @@ func _on_unit_died(enemy: EnemyUnit) -> void:
 			if ref_obj != null and is_instance_valid(ref_obj):
 				src_node = ref_obj
 		spawn_apex_shockwave(enemy.position, Color(1.0, 0.48, 0.18), nova_r, 0.42)
+		var nova_r2: float = nova_r * nova_r
 		for other in get_active_enemies():
 			if other == enemy or not is_instance_valid(other) or not other.is_alive():
 				continue
-			if other.position.distance_to(enemy.position) <= nova_r:
+			if other.position.distance_squared_to(enemy.position) <= nova_r2:
 				other.take_damage(nova_dmg, "Normal", src_node)
 
 
@@ -1998,10 +2126,14 @@ func clear_all_towers() -> void:
 			towers_container.remove_child(child)
 			child.queue_free()
 	_reset_pad_occupancy()
+	queue_tower_badges_redraw()
+	queue_fx_overlay_redraw()
 
 
 func clear_all_projectiles() -> void:
 	_projectile_pool.clear()
+	_active_bubbles.clear()
+	_active_tracers.clear()
 	if projectiles_container == null:
 		return
 	for child in projectiles_container.get_children():
@@ -2205,13 +2337,249 @@ func _draw_static_layer() -> void:
 	var road_curb: Color = lvl_cfg.get("road_curb", Color(0.22, 0.28, 0.39))
 	var road_bed: Color = lvl_cfg.get("road_bed", Color(0.13, 0.17, 0.24))
 	var road_center: Color = lvl_cfg.get("road_center", Color(0.17, 0.22, 0.31))
-	if enemy_path != null and enemy_path.curve != null:
-		var pts: PackedVector2Array = enemy_path.curve.get_baked_points()
-		if pts.size() >= 2:
-			sl.draw_polyline(pts, road_shadow, 42.0)
-			sl.draw_polyline(pts, road_curb, 34.0)
-			sl.draw_polyline(pts, road_bed, 26.0)
-			sl.draw_polyline(pts, road_center, 18.0)
+	if _cached_path_pts.size() >= 2:
+		sl.draw_polyline(_cached_path_pts, road_shadow, 42.0)
+		sl.draw_polyline(_cached_path_pts, road_curb, 34.0)
+		sl.draw_polyline(_cached_path_pts, road_bed, 26.0)
+		sl.draw_polyline(_cached_path_pts, road_center, 18.0)
+
+	# Static Fortified Deployment Zone Decks (blueprint grid, rivets & labels cached off the per-frame draw path!)
+	var zone_base_fill: Color = lvl_cfg.get("zone_fill", Color(0.08, 0.15, 0.24, 0.68))
+	var zone_border := Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.78)
+	var rv_col := Color(zone_border.r, zone_border.g, zone_border.b, 0.65)
+	for zdef in active_placement_zones:
+		var zrect: Rect2 = zdef["rect"]
+		sl.draw_rect(Rect2(zrect.position + Vector2(2, 3), zrect.size), Color(0.0, 0.0, 0.0, 0.52))
+		sl.draw_rect(zrect, zone_base_fill)
+		var stripe_x: float = zrect.position.x + 20.0
+		while stripe_x < zrect.end.x - 8.0:
+			sl.draw_line(Vector2(stripe_x, zrect.position.y + 3.0), Vector2(stripe_x, zrect.end.y - 3.0), Color(zone_border.r, zone_border.g, zone_border.b, 0.18), 1.0)
+			stripe_x += 24.0
+		if zrect.size.y > 44.0:
+			var stripe_y: float = zrect.position.y + 20.0
+			while stripe_y < zrect.end.y - 8.0:
+				sl.draw_line(Vector2(zrect.position.x + 3.0, stripe_y), Vector2(zrect.end.x - 3.0, stripe_y), Color(zone_border.r, zone_border.g, zone_border.b, 0.18), 1.0)
+				stripe_y += 24.0
+		sl.draw_rect(zrect, zone_border, false, 1.6)
+		for rp in [
+			zrect.position + Vector2(4.0, 4.0),
+			Vector2(zrect.end.x - 4.0, zrect.position.y + 4.0),
+			Vector2(zrect.position.x + 4.0, zrect.end.y - 4.0),
+			zrect.end - Vector2(4.0, 4.0),
+		]:
+			sl.draw_circle(rp, 1.5, rv_col)
+		var zlabel: String = str(zdef["label"])
+		var tag_w: float = maxf(44.0, float(zlabel.length()) * 6.2 + 10.0)
+		var tag_pos := Vector2(zrect.position.x, zrect.position.y - 13.0) if zrect.position.y >= 16.0 else Vector2(zrect.position.x + 4.0, zrect.position.y + 2.0)
+		sl.draw_rect(Rect2(tag_pos, Vector2(tag_w, 13.0)), Color(0.06, 0.10, 0.16, 0.90))
+		sl.draw_rect(Rect2(tag_pos, Vector2(tag_w, 13.0)), zone_border, false, 1.0)
+		sl.draw_string(font, tag_pos + Vector2(4.0, 10.0), zlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.75, 0.94, 1.0))
+
+
+func _draw_tower_badges_layer() -> void:
+	if _tower_badges_layer == null:
+		return
+	var bl: Node2D = _tower_badges_layer
+	var font: Font = ThemeDB.fallback_font
+	var towers: Array[TowerUnit] = get_all_towers()
+
+	# PASS 1: ALL STATIC TOWER BADGE PLATES, UPGRADE PIPS & COMBINE PILLS (1 batched draw call, 0 redraws during combat!)
+	for t in towers:
+		if not is_instance_valid(t) or t.current_job != null:
+			continue
+		var tp: Vector2 = t.position
+		bl.draw_rect(Rect2(tp + Vector2(-13.0, 8.0), Vector2(26.0, 11.0)), Color(0.05, 0.08, 0.13, 0.88))
+		var d_lvl: int = int(t.levels["damage"])
+		var r_lvl: int = int(t.levels["range"])
+		var s_lvl: int = int(t.levels["fire_rate"])
+		var total_lvl: int = d_lvl + r_lvl + s_lvl
+		if t.apex_tier >= 1:
+			bl.draw_rect(Rect2(tp + Vector2(-18.0, -26.0), Vector2(26.0, 12.0)), Color(0.05, 0.08, 0.14, 0.94))
+		elif total_lvl > 0:
+			bl.draw_rect(Rect2(tp + Vector2(-15.0, -24.0), Vector2(22.0, 11.0)), Color(0.06, 0.09, 0.14, 0.90))
+		if total_lvl > 0:
+			for i in range(d_lvl):
+				bl.draw_rect(Rect2(tp + Vector2(8.5, -14.5 + float(i) * 3.8), Vector2(3.0, 3.0)), Color(1.0, 0.45, 0.38))
+			for i in range(r_lvl):
+				bl.draw_rect(Rect2(tp + Vector2(12.3, -14.5 + float(i) * 3.8), Vector2(3.0, 3.0)), Color(0.38, 0.92, 1.0))
+			for i in range(s_lvl):
+				bl.draw_rect(Rect2(tp + Vector2(16.1, -14.5 + float(i) * 3.8), Vector2(3.0, 3.0)), Color(1.0, 0.88, 0.32))
+		if r_lvl >= 2:
+			bl.draw_rect(Rect2(tp + Vector2(-14.0, -14.0), Vector2(6.0, 6.0)), Color(0.05, 0.14, 0.22, 0.92))
+			bl.draw_rect(Rect2(tp + Vector2(-12.5, -12.5), Vector2(3.0, 3.0)), Color(0.38, 0.98, 1.0))
+		if t.is_combine_highlighted and t.combine_badge_text != "":
+			var pill_bg := Color(0.04, 0.16, 0.11, 0.96) if (t.combine_badge_meets_ranks and t.combine_badge_affordable) else (
+				Color(0.20, 0.05, 0.06, 0.96) if t.combine_badge_meets_ranks else Color(0.16, 0.11, 0.04, 0.94)
+			)
+			var bw: float = maxf(62.0, float(t.combine_badge_text.length()) * 7.2 + 14.0)
+			bl.draw_rect(Rect2(tp + Vector2(-bw * 0.5, -45.0), Vector2(bw, 18.0)), pill_bg)
+
+	# PASS 2: ALL STATIC TOWER TEXT LABELS (cached on GPU — ZERO draw_string text-shaping during combat!)
+	for t in towers:
+		if not is_instance_valid(t) or t.current_job != null:
+			continue
+		var tp: Vector2 = t.position
+		var tgt_tag: String = "HUB" if t.is_pure_support_tower() else str(Balance.TARGETING_SHORT_TAGS.get(t.target_mode, "1ST"))
+		bl.draw_string(font, tp + Vector2(-10.0, 17.0), tgt_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.38, 1.0, 0.90) if t.is_pure_support_tower() else Color(0.98, 0.95, 0.68))
+		var total_lvl: int = int(t.levels["damage"]) + int(t.levels["range"]) + int(t.levels["fire_rate"])
+		if t.apex_tier >= 1:
+			var btxt: String = "*T5" if t.apex_tier >= 2 else "T4"
+			var bcol := Color(0.45, 0.98, 1.0) if t.apex_tier >= 2 else Color(1.0, 0.88, 0.34)
+			bl.draw_string(font, tp + Vector2(-16.0, -16.0), btxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, bcol)
+		elif total_lvl > 0:
+			bl.draw_string(font, tp + Vector2(-13.0, -15.0), "+%d" % total_lvl, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.90, 0.38))
+		if t.is_combine_highlighted and t.combine_badge_text != "":
+			var pcol := Color(0.32, 1.0, 0.64) if (t.combine_badge_meets_ranks and t.combine_badge_affordable) else (
+				Color(1.0, 0.46, 0.40) if t.combine_badge_meets_ranks else Color(1.0, 0.80, 0.36)
+			)
+			var bw: float = maxf(62.0, float(t.combine_badge_text.length()) * 7.2 + 14.0)
+			bl.draw_string(font, tp + Vector2(-bw * 0.5 + 7.0, -31.5), t.combine_badge_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, pcol)
+
+
+func _draw_battlefield_fx_overlay() -> void:
+	if _battlefield_fx_overlay == null:
+		return
+	var ov: Node2D = _battlefield_fx_overlay
+	var towers: Array[TowerUnit] = get_all_towers()
+	var enemies: Array[EnemyUnit] = get_active_enemies()
+	var has_active_jobs: bool = false
+
+	# =========================================================================
+	# PASS 1: DYNAMIC ENEMY HP BARS (+ constructing tower timer plates)
+	#         1 batched OpenGL draw call for ALL 50+ enemies!
+	# =========================================================================
+	for e in enemies:
+		if not is_instance_valid(e) or not e.is_alive():
+			continue
+		var r: float = e.get_visual_radius()
+		var bar_w: float = clampf(r * 2.25, 20.0, 68.0)
+		var bar_h: float = 7.0 if e.enemy_type == "colossus" else (5.8 if e.enemy_type == "juggernaut" else 4.2)
+		var bp: Vector2 = e.position + Vector2(-bar_w * 0.5, -r - 11.0)
+		ov.draw_rect(Rect2(bp - Vector2(1.0, 1.0), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(0.04, 0.06, 0.10, 0.92))
+		var ratio: float = clampf(e.hp / maxf(1.0, e.max_hp), 0.0, 1.0)
+		var hp_col := Color(0.28, 0.95, 0.48) if ratio > 0.5 else (Color(0.98, 0.78, 0.24) if ratio > 0.25 else Color(0.98, 0.28, 0.28))
+		ov.draw_rect(Rect2(bp, Vector2(bar_w * ratio, bar_h)), hp_col)
+
+	for t in towers:
+		if is_instance_valid(t) and t.current_job != null:
+			has_active_jobs = true
+			ov.draw_rect(Rect2(t.position + Vector2(-16.0, 17.0), Vector2(32.0, 13.0)), Color(0.06, 0.09, 0.14, 0.88))
+
+	# =========================================================================
+	# PASS 2: LINES, ARCS & TRANSIENT COMBAT VFX (batched untextured pass)
+	# =========================================================================
+	var frozen_now: bool = GameState.is_enemies_frozen
+	var haste_now: bool = GameState.is_haste_active
+	for e in enemies:
+		if not is_instance_valid(e) or not e.is_alive():
+			continue
+		var ep: Vector2 = e.position
+		var r: float = e.get_visual_radius()
+		if e.enemy_type == "conduit":
+			var dome_r: float = e.shield_aura_radius if e.shield_aura_radius > 0.0 else 95.0
+			ov.draw_circle(ep, dome_r, Color(0.32, 0.88, 1.0, 0.06))
+			ov.draw_arc(ep, dome_r, 0.0, TAU, 22, Color(0.98, 0.84, 0.34, 0.42), 1.8)
+		elif e.regen_pct_per_sec > 0.0 and e.hp < e.max_hp and e.regen_suppressed_timer <= 0.0 and e.decay_ticks_remaining <= 0 and e.armor_shred_stacks <= 0 and not frozen_now:
+			var hp_wave: float = fmod(e.anim_time * 1.6, 1.0)
+			var base_r: float = maxf(10.0, r * 0.72)
+			ov.draw_arc(ep, lerpf(base_r, base_r + 16.0, hp_wave), 0.0, TAU, 14, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.82), 2.0)
+		if e.enemy_type == "stalker" and not e.is_effectively_cloaked():
+			ov.draw_arc(ep, 15.0, 0.0, TAU, 14, Color(0.35, 0.98, 1.0, 0.92), 1.8)
+		if e.is_shielded_by_conduit():
+			ov.draw_arc(ep, r + 3.0, 0.0, TAU, 12, Color(1.0, 0.88, 0.38, 0.78), 1.5)
+		if e.armor_shred_stacks > 0:
+			ov.draw_arc(ep, r + 2.4, 0.0, TAU, 12, Color(1.0, 0.45, 0.22, 0.75), 1.6)
+		if e.damage_mark_timer > 0.0 or e.splash_mark_timer > 0.0:
+			var m_col := Color(1.0, 0.34, 0.86, 0.92) if e.damage_mark_timer > 0.0 else Color(1.0, 0.72, 0.24, 0.90)
+			var mr: float = r + 5.5
+			ov.draw_arc(ep, mr, 0.0, TAU, 12, m_col, 1.8)
+		if e.slow_remaining > 0.0 or e.decay_ticks_remaining > 0:
+			var time_col := Color(0.82, 0.45, 1.0, 0.90) if e.decay_ticks_remaining > 0 else Color(0.35, 0.92, 1.0, 0.85)
+			ov.draw_arc(ep, r + 4.2, e.anim_time * 3.0, e.anim_time * 3.0 + PI * 1.4, 12, time_col, 2.0)
+		if frozen_now:
+			ov.draw_line(ep + Vector2(-r, -r), ep + Vector2(r, r), Color(0.75, 0.96, 1.0, 0.72), 1.5)
+			ov.draw_line(ep + Vector2(-r, r), ep + Vector2(r, -r), Color(0.75, 0.96, 1.0, 0.72), 1.5)
+		if e.stun_remaining > 0.0:
+			ov.draw_arc(ep, r + 5.0, e.anim_time * 7.0, e.anim_time * 7.0 + PI, 10, Color(1.0, 0.94, 0.32), 2.0)
+		if e.is_inspected:
+			var ip: float = 0.65 + 0.35 * sin(visual_time * 8.0)
+			ov.draw_arc(ep, r + 7.5, 0.0, TAU, 16, Color(0.45, 0.96, 1.0, ip), 2.2)
+
+	for t in towers:
+		if not is_instance_valid(t):
+			continue
+		var tp: Vector2 = t.position
+		var is_relay: bool = t.is_relay_tower()
+		if is_relay and t.is_built and t.current_job == null and not t.is_selected:
+			var r_col := Color(1.0, 0.86, 0.36, 0.24) if t.tower_type == "relay+relay" else Color(0.32, 0.96, 0.88, 0.20)
+			ov.draw_arc(tp, t.get_effective_aura_radius(), 0.0, TAU, 26, r_col, 1.3)
+		if t.is_selected:
+			var eff_r: float = t.get_effective_range()
+			var min_r: float = t.get_min_range()
+			var sel_fill := Color(0.32, 0.96, 0.88, 0.09) if t.is_pure_support_tower() else Color(0.30, 0.72, 1.0, 0.07)
+			var sel_edge := Color(1.0, 0.88, 0.38, 0.85) if t.tower_type == "relay+relay" else (Color(0.35, 0.98, 0.88, 0.82) if t.is_pure_support_tower() else Color(0.45, 0.86, 1.0, 0.75))
+			ov.draw_circle(tp, eff_r, sel_fill)
+			ov.draw_arc(tp, eff_r, 0.0, TAU, 34, sel_edge, 1.8)
+			var sweep_a: float = fmod(visual_time * 1.6, TAU)
+			ov.draw_line(tp, tp + Vector2(cos(sweep_a), sin(sweep_a)) * eff_r, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.24), 1.5)
+			ov.draw_arc(tp, 21.0, 0.0, TAU, 18, Color(0.98, 0.90, 0.42, 0.92), 2.2)
+			if is_relay:
+				var aura_r: float = t.get_effective_aura_radius()
+				if absf(aura_r - eff_r) > 6.0:
+					ov.draw_arc(tp, aura_r, 0.0, TAU, 28, Color(1.0, 0.88, 0.38, 0.78), 1.8)
+			if min_r > 0.0:
+				ov.draw_arc(tp, min_r, 0.0, TAU, 18, Color(1.0, 0.45, 0.45, 0.75), 1.5)
+		if t.current_job != null:
+			var prog: float = t.current_job.get_progress()
+			var ring_col := Color(0.35, 1.0, 0.92) if haste_now else Color(0.38, 0.96, 0.65)
+			ov.draw_rect(Rect2(tp - Vector2(16.0, 16.0), Vector2(32.0, 32.0)), Color(0.95, 0.82, 0.32, 0.85), false, 2.0)
+			ov.draw_arc(tp, 21.0, 0.0, TAU, 18, Color(0.12, 0.18, 0.24, 0.85), 3.6)
+			ov.draw_arc(tp, 21.0, -PI * 0.5, -PI * 0.5 + TAU * prog, 20, ring_col, 3.0)
+			continue
+		if haste_now:
+			ov.draw_arc(tp, 20.5, 0.0, TAU, 16, Color(0.35, 1.0, 0.82, 0.72), 2.0)
+		if t.is_combine_highlighted:
+			var ch_p: float = 0.55 + 0.35 * sin(visual_time * 9.0)
+			var hl_col := Color(0.32, 1.0, 0.64, ch_p) if (t.combine_badge_meets_ranks and t.combine_badge_affordable) else (
+				Color(1.0, 0.44, 0.38, ch_p) if t.combine_badge_meets_ranks else Color(1.0, 0.78, 0.32, ch_p * 0.85)
+			)
+			ov.draw_arc(tp, 23.5, 0.0, TAU, 18, hl_col, 2.8)
+		if t.apex_tier >= 2:
+			ov.draw_arc(tp, 21.5, visual_time * 2.2, visual_time * 2.2 + PI * 1.4, 16, Color(0.45, 0.98, 1.0, 0.92), 2.2)
+			ov.draw_arc(tp, 19.0, -visual_time * 2.8, -visual_time * 2.8 + PI * 1.4, 16, Color(1.0, 0.88, 0.32, 0.92), 2.0)
+		elif t.apex_tier == 1:
+			ov.draw_arc(tp, 19.6, visual_time * 1.6, visual_time * 1.6 + TAU, 14, Color(1.0, 0.86, 0.32, 0.86), 1.8)
+		if t.aura_source_count > 0:
+			var b_col := Color(1.0, 0.88, 0.38, 0.82) if (t.aura_adaptive_mib or t.aura_discount_pct > 0.0) else Color(0.35, 1.0, 0.90, 0.82)
+			ov.draw_arc(tp, 18.4, visual_time * 1.4, visual_time * 1.4 + PI * 0.65, 10, b_col, 1.6)
+		if t.muzzle_flash_timer > 0.0:
+			var mf_a: float = clampf(t.muzzle_flash_timer / 0.14, 0.0, 1.0)
+			var fwd := Vector2(cos(t.aim_angle), sin(t.aim_angle))
+			var tip_pos: Vector2 = tp + fwd * 18.0
+			var acc: Color = TowerVisuals.get_accent_color(t.tower_type)
+			if t._turret_is_radial or t.tower_type == "slow" or t.tower_type == "slow+slow":
+				ov.draw_arc(tp, 16.0 + (1.0 - mf_a) * 14.0, 0.0, TAU, 16, Color(acc.r, acc.g, acc.b, mf_a * 0.92), 2.6)
+			else:
+				ov.draw_circle(tip_pos, 6.4 * mf_a + 1.8, Color(acc.r, acc.g, acc.b, mf_a * 0.88))
+				ov.draw_circle(tip_pos, 3.0 * mf_a + 0.8, Color(1.0, 0.98, 0.86, mf_a))
+		for c in t._shell_casings:
+			var ca: float = clampf(float(c["t"]) / maxf(0.01, float(c["max_t"])), 0.0, 1.0)
+			var cp: Vector2 = tp + (c["pos"] as Vector2)
+			if bool(c["smoke"]):
+				ov.draw_circle(cp, 3.0 + (1.0 - ca) * 4.5, Color(0.82, 0.86, 0.88, ca * 0.45))
+			else:
+				var cr: float = float(c["rot"])
+				var dv := Vector2(cos(cr), sin(cr)) * 2.5
+				ov.draw_line(cp - dv, cp + dv, Color(1.0, 0.86, 0.36, ca), 1.8)
+
+	# =========================================================================
+	# PASS 3: DYNAMIC CONSTRUCTION TIMERS ONLY (0 draw_string calls during combat!)
+	# =========================================================================
+	if has_active_jobs:
+		var font: Font = ThemeDB.fallback_font
+		for t in towers:
+			if is_instance_valid(t) and t.current_job != null:
+				ov.draw_string(font, t.position + Vector2(-13.0, 27.0), "%.1fs" % t.current_job.remaining_time, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.92, 0.45))
 
 
 func _draw() -> void:
@@ -2227,6 +2595,10 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	if _static_layer != null and is_instance_valid(_static_layer):
 		_static_layer.position = _draw_shake_offset
+	if _battlefield_fx_overlay != null and is_instance_valid(_battlefield_fx_overlay):
+		_battlefield_fx_overlay.position = _draw_shake_offset
+	if _tower_badges_layer != null and is_instance_valid(_tower_badges_layer):
+		_tower_badges_layer.position = _draw_shake_offset
 	var font: Font = ThemeDB.fallback_font
 	var full_w: float = MAP_WIDTH + extra_left_margin + extra_right_margin
 	var left_x: float = -extra_left_margin
@@ -2235,8 +2607,8 @@ func _draw() -> void:
 	var lvl_cfg: Dictionary = get_level_config(current_level_id)
 	var lvl_accent: Color = lvl_cfg["accent"]
 
-	# 1) Dynamic ambient planetary motes + power conduit pulse & corner telemetry beacons
-	if not GameState.reduce_flashes and not _ambient_particles.is_empty():
+	# 1) Dynamic ambient planetary motes (skipped during hectic 30+ alien swarms to keep FPS locked!)
+	if not GameState.reduce_flashes and not _ambient_particles.is_empty() and _active_enemies_cache.size() <= 30:
 		var amb_col: Color = lvl_cfg.get("ambient_color", Color(0.72, 0.88, 1.0))
 		var amb_mode: String = str(lvl_cfg.get("ambient_fx", "lunar_dust"))
 		for ap in _ambient_particles:
@@ -2276,26 +2648,38 @@ func _draw() -> void:
 
 	var ref_count: int = GameState.mission.economy.get("refineries_owned", 0)
 	var ref_tex: Texture2D = SpriteLibrary.get_structure_texture("refinery")
-	for i in range(ref_count):
-		var col: int = i % 2
-		var row: int = i / 2
-		var rx: float = REFINERY_ANNEX_RECT.position.x + 16.0 + float(col) * 56.0
-		var ry: float = REFINERY_ANNEX_RECT.position.y + 32.0 + float(row) * 44.0
-		if ry + 32.0 <= REFINERY_ANNEX_RECT.end.y:
-			var r_rect := Rect2(Vector2(rx, ry), Vector2(44, 32))
-			draw_rect(Rect2(r_rect.position + Vector2(1.5, 2.0), r_rect.size), Color(0.0, 0.0, 0.0, 0.4))
-			if ref_tex != null:
+	if ref_tex != null:
+		# Batch all Refinery backdrops first, then all ref_tex sprites consecutively (1 texture bind instead of 8!)
+		var ref_centers: Array[Vector2] = []
+		var rw: float = float(ref_tex.get_width())
+		var rh: float = float(ref_tex.get_height())
+		var rsc: float = minf(42.0 / maxf(1.0, rw), 34.0 / maxf(1.0, rh))
+		var rsize := Vector2(rw * rsc, rh * rsc)
+		for i in range(ref_count):
+			var col: int = i % 2
+			var row: int = i / 2
+			var rx: float = REFINERY_ANNEX_RECT.position.x + 16.0 + float(col) * 56.0
+			var ry: float = REFINERY_ANNEX_RECT.position.y + 32.0 + float(row) * 44.0
+			if ry + 32.0 <= REFINERY_ANNEX_RECT.end.y:
+				var r_rect := Rect2(Vector2(rx, ry), Vector2(44, 32))
+				draw_rect(Rect2(r_rect.position + Vector2(1.5, 2.0), r_rect.size), Color(0.0, 0.0, 0.0, 0.4))
 				draw_rect(r_rect, Color(0.07, 0.12, 0.15, 0.85))
 				draw_rect(r_rect, r_tier_col, false, 1.4)
 				var r_pulse_s: float = 0.72 + 0.28 * sin(visual_time * 3.5 + float(i))
-				var rw: float = float(ref_tex.get_width())
-				var rh: float = float(ref_tex.get_height())
-				var rsc: float = minf(42.0 / maxf(1.0, rw), 34.0 / maxf(1.0, rh))
-				var rsize := Vector2(rw * rsc, rh * rsc)
 				var rcenter := Vector2(rx + 22.0, ry + 16.0)
 				draw_circle(rcenter, 13.0, Color(r_tier_col.r, r_tier_col.g, r_tier_col.b, 0.14 * r_pulse_s))
-				SpriteLibrary.draw_sprite_oriented(self, ref_tex, rcenter, 0.0, rsize, Vector2(0.5, 0.5), Color.WHITE, _draw_shake_offset)
-			else:
+				ref_centers.append(rcenter)
+		for rc in ref_centers:
+			SpriteLibrary.draw_sprite_oriented(self, ref_tex, rc, 0.0, rsize, Vector2(0.5, 0.5), Color.WHITE, _draw_shake_offset)
+	else:
+		for i in range(ref_count):
+			var col: int = i % 2
+			var row: int = i / 2
+			var rx: float = REFINERY_ANNEX_RECT.position.x + 16.0 + float(col) * 56.0
+			var ry: float = REFINERY_ANNEX_RECT.position.y + 32.0 + float(row) * 44.0
+			if ry + 32.0 <= REFINERY_ANNEX_RECT.end.y:
+				var r_rect := Rect2(Vector2(rx, ry), Vector2(44, 32))
+				draw_rect(Rect2(r_rect.position + Vector2(1.5, 2.0), r_rect.size), Color(0.0, 0.0, 0.0, 0.4))
 				draw_rect(r_rect, Color(0.14, 0.30, 0.26))
 				draw_rect(r_rect, Color(0.45, 0.88, 0.72), false, 1.5)
 				draw_circle(Vector2(rx + 12.0, ry + 16.0), 7.5, Color(0.20, 0.46, 0.38))
@@ -2318,106 +2702,61 @@ func _draw() -> void:
 			draw_arc(center, 14.0, -PI * 0.5, -PI * 0.5 + TAU * prog, 24, Color(0.45, 0.95, 0.65), 2.5)
 			draw_string(font, Vector2(rx + 6, ry + 21), "%.1fs" % economy_ref.refinery_job.remaining_time, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.92, 0.45))
 
-	# 3) Dynamic Path Center Rail + Animated Directional Flow Chevrons (4-pass static trench lives on _static_layer)
-	if enemy_path != null and enemy_path.curve != null:
-		var pts: PackedVector2Array = enemy_path.curve.get_baked_points()
-		if pts.size() >= 2:
-			var rail_col := Color(0.45, 0.88, 1.0, 0.55) if GameState.is_enemies_frozen else Color(0.36, 0.48, 0.66, 0.50)
-			draw_polyline(pts, rail_col, 2.0)
-
+	# 3) Dynamic Path Center Rail + Precomputed Directional Flow Chevrons (zero sample_baked per frame!)
+	if _cached_path_pts.size() >= 2:
+		var rail_col := Color(0.45, 0.88, 1.0, 0.55) if GameState.is_enemies_frozen else Color(0.36, 0.48, 0.66, 0.50)
+		draw_polyline(_cached_path_pts, rail_col, 2.0)
+		var pulse_idx: int = int(floor(visual_time * 3.5)) % maxi(1, _cached_chevrons.size())
+		for ci in range(_cached_chevrons.size()):
+			var ch: Dictionary = _cached_chevrons[ci]
+			var is_lit: bool = (not GameState.is_enemies_frozen) and ((ci % 4) == (pulse_idx % 4))
+			var chev_col := Color(0.58, 0.88, 1.0, 0.52) if is_lit else Color(0.45, 0.72, 0.96, 0.26)
+			draw_line(ch["w_l"], ch["tip"], chev_col, 1.5)
+			draw_line(ch["w_r"], ch["tip"], chev_col, 1.5)
+		# Pre-Wave-1 bright animated route preview beacons so players immediately read the sector path
+		if not GameState.is_wave_active and GameState.mission.wave_number == 1 and enemy_path != null and enemy_path.curve != null:
 			var plen: float = enemy_path.curve.get_baked_length()
-			var flow_offset: float = 0.0 if GameState.is_enemies_frozen else fmod(visual_time * 28.0, 68.0)
-			var d_cur: float = 40.0 + flow_offset
-			while d_cur < plen - 35.0:
-				var c_pos: Vector2 = enemy_path.curve.sample_baked(d_cur, false)
-				var c_next: Vector2 = enemy_path.curve.sample_baked(minf(plen, d_cur + 4.0), false)
-				var dir: Vector2 = (c_next - c_pos).normalized()
-				if dir.length_squared() > 0.01:
-					var perp := Vector2(-dir.y, dir.x)
-					var tip: Vector2 = c_pos + dir * 4.5
-					var w_l: Vector2 = c_pos - dir * 3.5 + perp * 5.0
-					var w_r: Vector2 = c_pos - dir * 3.5 - perp * 5.0
-					var chev_col := Color(0.45, 0.72, 0.96, 0.34)
-					draw_line(w_l, tip, chev_col, 1.5)
-					draw_line(w_r, tip, chev_col, 1.5)
-				d_cur += 68.0
-			# Pre-Wave-1 bright animated route preview beacons so players immediately read the sector path
-			if not GameState.is_wave_active and GameState.mission.wave_number == 1 and plen > 40.0:
+			if plen > 40.0:
 				for b_i in range(4):
 					var frac: float = fmod(visual_time * 0.18 + float(b_i) * 0.25, 1.0)
 					var bp: Vector2 = enemy_path.curve.sample_baked(plen * frac, false)
 					draw_circle(bp, 7.0, Color(0.35, 0.92, 1.0, 0.28))
 					draw_circle(bp, 3.2, Color(0.75, 0.98, 1.0, 0.85))
 
-	# 4) Designated Tower Placement Areas / Zones (Rows in Level 1; Columns, Islands, Spiral Pockets, Pillboxes in Levels 2-5)
+	# 4) Dynamic Placement Zone Highlights ONLY when dragging/placing/selecting (static decks live on _static_layer!)
 	var active_preview_type: String = drag_tower_type if drag_tower_type != "" else (pending_build_type if pending_build_type != "" else preview_tower_type)
 	var is_placing_any: bool = (drag_tower_type != "" or pending_build_type != "")
-	var pulse_zone: float = 0.65 + 0.35 * sin(visual_time * 5.5)
+	if is_placing_any or selected_zone_index >= 0:
+		var pulse_zone: float = 0.65 + 0.35 * sin(visual_time * 5.5)
+		for z_i in range(active_placement_zones.size()):
+			var is_active_drag_zone: bool = (drag_tower_type != "" and z_i == drag_zone_index and drag_valid_drop)
+			var is_sel_zone: bool = (z_i == selected_zone_index)
+			if not is_placing_any and not is_sel_zone:
+				continue
+			var zrect: Rect2 = active_placement_zones[z_i]["rect"]
+			if is_active_drag_zone:
+				draw_rect(zrect, Color(0.14, 0.42, 0.34, 0.34))
+				draw_rect(zrect, Color(0.42, 1.0, 0.76, 0.98), false, 2.4)
+			elif is_placing_any:
+				draw_rect(zrect, Color(0.10, 0.28, 0.42, 0.22))
+				draw_rect(zrect, Color(0.42, 0.92, 1.0, 0.58 + 0.36 * pulse_zone), false, 2.2)
+			elif is_sel_zone:
+				draw_rect(zrect, Color(1.0, 0.86, 0.38, 0.92), false, 2.0)
 
-	var zone_base_fill: Color = lvl_cfg.get("zone_fill", Color(0.08, 0.15, 0.24, 0.68))
-	for z_i in range(active_placement_zones.size()):
-		var zdef: Dictionary = active_placement_zones[z_i]
-		var zrect: Rect2 = zdef["rect"]
-		var is_active_drag_zone: bool = (drag_tower_type != "" and z_i == drag_zone_index and drag_valid_drop)
-		var is_sel_zone: bool = (z_i == selected_zone_index)
-
-		var fill_col: Color = zone_base_fill
-		var border_col := Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.78)
-		if is_active_drag_zone:
-			fill_col = Color(0.14, 0.42, 0.34, 0.72)
-			border_col = Color(0.42, 1.0, 0.76, 0.98)
-		elif is_placing_any:
-			fill_col = Color(0.10, 0.24, 0.36, 0.74)
-			border_col = Color(0.42, 0.92, 1.0, 0.62 + 0.36 * pulse_zone)
-		elif is_sel_zone:
-			border_col = Color(1.0, 0.86, 0.38, 0.92)
-
-		draw_rect(Rect2(zrect.position + Vector2(2, 3), zrect.size), Color(0.0, 0.0, 0.0, 0.52))
-		draw_rect(zrect, fill_col)
-
-		# Subtle internal blueprint grid stripes inside the fortified deployment deck
-		var stripe_x: float = zrect.position.x + 20.0
-		while stripe_x < zrect.end.x - 8.0:
-			draw_line(Vector2(stripe_x, zrect.position.y + 3.0), Vector2(stripe_x, zrect.end.y - 3.0), Color(border_col.r, border_col.g, border_col.b, 0.18), 1.0)
-			stripe_x += 24.0
-		if zrect.size.y > 44.0:
-			var stripe_y: float = zrect.position.y + 20.0
-			while stripe_y < zrect.end.y - 8.0:
-				draw_line(Vector2(zrect.position.x + 3.0, stripe_y), Vector2(zrect.end.x - 3.0, stripe_y), Color(border_col.r, border_col.g, border_col.b, 0.18), 1.0)
-				stripe_y += 24.0
-
-		draw_rect(zrect, border_col, false, 2.2 if (is_active_drag_zone or is_placing_any) else 1.6)
-		# Bolted corner rivets so placement decks look physically anchored onto the planetary surface
-		var rv_col := Color(border_col.r, border_col.g, border_col.b, 0.65)
-		for rp in [
-			zrect.position + Vector2(4.0, 4.0),
-			Vector2(zrect.end.x - 4.0, zrect.position.y + 4.0),
-			Vector2(zrect.position.x + 4.0, zrect.end.y - 4.0),
-			zrect.end - Vector2(4.0, 4.0),
-		]:
-			draw_circle(rp, 1.5, rv_col)
-
-		# Zone Tag Badge
-		var zlabel: String = str(zdef["label"])
-		var tag_w: float = maxf(44.0, float(zlabel.length()) * 6.2 + 10.0)
-		var tag_pos := Vector2(zrect.position.x, zrect.position.y - 13.0) if zrect.position.y >= 16.0 else Vector2(zrect.position.x + 4.0, zrect.position.y + 2.0)
-		draw_rect(Rect2(tag_pos, Vector2(tag_w, 13.0)), Color(0.06, 0.10, 0.16, 0.90))
-		draw_rect(Rect2(tag_pos, Vector2(tag_w, 13.0)), border_col, false, 1.0)
-		draw_string(font, tag_pos + Vector2(4.0, 10.0), zlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.75, 0.94, 1.0))
-
-	# Subtle anchor sockets inside zones (also used for tap/click pad placement)
+	# Subtle anchor sockets inside zones (only draw bright highlight or lightweight dots)
 	for i in range(active_pad_positions.size()):
-		var p: Vector2 = active_pad_positions[i]
-		var is_sel: bool = (i == selected_pad_index)
-		var is_hov: bool = (i == hovered_pad_index or i == drag_snap_pad_index)
 		var is_open: bool = (i < pad_occupancy.size() and pad_occupancy[i] == null)
 		if is_open:
+			var p: Vector2 = active_pad_positions[i]
+			var is_sel: bool = (i == selected_pad_index)
+			var is_hov: bool = (i == hovered_pad_index or i == drag_snap_pad_index)
 			var sock_col := Color(0.32, 0.54, 0.76, 0.42)
 			if is_sel:
 				sock_col = Color(1.0, 0.88, 0.36, 0.95)
 			elif is_hov:
 				sock_col = Color(0.48, 1.0, 0.78, 0.90)
-			draw_arc(p, 11.0, 0.0, TAU, 16, sock_col, 1.6 if (is_sel or is_hov) else 1.0)
+			if is_sel or is_hov or is_placing_any or not GameState.is_wave_active:
+				draw_arc(p, 11.0, 0.0, TAU, 12, sock_col, 1.6 if (is_sel or is_hov) else 1.0)
 			draw_circle(p, 2.2, sock_col)
 
 	# 5) Range Ring & Drag-and-Drop Ghost Preview

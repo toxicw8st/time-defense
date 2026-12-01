@@ -250,6 +250,9 @@ var start_action_grid: GridContainer = null
 var start_subtitle_label: Label = null
 var pause_extra_grid: GridContainer = null
 var analytics_btns_grid: GridContainer = null
+var end_actions_grid: GridContainer = null
+var end_stats_scroll: ScrollContainer = null
+var _hud_tooltip_theme: Theme = null
 var _right_scroll: ScrollContainer = null
 var _last_scroll_log_sec: float = -10.0
 var _current_layout_mode: String = "desktop"
@@ -376,8 +379,19 @@ func _ready() -> void:
 	_apply_release_ui_visibility()
 	_hook_button_analytics(self)
 
+	# Theme Godot's native TooltipPanel/TooltipLabel so mobile long-press / hover popups are always crisp & readable!
+	_hud_tooltip_theme = Theme.new()
+	_hud_tooltip_theme.set_stylebox("panel", "TooltipPanel", UIIcons.make_panel_style(Color(0.05, 0.08, 0.14, 0.97), Color(0.40, 0.86, 1.0), 8, 12.0, 8.0))
+	_hud_tooltip_theme.set_color("font_color", "TooltipLabel", Color(0.95, 0.98, 1.0))
+	_hud_tooltip_theme.set_color("font_shadow_color", "TooltipLabel", Color(0.0, 0.0, 0.0, 0.65))
+	_hud_tooltip_theme.set_font_size("font_size", "TooltipLabel", 14)
+	for root_ctrl in [top_bar, right_panel, bottom_bar, pause_overlay, between_levels_overlay, end_overlay, start_menu_overlay, recipes_overlay, analytics_overlay, citadel_overlay, zoom_bar, wave_intel_card]:
+		if root_ctrl != null:
+			root_ctrl.theme = _hud_tooltip_theme
+
 	GameState.mission_ended.connect(_on_mission_ended)
 	GameState.mission_reset.connect(_on_mission_reset)
+	GameState.endless_started.connect(_mark_hud_dirty)
 	GameState.event_logged.connect(_on_event_logged)
 	GameState.enemy_leaked.connect(_on_lives_lost_comms)
 	GameState.economy_changed.connect(_mark_hud_dirty)
@@ -400,6 +414,8 @@ func _exit_tree() -> void:
 		GameState.mission_ended.disconnect(_on_mission_ended)
 	if GameState.mission_reset.is_connected(_on_mission_reset):
 		GameState.mission_reset.disconnect(_on_mission_reset)
+	if GameState.endless_started.is_connected(_mark_hud_dirty):
+		GameState.endless_started.disconnect(_mark_hud_dirty)
 	if GameState.event_logged.is_connected(_on_event_logged):
 		GameState.event_logged.disconnect(_on_event_logged)
 	if GameState.enemy_leaked.is_connected(_on_lives_lost_comms):
@@ -812,31 +828,84 @@ func _build_start_menu() -> void:
 
 	var end_vbox := get_node_or_null("EndOverlay/Margin/VBox") as VBoxContainer
 	if end_vbox != null:
+		end_stats_scroll = get_node_or_null("EndOverlay/Margin/VBox/StatsScroll") as ScrollContainer
+		if end_stats_scroll != null:
+			end_stats_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			end_stats_scroll.custom_minimum_size = Vector2(0.0, 200.0)
+		end_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		end_title_label.add_theme_font_size_override("font_size", 18)
+		end_title_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+		end_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		end_stats_label.add_theme_font_size_override("font_size", 13)
+		end_stats_label.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
+
+		# Primary highlighted Continue Endless CTA at the TOP of the action area (above the 2x2 grid!)
 		end_endless_button = Button.new()
 		end_endless_button.name = "EndEndlessButton"
-		end_endless_button.text = "* Continue Endless (Wave 41+ • Bonus Research at W45/50/60!)"
+		end_endless_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_endless_button.custom_minimum_size = Vector2(0.0, 44.0)
+		end_endless_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		end_endless_button.add_theme_font_size_override("font_size", 14)
+		end_endless_button.text = "* CONTINUE ENDLESS — WAVE 41+  (Bonus Research at W45 / W50 / W60 / W75!)"
 		end_endless_button.visible = false
 		end_endless_button.pressed.connect(func() -> void:
 			end_overlay.visible = false
 			GameState.continue_into_endless()
+			if wave_manager_ref != null and wave_manager_ref.has_method("enter_endless_build_phase"):
+				wave_manager_ref.enter_endless_build_phase()
+			_wave_intel_hidden_for_wave = -1
+			_last_wave_intel_sig = ""
 			_refresh_all()
 		)
-		UIIcons.apply_right_button_theme(end_endless_button, Color(0.78, 0.46, 1.0))
+		UIIcons.apply_right_button_theme(end_endless_button, Color(0.84, 0.52, 1.0), true)
 		end_vbox.add_child(end_endless_button)
+
+		# Compact 2x2 action grid so all 4 secondary buttons never crush StatsScroll!
+		end_actions_grid = GridContainer.new()
+		end_actions_grid.name = "EndActionsGrid"
+		end_actions_grid.columns = 2
+		end_actions_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_actions_grid.add_theme_constant_override("h_separation", 10)
+		end_actions_grid.add_theme_constant_override("v_separation", 8)
+		end_vbox.add_child(end_actions_grid)
+
+		end_lab_button.reparent(end_actions_grid)
+		end_lab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_lab_button.custom_minimum_size = Vector2(0.0, 40.0)
+		end_lab_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		end_lab_button.add_theme_font_size_override("font_size", 12)
+		end_lab_button.text = "Planets & Research Lab"
+		UIIcons.apply_right_button_theme(end_lab_button, Color(0.36, 0.86, 0.70))
+
+		restart_button.reparent(end_actions_grid)
+		restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		restart_button.custom_minimum_size = Vector2(0.0, 40.0)
+		restart_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		restart_button.add_theme_font_size_override("font_size", 12)
+		restart_button.text = "Restart Mission"
+		UIIcons.apply_right_button_theme(restart_button, Color(0.95, 0.68, 0.30))
 
 		end_analytics_button = Button.new()
 		end_analytics_button.name = "EndAnalyticsButton"
-		end_analytics_button.text = "View Run Analytics & Export Data" if Balance.DEV_TOOLS_ENABLED else "View Career Stats & Alien Codex"
+		end_analytics_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_analytics_button.custom_minimum_size = Vector2(0.0, 40.0)
+		end_analytics_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		end_analytics_button.add_theme_font_size_override("font_size", 12)
+		end_analytics_button.text = "Run Analytics & Export" if Balance.DEV_TOOLS_ENABLED else "Career Stats & Alien Codex"
 		end_analytics_button.pressed.connect(open_analytics_overlay)
 		UIIcons.apply_right_button_theme(end_analytics_button, Color(0.28, 0.86, 0.96))
-		end_vbox.add_child(end_analytics_button)
+		end_actions_grid.add_child(end_analytics_button)
 
 		end_main_menu_button = Button.new()
 		end_main_menu_button.name = "EndMainMenuButton"
-		end_main_menu_button.text = "Return to Main Menu (Select Level 1-5)"
+		end_main_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_main_menu_button.custom_minimum_size = Vector2(0.0, 40.0)
+		end_main_menu_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		end_main_menu_button.add_theme_font_size_override("font_size", 12)
+		end_main_menu_button.text = "Main Menu (Planets 1-5)"
 		end_main_menu_button.pressed.connect(open_start_menu)
 		UIIcons.apply_right_button_theme(end_main_menu_button, Color(0.42, 0.72, 0.96))
-		end_vbox.add_child(end_main_menu_button)
+		end_actions_grid.add_child(end_main_menu_button)
 
 	# Pause Overlay settings (Auto-Wave, Mute SFX, Crit Popups, 21 Recipes)
 	var pause_vbox := get_node_or_null("PauseOverlay/Margin/VBox") as VBoxContainer
@@ -1591,10 +1660,12 @@ func _refresh_analytics_overlay() -> void:
 	var s: Dictionary = AnalyticsManager.compute_aggregate_summary(inc_sb)
 	if not Balance.DEV_TOOLS_ENABLED:
 		if analytics_kpi_label != null:
-			analytics_kpi_label.text = "Campaign Stars: %d / %d  |  Runs: %d (W:%d L:%d)  |  Win Rate: %.0f%%  |  Meta-Research: %d R" % [
+			var pfs_ui: Dictionary = s.get("perf_summary", {})
+			var fps_tag: String = ("  |  Avg FPS: %.0f (p95 %.1fms)" % [float(pfs_ui["avg_fps"]), float(pfs_ui["p95_frame_ms"])]) if int(pfs_ui.get("runs_sampled", 0)) > 0 else ""
+			analytics_kpi_label.text = "Campaign Stars: %d / %d  |  Runs: %d (W:%d L:%d)  |  Win Rate: %.0f%%  |  Meta-Research: %d R%s" % [
 				GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars(),
 				int(s["total_runs"]), int(s["wins"]), int(s["losses"]),
-				float(s["win_rate_pct"]), GameState.meta_research,
+				float(s["win_rate_pct"]), GameState.meta_research, fps_tag,
 			]
 		if analytics_recs_label != null:
 			var plines: PackedStringArray = []
@@ -1661,10 +1732,12 @@ func _refresh_analytics_overlay() -> void:
 	if analytics_kpi_label != null:
 		var pu: Dictionary = s["powers_used"]
 		var uc: Dictionary = s["upgrade_counts"]
-		analytics_kpi_label.text = "Patch: %s  |  Runs: %d (W:%d L:%d)  |  Win%%: %.1f%%  |  Challenge: %.0f/100  |  KillPath: %.0f%% (Boss %.0f%%)  |  AvgSpd: %.2fx  |  Upg D:%d/R:%d/S:%d  |  Cloud: %s" % [
+		var pfs_dev: Dictionary = s.get("perf_summary", {})
+		var fps_dev: String = ("  |  FPS: %.0f (p95 %.1fms)" % [float(pfs_dev["avg_fps"]), float(pfs_dev["p95_frame_ms"])]) if int(pfs_dev.get("runs_sampled", 0)) > 0 else ""
+		analytics_kpi_label.text = "Patch: %s  |  Runs: %d (W:%d L:%d)  |  Win%%: %.1f%%  |  Challenge: %.0f/100  |  KillPath: %.0f%% (Boss %.0f%%)  |  AvgSpd: %.2fx  |  Upg D:%d/R:%d/S:%d%s  |  Cloud: %s" % [
 			str(s["balance_version"]), int(s["total_runs"]), int(s["wins"]), int(s["losses"]),
 			float(s["win_rate_pct"]), float(s["avg_challenge_score"]), float(s["avg_kill_progress_pct"]), float(s["avg_boss_progress_pct"]),
-			float(s["avg_game_speed"]), int(uc["damage"]), int(uc["range"]), int(uc["fire_rate"]), AnalyticsManager.cloud_sync_status,
+			float(s["avg_game_speed"]), int(uc["damage"]), int(uc["range"]), int(uc["fire_rate"]), fps_dev, AnalyticsManager.cloud_sync_status,
 		]
 	if analytics_recs_label != null:
 		var rlines: PackedStringArray = []
@@ -2254,6 +2327,7 @@ func _build_comms_toast_ui() -> void:
 	comms_toast_panel = PanelContainer.new()
 	comms_toast_panel.name = "ChronoCommsToast"
 	comms_toast_panel.visible = false
+	comms_toast_panel.clip_contents = true
 	comms_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	comms_toast_panel.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.08, 0.14, 0.90), Color(0.38, 0.92, 1.0), 8, 10.0, 6.0))
 	add_child(comms_toast_panel)
@@ -2262,12 +2336,16 @@ func _build_comms_toast_ui() -> void:
 
 	var hb := HBoxContainer.new()
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_theme_constant_override("separation", 8)
 	comms_toast_panel.add_child(hb)
 
 	comms_speaker_label = Label.new()
 	comms_speaker_label.name = "CommsSpeakerLabel"
 	comms_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	comms_speaker_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	comms_speaker_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	comms_speaker_label.add_theme_font_size_override("font_size", 12)
 	comms_speaker_label.add_theme_color_override("font_color", Color(0.38, 0.96, 1.0))
 	comms_speaker_label.text = "[VEX]"
@@ -2277,6 +2355,8 @@ func _build_comms_toast_ui() -> void:
 	comms_text_label.name = "CommsTextLabel"
 	comms_text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	comms_text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	comms_text_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	comms_text_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	comms_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	comms_text_label.add_theme_font_size_override("font_size", 12)
 	comms_text_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
@@ -2288,6 +2368,8 @@ func show_chrono_comms(category: String, force_priority: bool = false) -> void:
 	if comms_toast_panel == null or comms_speaker_label == null or comms_text_label == null:
 		return
 	if start_menu_overlay != null and start_menu_overlay.visible:
+		return
+	if end_overlay != null and end_overlay.visible:
 		return
 	if not force_priority and _comms_cooldown > 0.0:
 		return
@@ -2304,7 +2386,6 @@ func show_chrono_comms(category: String, force_priority: bool = false) -> void:
 	comms_text_label.add_theme_font_size_override("font_size", 18 if is_port else 12)
 	comms_toast_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	comms_toast_panel.visible = true
-	comms_toast_panel.reset_size()
 	_reposition_comms_toast()
 	_comms_timer = 5.4
 	_comms_cooldown = 4.2
@@ -2314,21 +2395,32 @@ func _reposition_comms_toast() -> void:
 	if comms_toast_panel == null or get_viewport() == null:
 		return
 	var vp_size: Vector2 = _get_effective_viewport_size()
-	var toast_h: float = maxf(38.0, comms_toast_panel.get_combined_minimum_size().y)
 	var inspector_lift: float = 104.0 if (enemy_inspector_panel != null and enemy_inspector_panel.visible) else 0.0
-	if _current_layout_mode == "portrait":
-		var tw_p: float = vp_size.x - 32.0
-		comms_toast_panel.custom_minimum_size = Vector2(tw_p, 0.0)
-		comms_toast_panel.position = Vector2(16.0, right_panel.position.y - toast_h - 10.0 - inspector_lift)
+	var is_port: bool = (_current_layout_mode == "portrait")
+	var tw: float = 640.0
+	var x_pos: float = 12.0
+	var base_y: float = bottom_bar.position.y - 8.0 - inspector_lift
+	if is_port:
+		tw = maxf(280.0, vp_size.x - 32.0)
+		x_pos = 16.0
+		base_y = right_panel.position.y - 10.0 - inspector_lift
 	elif _current_layout_mode == "landscape_wide":
 		var safe_x: float = clampf((vp_size.x - 1280.0) * 0.06, 0.0, 24.0)
-		var tw_l: float = minf(680.0, maxf(320.0, right_panel.position.x - safe_x - 24.0))
-		comms_toast_panel.custom_minimum_size = Vector2(tw_l, 0.0)
-		comms_toast_panel.position = Vector2(safe_x + 12.0, bottom_bar.position.y - toast_h - 8.0 - inspector_lift)
-	else:
-		var tw_d: float = 640.0
-		comms_toast_panel.custom_minimum_size = Vector2(tw_d, 0.0)
-		comms_toast_panel.position = Vector2(12.0, bottom_bar.position.y - toast_h - 8.0 - inspector_lift)
+		tw = minf(680.0, maxf(320.0, right_panel.position.x - safe_x - 24.0))
+		x_pos = safe_x + 12.0
+	# Give the autowrapped text label a concrete width BEFORE sizing so Godot never wraps
+	# at 1px width into a giant 550px-tall blank box that pushes text off the top of the screen!
+	var speaker_w: float = maxf(54.0, float(comms_speaker_label.text.length()) * (11.5 if is_port else 8.0) + 12.0)
+	var text_w: float = maxf(160.0, tw - speaker_w - 36.0)
+	comms_text_label.custom_minimum_size = Vector2(text_w, 0.0)
+	var chars_per_line: float = maxf(16.0, text_w / (10.2 if is_port else 6.8))
+	var est_lines: int = clampi(int(ceil(float(maxi(1, comms_text_label.text.length())) / chars_per_line)), 1, 3)
+	var line_h: float = 24.0 if is_port else 17.0
+	var toast_h: float = clampf(float(est_lines) * line_h + (22.0 if is_port else 18.0), 48.0 if is_port else 36.0, 102.0 if is_port else 72.0)
+	comms_toast_panel.custom_minimum_size = Vector2(tw, toast_h)
+	comms_toast_panel.size = Vector2(tw, toast_h)
+	var top_safe_y: float = (top_bar.position.y + top_bar.size.y + 8.0) if top_bar != null else 68.0
+	comms_toast_panel.position = Vector2(x_pos, maxf(top_safe_y, base_y - toast_h))
 
 
 func _on_lives_lost_comms(_enemy_type: String, _amount: int, _world_pos: Vector2) -> void:
@@ -3314,7 +3406,10 @@ func _refresh_all() -> void:
 	var mode_tag: String = " [SANDBOX]" if GameState.is_sandbox_mode else (" [ENDLESS]" if GameState.is_endless_mode else "")
 	_refresh_zoom_controls()
 	var cur_pname: String = str(GameState.get_level_cfg().get("planet_name", "Planet %d" % GameState.selected_map_level))
-	wave_label.text = "%s  •  Wave %d / %d%s" % [cur_pname, m.wave_number, max_w, mode_tag]
+	if GameState.is_endless_mode:
+		wave_label.text = "%s  •  Wave %d%s" % [cur_pname, m.wave_number, mode_tag]
+	else:
+		wave_label.text = "%s  •  Wave %d / %d%s" % [cur_pname, m.wave_number, max_w, mode_tag]
 	money_label.text = "Money: $INF (SANDBOX)" if GameState.is_sandbox_mode else ("Money: $%d" % m.economy["money"])
 	research_label.text = "Research: %d R (%d/%d)" % [
 		GameState.meta_research,
@@ -3559,6 +3654,12 @@ func _refresh_preview_panel() -> void:
 			int(round(float(preview.get("b_dollars", 0)) * GameState.get_enemy_bounty_multiplier())),
 		]
 		preview_title_label.modulate = Color(1.0, 0.72, 0.32)
+	elif GameState.is_endless_mode:
+		preview_title_label.text = "ENDLESS WAVE %d  •  Reward ~$%d" % [
+			wave_num,
+			int(round(float(preview.get("b_dollars", 0)) * GameState.get_enemy_bounty_multiplier())),
+		]
+		preview_title_label.modulate = Color(0.86, 0.62, 1.0)
 	else:
 		preview_title_label.text = "WAVE %d / %d  •  Reward ~$%d" % [
 			wave_num,
@@ -4849,6 +4950,12 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	# Overlays typography (GuidePanel full-screen interposing layout is styled directly in _position_guide_panel)
 	for ov in [start_menu_overlay, pause_overlay, between_levels_overlay, end_overlay, recipes_overlay, analytics_overlay, citadel_overlay]:
 		_scale_overlay_typography(ov, is_port)
+	if end_stats_scroll != null:
+		end_stats_scroll.custom_minimum_size = Vector2(0.0, 560.0 if is_port else (260.0 if is_wide else 240.0))
+	if end_actions_grid != null:
+		end_actions_grid.columns = 2
+	if _hud_tooltip_theme != null:
+		_hud_tooltip_theme.set_font_size("font_size", "TooltipLabel", 20 if is_port else 14)
 
 
 func _position_guide_panel(vp_size: Vector2) -> void:
@@ -5005,7 +5112,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		prompt_banner.size = Vector2(362.0, 54.0)
 		_place_overlay_exact(pause_overlay, Vector2(240.0, 105.0), Vector2(800.0, 430.0))
 		_place_overlay_exact(between_levels_overlay, Vector2(220.0, 86.0), Vector2(840.0, 444.0))
-		_place_overlay_exact(end_overlay, Vector2(340.0, 150.0), Vector2(600.0, 360.0))
+		_place_overlay_exact(end_overlay, Vector2(250.0, 86.0), Vector2(780.0, 540.0))
 		_place_overlay_exact(start_menu_overlay, Vector2(180.0, 22.0), Vector2(920.0, 548.0))
 		_place_overlay_exact(recipes_overlay, Vector2(150.0, 74.0), Vector2(980.0, 560.0))
 		_place_overlay_exact(analytics_overlay, Vector2(140.0, 68.0), Vector2(1000.0, 570.0))
@@ -5076,7 +5183,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		prompt_banner.size = Vector2(362.0, 54.0)
 		_center_overlay(pause_overlay, vp_size, Vector2(820.0, 450.0))
 		_center_overlay(between_levels_overlay, vp_size, Vector2(920.0, 480.0))
-		_center_overlay(end_overlay, vp_size, Vector2(660.0, 420.0))
+		_center_overlay(end_overlay, vp_size, Vector2(860.0, 560.0))
 		var sm_w: float = minf(1060.0, vp_size.x - 40.0)
 		_place_overlay_exact(start_menu_overlay, Vector2(floorf((vp_size.x - sm_w) * 0.5), 22.0), Vector2(sm_w, 546.0))
 		_center_overlay(recipes_overlay, vp_size, Vector2(1040.0, 560.0))
@@ -5141,7 +5248,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 	prompt_banner.size = Vector2(362.0, 54.0)
 	_center_overlay(pause_overlay, vp_size, Vector2(1180.0, 960.0))
 	_center_overlay(between_levels_overlay, vp_size, Vector2(1180.0, 1180.0))
-	_center_overlay(end_overlay, vp_size, Vector2(1140.0, 920.0))
+	_center_overlay(end_overlay, vp_size, Vector2(1160.0, 1360.0))
 	_place_overlay_exact(start_menu_overlay, Vector2(40.0, 280.0), Vector2(vp_size.x - 80.0, 1480.0))
 	_center_overlay(recipes_overlay, vp_size, Vector2(1180.0, 1460.0))
 	_center_overlay(analytics_overlay, vp_size, Vector2(1180.0, 1520.0))
@@ -5431,9 +5538,21 @@ func _on_pause_restart_pressed() -> void:
 
 
 func _on_mission_ended(outcome: String, reason: String) -> void:
+	if end_overlay.get_parent() == self:
+		move_child(end_overlay, get_child_count() - 1)
+	if comms_toast_panel != null:
+		comms_toast_panel.visible = false
+	if enemy_inspector_panel != null:
+		enemy_inspector_panel.visible = false
 	end_overlay.visible = true
+	var ov_border := Color(0.76, 0.56, 1.0) if outcome == "won" else Color(0.95, 0.40, 0.40)
+	end_overlay.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.06, 0.09, 0.16, 0.98), ov_border, 10, 6.0, 6.0))
+	end_title_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42) if outcome == "won" else Color(1.0, 0.48, 0.44))
+	end_stats_label.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
 	if end_endless_button != null:
 		end_endless_button.visible = (outcome == "won" and not GameState.is_sandbox_mode)
+	if end_stats_scroll != null:
+		end_stats_scroll.scroll_vertical = 0
 	_reapply_overlay_bounds()
 	call_deferred("_reapply_overlay_bounds")
 	var lcfg_end: Dictionary = GameState.get_level_cfg()

@@ -40,6 +40,19 @@ var _map_ref: WeakRef = null
 var suppress_default_persistence: bool = false
 var _pending_guide_events: Array[Dictionary] = []
 
+# v3.3.1 True wall-clock per-wave & per-run FPS / frame-time telemetry
+const MAX_WAVE_FRAME_SAMPLES: int = 360
+var perf_sampling_paused: bool = false
+var _last_frame_usec: int = 0
+var _perf_entity_sample_tick: int = 0
+var _wave_frame_samples_ms: Array[float] = []
+var _wave_frames_total: int = 0
+var _wave_frame_ms_sum: float = 0.0
+var _wave_max_frame_ms: float = 0.0
+var _wave_slow_frames_30: int = 0
+var _wave_peak_enemies: int = 0
+var _wave_peak_projectiles: int = 0
+
 
 func _ready() -> void:
 	_init_player_id()
@@ -55,6 +68,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var now_usec: int = Time.get_ticks_usec()
+	var wall_ms: float = 0.0
+	if _last_frame_usec > 0 and now_usec > _last_frame_usec:
+		wall_ms = float(now_usec - _last_frame_usec) / 1000.0
+	_last_frame_usec = now_usec
+
 	if current_run.is_empty() or GameState.mission == null or GameState.mission.is_over:
 		return
 	if delta <= 0.0 or delta > 1.0:
@@ -62,6 +81,19 @@ func _process(delta: float) -> void:
 	if GameState.is_speed_paused:
 		return
 	if GameState.is_wave_active:
+		# Record true frame-time sample during active waves (ignore >500ms alt-tab/background pauses)
+		if not perf_sampling_paused and wall_ms >= 0.05 and wall_ms <= 500.0 and DisplayServer.get_name() != "headless":
+			var e_cnt: int = -1
+			var p_cnt: int = -1
+			_perf_entity_sample_tick += 1
+			if (_perf_entity_sample_tick % 8) == 0 and _map_ref != null:
+				var m_obj = _map_ref.get_ref()
+				if m_obj != null and is_instance_valid(m_obj):
+					if m_obj.has_method("get_active_enemies"):
+						e_cnt = m_obj.get_active_enemies().size()
+					if m_obj.has_method("get_active_projectile_count"):
+						p_cnt = m_obj.get_active_projectile_count()
+			record_frame_sample_ms(wall_ms, e_cnt, p_cnt)
 		var spd: float = GameState.game_speed
 		var bucket: String = "1x"
 		if spd >= 3.75:
@@ -74,6 +106,127 @@ func _process(delta: float) -> void:
 		current_run["_speed_total_real_sec"] = float(current_run.get("_speed_total_real_sec", 0.0)) + delta
 	elif int(current_run.get("waves_started", 0)) > 0:
 		current_run["build_phase_sec"] = float(current_run.get("build_phase_sec", 0.0)) + delta
+
+
+func record_frame_sample_ms(frame_ms: float, active_enemies: int = -1, active_proj: int = -1) -> void:
+	if current_run.is_empty() or frame_ms <= 0.0 or frame_ms > 1000.0:
+		return
+	_wave_frames_total += 1
+	_wave_frame_ms_sum += frame_ms
+	_wave_max_frame_ms = maxf(_wave_max_frame_ms, frame_ms)
+	if frame_ms > 33.33:
+		_wave_slow_frames_30 += 1
+	if _wave_frame_samples_ms.size() < MAX_WAVE_FRAME_SAMPLES:
+		_wave_frame_samples_ms.append(frame_ms)
+	else:
+		_wave_frame_samples_ms[_wave_frames_total % MAX_WAVE_FRAME_SAMPLES] = frame_ms
+	if active_enemies >= 0:
+		_wave_peak_enemies = maxi(_wave_peak_enemies, active_enemies)
+	if active_proj >= 0:
+		_wave_peak_projectiles = maxi(_wave_peak_projectiles, active_proj)
+
+
+func _reset_wave_perf_accum() -> void:
+	_wave_frame_samples_ms.clear()
+	_wave_frames_total = 0
+	_wave_frame_ms_sum = 0.0
+	_wave_max_frame_ms = 0.0
+	_wave_slow_frames_30 = 0
+	_wave_peak_enemies = 0
+	_wave_peak_projectiles = 0
+
+
+func _compute_wave_perf_dict() -> Dictionary:
+	if _wave_frames_total <= 0:
+		return {}
+	var avg_ms: float = _wave_frame_ms_sum / float(_wave_frames_total)
+	var sorted_s: Array[float] = _wave_frame_samples_ms.duplicate()
+	sorted_s.sort()
+	var p95_ms: float = avg_ms
+	if not sorted_s.is_empty():
+		var idx95: int = clampi(int(floor(float(sorted_s.size() - 1) * 0.95)), 0, sorted_s.size() - 1)
+		p95_ms = sorted_s[idx95]
+	var avg_fps: float = 1000.0 / maxf(0.5, avg_ms)
+	var min_fps: float = 1000.0 / maxf(0.5, _wave_max_frame_ms)
+	var slow_pct: float = (float(_wave_slow_frames_30) / float(_wave_frames_total)) * 100.0
+	return {
+		"frames": _wave_frames_total,
+		"avg_fps": snappedf(avg_fps, 0.1),
+		"min_fps": snappedf(min_fps, 0.1),
+		"avg_frame_ms": snappedf(avg_ms, 0.01),
+		"p95_frame_ms": snappedf(p95_ms, 0.01),
+		"max_frame_ms": snappedf(_wave_max_frame_ms, 0.01),
+		"slow_frames_gt33ms": _wave_slow_frames_30,
+		"slow_frame_pct": snappedf(slow_pct, 0.1),
+		"peak_enemies": _wave_peak_enemies,
+		"peak_projectiles": _wave_peak_projectiles,
+	}
+
+
+func _recompute_run_perf_summary() -> void:
+	if current_run.is_empty():
+		return
+	var wl: Array = current_run.get("wave_log", [])
+	var total_frames: int = 0
+	var weighted_ms_sum: float = 0.0
+	var total_slow_30: int = 0
+	var worst_p95_ms: float = 0.0
+	var worst_max_ms: float = 0.0
+	var worst_wave: int = 0
+	var worst_wave_fps: float = 999.0
+	var peak_e: int = 0
+	var peak_p: int = 0
+	for rec in wl:
+		var pf: Dictionary = rec.get("perf", {})
+		if pf.is_empty() or int(pf.get("frames", 0)) <= 0:
+			continue
+		var fr: int = int(pf["frames"])
+		var ams: float = float(pf["avg_frame_ms"])
+		var p95: float = float(pf["p95_frame_ms"])
+		var mms: float = float(pf["max_frame_ms"])
+		var afps: float = float(pf["avg_fps"])
+		total_frames += fr
+		weighted_ms_sum += ams * float(fr)
+		total_slow_30 += int(pf.get("slow_frames_gt33ms", 0))
+		worst_p95_ms = maxf(worst_p95_ms, p95)
+		worst_max_ms = maxf(worst_max_ms, mms)
+		if afps < worst_wave_fps:
+			worst_wave_fps = afps
+			worst_wave = int(rec.get("wave", 0))
+		peak_e = maxi(peak_e, int(pf.get("peak_enemies", 0)))
+		peak_p = maxi(peak_p, int(pf.get("peak_projectiles", 0)))
+	var sfx_cnt: int = SfxManager.get_total_sfx_played() if SfxManager != null else 0
+	if total_frames > 0:
+		var run_avg_ms: float = weighted_ms_sum / float(total_frames)
+		current_run["perf_summary"] = {
+			"frames_sampled": total_frames,
+			"avg_fps": snappedf(1000.0 / maxf(0.5, run_avg_ms), 0.1),
+			"avg_frame_ms": snappedf(run_avg_ms, 0.01),
+			"p95_frame_ms": snappedf(worst_p95_ms, 0.01),
+			"max_frame_ms": snappedf(worst_max_ms, 0.01),
+			"slow_frames_gt33ms": total_slow_30,
+			"slow_frame_pct": snappedf((float(total_slow_30) / float(total_frames)) * 100.0, 0.1),
+			"worst_wave": worst_wave,
+			"worst_wave_fps": snappedf(worst_wave_fps, 0.1),
+			"peak_enemies": peak_e,
+			"peak_projectiles": peak_p,
+			"sfx_played_total": sfx_cnt,
+		}
+	else:
+		current_run["perf_summary"] = {
+			"frames_sampled": 0,
+			"avg_fps": 0.0,
+			"avg_frame_ms": 0.0,
+			"p95_frame_ms": 0.0,
+			"max_frame_ms": 0.0,
+			"slow_frames_gt33ms": 0,
+			"slow_frame_pct": 0.0,
+			"worst_wave": 0,
+			"worst_wave_fps": 0.0,
+			"peak_enemies": 0,
+			"peak_projectiles": 0,
+			"sfx_played_total": sfx_cnt,
+		}
 
 
 func _input(event: InputEvent) -> void:
@@ -256,11 +409,13 @@ func _start_new_run() -> void:
 		"kills_by_enemy": {},
 		"leaks_by_enemy": {},
 		"tower_stats": {},
+		"perf_summary": {},
 		"wave_log": [],
 		"events": [],
 	}
 	_active_wave_rec = {}
 	_active_wave_open = false
+	_reset_wave_perf_accum()
 	if not _pending_guide_events.is_empty():
 		var carry: Array[Dictionary] = _pending_guide_events.duplicate(true)
 		_pending_guide_events.clear()
@@ -461,9 +616,14 @@ func _close_active_wave(completed: bool) -> void:
 	var clean_w: Dictionary = _active_wave_rec.duplicate(true)
 	clean_w.erase("_kill_prog_sum")
 	clean_w.erase("_kill_prog_cnt")
+	var wave_perf: Dictionary = _compute_wave_perf_dict()
+	if not wave_perf.is_empty():
+		clean_w["perf"] = wave_perf
 	current_run["wave_log"].append(clean_w)
 	_active_wave_rec = {}
 	_active_wave_open = false
+	_reset_wave_perf_accum()
+	_recompute_run_perf_summary()
 
 
 # --- Signal Handlers ---
@@ -516,6 +676,7 @@ func _on_wave_started(wave_num: int) -> void:
 		"combo_count": int(tc["combos"]),
 	}
 	_active_wave_open = true
+	_reset_wave_perf_accum()
 
 
 func _on_wave_cleared(wave_num: int) -> void:
@@ -1028,6 +1189,15 @@ func compute_aggregate_summary(include_sandbox: bool = false, version_filter: St
 	var enemy_leaks: Dictionary = {}
 	var enemy_kills: Dictionary = {}
 	var tower_agg: Dictionary = {}
+	var perf_runs_cnt: int = 0
+	var perf_fps_sum: float = 0.0
+	var perf_ms_sum: float = 0.0
+	var perf_p95_max: float = 0.0
+	var perf_slow_pct_sum: float = 0.0
+	var perf_worst_wave: int = 0
+	var perf_worst_wave_fps: float = 999.0
+	var perf_peak_enemies: int = 0
+	var perf_peak_proj: int = 0
 
 	for r in filtered:
 		var oc: String = str(r.get("outcome", "in_progress"))
@@ -1058,6 +1228,20 @@ func compute_aggregate_summary(include_sandbox: bool = false, version_filter: St
 			sum_boss_pen += mbp
 			boss_pen_runs += 1
 		sum_game_speed += float(r.get("avg_game_speed", 1.0))
+
+		var ps: Dictionary = r.get("perf_summary", {})
+		if int(ps.get("frames_sampled", 0)) > 0:
+			perf_runs_cnt += 1
+			perf_fps_sum += float(ps.get("avg_fps", 0.0))
+			perf_ms_sum += float(ps.get("avg_frame_ms", 0.0))
+			perf_p95_max = maxf(perf_p95_max, float(ps.get("p95_frame_ms", 0.0)))
+			perf_slow_pct_sum += float(ps.get("slow_frame_pct", 0.0))
+			var ww_fps: float = float(ps.get("worst_wave_fps", 999.0))
+			if ww_fps > 0.0 and ww_fps < perf_worst_wave_fps:
+				perf_worst_wave_fps = ww_fps
+				perf_worst_wave = int(ps.get("worst_wave", 0))
+			perf_peak_enemies = maxi(perf_peak_enemies, int(ps.get("peak_enemies", 0)))
+			perf_peak_proj = maxi(perf_peak_proj, int(ps.get("peak_projectiles", 0)))
 
 		var pu: Dictionary = r.get("powers_used", {})
 		for pk in ["rewind", "pause", "haste"]:
@@ -1286,6 +1470,17 @@ func compute_aggregate_summary(include_sandbox: bool = false, version_filter: St
 		"median_dmg_per_dollar": snappedf(median_dpd, 0.01),
 		"tower_board": tower_board,
 		"wave_hotspots": wave_hotspots,
+		"perf_summary": {
+			"runs_sampled": perf_runs_cnt,
+			"avg_fps": snappedf(perf_fps_sum / float(perf_runs_cnt), 0.1) if perf_runs_cnt > 0 else 0.0,
+			"avg_frame_ms": snappedf(perf_ms_sum / float(perf_runs_cnt), 0.01) if perf_runs_cnt > 0 else 0.0,
+			"p95_frame_ms": snappedf(perf_p95_max, 0.01),
+			"slow_frame_pct": snappedf(perf_slow_pct_sum / float(perf_runs_cnt), 0.1) if perf_runs_cnt > 0 else 0.0,
+			"worst_wave": perf_worst_wave,
+			"worst_wave_fps": snappedf(perf_worst_wave_fps, 0.1) if perf_worst_wave > 0 else 0.0,
+			"peak_enemies": perf_peak_enemies,
+			"peak_projectiles": perf_peak_proj,
+		},
 		"recommendations": [],
 	}
 	summary["recommendations"] = _compute_balance_recommendations(summary)
@@ -1373,6 +1568,16 @@ func _compute_balance_recommendations(s: Dictionary) -> Array[String]:
 	if float(s["avg_surges_per_run"]) >= 1.2:
 		recs.append("[SURGE PRESSURE] Averaging %.2f Surges/run." % float(s["avg_surges_per_run"]))
 
+	var pf_sum: Dictionary = s.get("perf_summary", {})
+	if int(pf_sum.get("runs_sampled", 0)) > 0:
+		var p_fps: float = float(pf_sum.get("avg_fps", 60.0))
+		var p_p95: float = float(pf_sum.get("p95_frame_ms", 0.0))
+		var p_slow: float = float(pf_sum.get("slow_frame_pct", 0.0))
+		if p_fps < 45.0 or p_p95 > 33.33 or p_slow >= 10.0:
+			recs.append("[PERF WARNING] Avg %.1f FPS | p95 %.1f ms | %.1f%% frames <30 FPS (worst: W%d @ %.1f FPS, peak %d aliens)." % [
+				p_fps, p_p95, p_slow, int(pf_sum.get("worst_wave", 0)), float(pf_sum.get("worst_wave_fps", 0.0)), int(pf_sum.get("peak_enemies", 0))
+			])
+
 	if recs.is_empty():
 		recs.append("[HEALTHY] Challenge Score (%.0f/100), path penetration (%.0f%%), and tower Dmg/$ are in target bands." % [avg_cs, avg_kp])
 	return recs
@@ -1442,6 +1647,19 @@ func build_ai_balance_report(include_sandbox: bool = false) -> String:
 			str(t["name"]), str(t["type"]), int(t["built"]), int(t["spent"]), float(t["damage"]), int(t["kills"]),
 			float(t["dmg_per_dollar"]), float(t["pick_rate_pct"]), float(t["win_rate_pct"])
 		])
+
+	lines.append("")
+	lines.append("## Performance & FPS Telemetry")
+	var pfs: Dictionary = s.get("perf_summary", {})
+	if int(pfs.get("runs_sampled", 0)) > 0:
+		lines.append("- Avg FPS: %.1f (%.2f ms/frame) | Peak p95: %.2f ms | Slow (<30 FPS): %.1f%%" % [
+			float(pfs["avg_fps"]), float(pfs["avg_frame_ms"]), float(pfs["p95_frame_ms"]), float(pfs["slow_frame_pct"])
+		])
+		lines.append("- Heaviest Wave: W%d (%.1f FPS) | Peak Concurrent: %d aliens, %d projectiles" % [
+			int(pfs["worst_wave"]), float(pfs["worst_wave_fps"]), int(pfs["peak_enemies"]), int(pfs["peak_projectiles"])
+		])
+	else:
+		lines.append("- (no GPU frame-time samples recorded yet)")
 
 	lines.append("")
 	lines.append("## Recent Runs (Last 5)")

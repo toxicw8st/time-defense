@@ -66,6 +66,13 @@ var splash_mark_pct: float = 0.0
 var splash_mark_timer: float = 0.0
 var last_killer_bounty_bonus: float = 0.0
 
+# v3.3.1 High-FPS Sprite2D child & dirty-only redraw tracking
+var _body_sprite: Sprite2D = null
+var _body_base_scale: Vector2 = Vector2.ONE
+var _body_target_max: float = 34.0
+var _last_draw_sig: int = -1
+var _fx_redraw_accum: float = 0.0
+
 
 func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node = null) -> void:
 	enemy_id = p_id
@@ -119,8 +126,145 @@ func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node
 	splash_mark_pct = 0.0
 	splash_mark_timer = 0.0
 	last_killer_bounty_bonus = 0.0
+	_last_draw_sig = -1
+	_fx_redraw_accum = 0.0
+	_setup_body_sprite()
 	_sync_transform_to_path()
+	_sync_body_sprite()
 	queue_redraw()
+
+
+func _setup_body_sprite() -> void:
+	if _body_sprite == null:
+		_body_sprite = Sprite2D.new()
+		_body_sprite.name = "BodySprite"
+		_body_sprite.centered = false
+		_body_sprite.show_behind_parent = true
+		add_child(_body_sprite)
+	match enemy_type:
+		"rusher":
+			_body_target_max = 24.0
+			z_index = 2
+		"crawler":
+			_body_target_max = 28.0
+			z_index = 1
+		"blitzer":
+			_body_target_max = 34.0
+			z_index = 3
+		"stalker":
+			_body_target_max = 36.0
+			z_index = 4
+		"mender":
+			_body_target_max = 42.0
+			z_index = 5
+		"conduit":
+			_body_target_max = 50.0
+			z_index = 6
+		"brute":
+			_body_target_max = 56.0
+			z_index = 7
+		"carrier":
+			_body_target_max = 68.0
+			z_index = 8
+		"juggernaut":
+			_body_target_max = 84.0
+			z_index = 9
+		"colossus":
+			_body_target_max = 112.0
+			z_index = 10
+		_:
+			_body_target_max = 34.0
+			z_index = 1
+	var tex: Texture2D = SpriteLibrary.get_enemy_texture(enemy_type)
+	_body_sprite.texture = tex
+	if tex != null:
+		var sw: float = maxf(1.0, float(tex.get_width()))
+		var sh: float = maxf(1.0, float(tex.get_height()))
+		var sc: float = _body_target_max / maxf(sw, sh)
+		_body_sprite.offset = Vector2(-sw * 0.5, -sh * 0.5)
+		_body_base_scale = Vector2(sc, sc)
+		_body_sprite.scale = _body_base_scale
+		_body_sprite.visible = true
+	else:
+		_body_sprite.visible = false
+
+
+func _sync_body_sprite() -> void:
+	if _body_sprite == null or not _body_sprite.visible:
+		return
+	var ang: float = last_tangent.angle()
+	var fwd: Vector2 = last_tangent
+	var side := Vector2(-fwd.y, fwd.x)
+	var mod_col := Color.WHITE
+	if GameState.is_enemies_frozen:
+		mod_col = Color(0.58, 0.92, 1.0, 1.0)
+	elif enemy_type == "mender" and (regen_suppressed_timer > 0.0 or decay_ticks_remaining > 0 or armor_shred_stacks > 0):
+		mod_col = Color(0.78, 0.72, 0.62, 1.0)
+	if hit_flash_timer > 0.0:
+		mod_col = Color(1.55, 1.55, 1.55, 1.0)
+	if enemy_type == "stalker" and is_effectively_cloaked():
+		mod_col.a = 0.34 + 0.14 * sin(anim_time * 9.0)
+
+	var is_stopped: bool = GameState.is_enemies_frozen or stun_remaining > 0.0
+	var phase_t: float = anim_time + float(enemy_id) * 1.13
+	var stride_scale := Vector2.ONE
+	var draw_off := Vector2.ZERO
+	var wobble_ang: float = ang
+	if not is_stopped:
+		if enemy_type in ["crawler", "brute", "carrier"]:
+			var leg_spd: float = 16.0 if enemy_type == "crawler" else (10.5 if enemy_type == "brute" else 8.5)
+			var st_wave: float = sin(phase_t * leg_spd)
+			stride_scale = Vector2(1.0 + 0.065 * st_wave, 1.0 - 0.055 * st_wave)
+			wobble_ang = ang + cos(phase_t * leg_spd * 0.5) * 0.045
+		elif enemy_type in ["rusher", "blitzer", "conduit"]:
+			draw_off = side * (sin(phase_t * 7.5) * 1.8)
+			stride_scale = Vector2(1.04 + 0.03 * sin(phase_t * 14.0), 0.96 - 0.02 * sin(phase_t * 14.0))
+		elif enemy_type in ["juggernaut", "colossus"]:
+			var stomp_spd: float = 5.2 if enemy_type == "juggernaut" else 4.2
+			var stomp_s: float = sin(phase_t * stomp_spd)
+			stride_scale = Vector2(1.0 - 0.04 * absf(stomp_s), 1.0 + 0.04 * absf(stomp_s))
+			wobble_ang = ang + stomp_s * 0.035
+		elif enemy_type == "stalker":
+			draw_off = side * (sin(phase_t * 22.0) * (2.6 if is_effectively_cloaked() else 0.6))
+			stride_scale = Vector2(1.03, 0.97)
+		elif enemy_type == "mender":
+			var breath: float = sin(phase_t * 5.2)
+			stride_scale = Vector2(1.0 + 0.07 * breath, 1.0 - 0.05 * breath)
+	if _hit_squish_timer > 0.0:
+		var hq: float = clampf(_hit_squish_timer / 0.12, 0.0, 1.0)
+		stride_scale *= Vector2(1.0 - 0.16 * hq, 1.0 + 0.16 * hq)
+		draw_off -= fwd * (2.4 * hq)
+
+	_body_sprite.position = draw_off
+	_body_sprite.rotation = wobble_ang
+	_body_sprite.scale = Vector2(_body_base_scale.x * stride_scale.x, _body_base_scale.y * stride_scale.y)
+	_body_sprite.modulate = mod_col
+
+
+func _compute_draw_sig() -> int:
+	var hp_bucket: int = clampi(int(round((hp / maxf(1.0, max_hp)) * 32.0)), 0, 32)
+	var bits: int = hp_bucket
+	if GameState.is_enemies_frozen:
+		bits |= (1 << 6)
+	if slow_remaining > 0.0:
+		bits |= (1 << 7)
+	if decay_ticks_remaining > 0:
+		bits |= (1 << 8)
+	if armor_shred_stacks > 0:
+		bits |= (1 << 9)
+	if damage_mark_timer > 0.0:
+		bits |= (1 << 10)
+	if splash_mark_timer > 0.0:
+		bits |= (1 << 11)
+	if stun_remaining > 0.0:
+		bits |= (1 << 12)
+	if is_inspected:
+		bits |= (1 << 13)
+	if is_effectively_cloaked():
+		bits |= (1 << 14)
+	if _cached_conduit_shielded:
+		bits |= (1 << 15)
+	return bits
 
 
 func apply_damage_mark(pct: float, duration: float = 5.0) -> void:
@@ -419,7 +563,35 @@ func _process(delta: float) -> void:
 	if _hit_squish_timer > 0.0:
 		_hit_squish_timer = maxf(0.0, _hit_squish_timer - delta)
 	advance_along_path(GameState.get_sim_delta(delta))
-	queue_redraw()
+	if is_dead_or_leaked:
+		return
+	_sync_body_sprite()
+
+	# When GameMap batches all enemy HP bars & status rings on one shared overlay, skip per-node _draw()!
+	if _body_sprite != null and _body_sprite.visible and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
+		return
+
+	# Standalone fallback: only rebuild CanvasItem overlay when HP/status changes or at 10 Hz for special units!
+	var sig: int = _compute_draw_sig()
+	if sig != _last_draw_sig or _body_sprite == null or not _body_sprite.visible:
+		_last_draw_sig = sig
+		_fx_redraw_accum = 0.0
+		queue_redraw()
+	else:
+		var needs_fx_pulse: bool = (
+			enemy_type == "conduit"
+			or enemy_type == "colossus"
+			or enemy_type == "juggernaut"
+			or enemy_type == "stalker"
+			or is_inspected
+			or (regen_pct_per_sec > 0.0 and hp < max_hp and regen_suppressed_timer <= 0.0)
+			or stun_remaining > 0.0
+		)
+		if needs_fx_pulse:
+			_fx_redraw_accum += delta
+			if _fx_redraw_accum >= 0.10:
+				_fx_redraw_accum = 0.0
+				queue_redraw()
 
 
 func _sync_transform_to_path() -> void:
@@ -536,10 +708,26 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		queue_free()
 	else:
 		hit_flash_timer = 0.09
-		queue_redraw()
+		if _body_sprite == null or not _body_sprite.visible or map_ref == null or not map_ref.has_method("uses_batched_unit_overlays") or not map_ref.uses_batched_unit_overlays():
+			queue_redraw()
 	if source_tower != null and is_instance_valid(source_tower) and source_tower.has_method("record_damage"):
 		source_tower.record_damage(dealt, killed)
 	return dealt
+
+
+func get_visual_radius() -> float:
+	match enemy_type:
+		"crawler": return 8.5
+		"rusher": return 7.5
+		"brute": return 16.5
+		"blitzer": return 10.0
+		"juggernaut": return 24.5
+		"colossus": return 32.0
+		"stalker": return 10.5
+		"mender": return 12.5
+		"carrier": return 20.0
+		"conduit": return 15.0
+	return 9.5
 
 
 func _draw_poly_oriented(local_pts: Array, ang: float, col: Color) -> void:
@@ -550,6 +738,8 @@ func _draw_poly_oriented(local_pts: Array, ang: float, col: Color) -> void:
 
 
 func _draw() -> void:
+	if _body_sprite != null and _body_sprite.visible and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
+		return
 	var radius: float = 9.5
 	var fill_color := Color(0.92, 0.28, 0.24)
 	match enemy_type:
@@ -595,14 +785,16 @@ func _draw() -> void:
 	if hit_flash_timer > 0.0:
 		fill_color = fill_color.lerp(Color.WHITE, 0.65)
 
-	# Ground drop shadow
-	draw_circle(Vector2(1.5, 2.5), radius * 0.95, Color(0.0, 0.0, 0.0, 0.38))
+	var using_sprite_node: bool = (_body_sprite != null and _body_sprite.visible)
+	# Ground drop shadow (only for procedural fallback; Sprite2D child sits behind _draw!)
+	if not using_sprite_node:
+		draw_circle(Vector2(1.5, 2.5), radius * 0.95, Color(0.0, 0.0, 0.0, 0.38))
 
 	# Armoured mutation visual cue: golden segmented shell aura
 	var armoured_stacks: int = GameState.mission.mutations.get("armoured_stacks", 0)
 	if armoured_stacks > 0:
 		var shell_width: float = 2.0 + minf(3.5, float(armoured_stacks) * 1.1)
-		draw_arc(Vector2.ZERO, radius + shell_width * 0.55 + 1.0, 0.0, TAU, 24, Color(0.98, 0.84, 0.32, 0.92), shell_width)
+		draw_arc(Vector2.ZERO, radius + shell_width * 0.55 + 1.0, 0.0, TAU, 16, Color(0.98, 0.84, 0.32, 0.92), shell_width)
 
 	# Swift mutation visual cue: glowing slipstream chevrons trailing behind
 	if swift_stacks_at_spawn > 0:
@@ -613,122 +805,33 @@ func _draw() -> void:
 			var end_p: Vector2 = start_p + back_dir * (8.5 + float(swift_stacks_at_spawn) * 2.2)
 			draw_line(start_p, end_p, Color(0.38, 0.98, 0.78, 0.88), 2.0)
 
-	# Distinct custom sprite rendering (with procedural vector fallback)
-	var sprite_tex: Texture2D = SpriteLibrary.get_enemy_texture(enemy_type)
+	# Distinct custom sprite rendering (Sprite2D child draws sprite itself; _draw adds crisp overlays!)
+	var sprite_tex: Texture2D = _body_sprite.texture if using_sprite_node else SpriteLibrary.get_enemy_texture(enemy_type)
 	if sprite_tex != null:
-		# Keep Conduit's 95px protective dome aura and Mender's healing pulse underneath sprite
 		if enemy_type == "conduit":
 			var dome_r: float = shield_aura_radius if shield_aura_radius > 0.0 else 95.0
-			draw_circle(Vector2.ZERO, dome_r, Color(0.32, 0.88, 1.0, 0.07))
-			draw_arc(Vector2.ZERO, dome_r, 0.0, TAU, 40, Color(0.98, 0.84, 0.34, 0.42), 1.8)
-			draw_arc(Vector2.ZERO, dome_r - 3.5, anim_time * 1.4, anim_time * 1.4 + PI * 1.2, 32, Color(0.38, 0.96, 1.0, 0.52), 1.5)
+			draw_circle(Vector2.ZERO, dome_r, Color(0.32, 0.88, 1.0, 0.06))
+			draw_arc(Vector2.ZERO, dome_r, 0.0, TAU, 24, Color(0.98, 0.84, 0.34, 0.42), 1.8)
+			draw_arc(Vector2.ZERO, dome_r - 3.5, anim_time * 1.4, anim_time * 1.4 + PI * 1.2, 18, Color(0.38, 0.96, 1.0, 0.52), 1.5)
 		elif regen_pct_per_sec > 0.0:
 			var regen_active: bool = (regen_suppressed_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0 and not GameState.is_enemies_frozen)
 			if regen_active and hp < max_hp:
 				var hp_wave: float = fmod(anim_time * 1.6, 1.0)
 				var base_r: float = maxf(10.0, radius * 0.72)
-				draw_arc(Vector2.ZERO, lerpf(base_r, base_r + 18.0, hp_wave), 0.0, TAU, 26, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.85), 2.4 if enemy_type == "colossus" else 2.0)
+				draw_arc(Vector2.ZERO, lerpf(base_r, base_r + 18.0, hp_wave), 0.0, TAU, 16, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.85), 2.4 if enemy_type == "colossus" else 2.0)
 
-		# Dramatic species size ladder: tiny swarmers (24px) -> hulking bosses (112px Colossus!)
-		var target_max: float = 34.0
-		match enemy_type:
-			"rusher": target_max = 24.0
-			"crawler": target_max = 28.0
-			"blitzer": target_max = 34.0
-			"stalker": target_max = 36.0
-			"mender": target_max = 42.0
-			"conduit": target_max = 50.0
-			"brute": target_max = 56.0
-			"carrier": target_max = 68.0
-			"juggernaut": target_max = 84.0
-			"colossus": target_max = 112.0
-
-		var sw: float = maxf(1.0, float(sprite_tex.get_width()))
-		var sh: float = maxf(1.0, float(sprite_tex.get_height()))
-		var sc: float = target_max / maxf(sw, sh)
-		var draw_size := Vector2(sw * sc, sh * sc)
-
-		var mod_col := Color.WHITE
-		if GameState.is_enemies_frozen:
-			mod_col = Color(0.58, 0.92, 1.0, 1.0)
-		elif enemy_type == "mender" and (regen_suppressed_timer > 0.0 or decay_ticks_remaining > 0 or armor_shred_stacks > 0):
-			mod_col = Color(0.78, 0.72, 0.62, 1.0)
-		if hit_flash_timer > 0.0:
-			mod_col = Color(1.55, 1.55, 1.55, 1.0)
-		if enemy_type == "stalker" and is_effectively_cloaked():
-			mod_col.a = 0.34 + 0.14 * sin(anim_time * 9.0)
-
-		var is_stopped: bool = GameState.is_enemies_frozen or stun_remaining > 0.0
-		var phase_t: float = anim_time + float(enemy_id) * 1.13
-		var stride_scale := Vector2.ONE
-		var draw_off := Vector2.ZERO
-		var wobble_ang: float = ang
-
-		# Per-species real locomotion animations + articulated limbs / jet exhaust / stomp rings!
-		if not is_stopped:
-			if enemy_type in ["crawler", "brute", "carrier"]:
-				# Insectoid / heavy-legged scuttle: animated chitin legs beneath sprite + stride squash-and-stretch!
-				var leg_spd: float = 16.0 if enemy_type == "crawler" else (10.5 if enemy_type == "brute" else 8.5)
-				var leg_pairs: int = 3 if enemy_type != "brute" else 2
-				var leg_reach: float = target_max * 0.44
-				var leg_col := Color(0.42, 0.14, 0.18, 0.90) if enemy_type == "crawler" else (Color(0.32, 0.18, 0.28, 0.92) if enemy_type == "brute" else Color(0.54, 0.28, 0.12, 0.90))
-				for li in range(leg_pairs):
-					var swing: float = sin(phase_t * leg_spd + float(li) * 2.1) * (4.2 if enemy_type == "crawler" else 5.0)
-					var lx: float = (float(li) - float(leg_pairs - 1) * 0.5) * (target_max * 0.22)
-					draw_line(fwd * lx + side * 4.0, fwd * (lx + swing) + side * leg_reach, leg_col, 2.2 if enemy_type == "crawler" else 3.0)
-					draw_line(fwd * lx - side * 4.0, fwd * (lx - swing) - side * leg_reach, leg_col, 2.2 if enemy_type == "crawler" else 3.0)
-				var st_wave: float = sin(phase_t * leg_spd)
-				stride_scale = Vector2(1.0 + 0.065 * st_wave, 1.0 - 0.055 * st_wave)
-				wobble_ang = ang + cos(phase_t * leg_spd * 0.5) * 0.045
-			elif enemy_type in ["rusher", "blitzer", "conduit"]:
-				# Hover / Jet glide: flickering rear plasma thrusters + smooth hover-bob & bank!
-				var jet_flick: float = 0.7 + 0.3 * sin(phase_t * 28.0)
-				var jet_len: float = (target_max * 0.46) * jet_flick
-				var jet_col := Color(1.0, 0.62, 0.20, 0.85) if enemy_type == "rusher" else Color(0.32, 0.96, 1.0, 0.90)
-				var rear_p: Vector2 = -fwd * (target_max * 0.34)
-				draw_line(rear_p, rear_p - fwd * jet_len, jet_col, 4.5 if enemy_type == "rusher" else 5.5)
-				draw_line(rear_p, rear_p - fwd * (jet_len * 0.6), Color(1.0, 0.98, 0.88, 0.92), 2.2)
-				draw_off = side * (sin(phase_t * 7.5) * 1.8)
-				stride_scale = Vector2(1.04 + 0.03 * sin(phase_t * 14.0), 0.96 - 0.02 * sin(phase_t * 14.0))
-			elif enemy_type in ["juggernaut", "colossus"]:
-				# Heavy Mech Stomp: deliberate alternating footfall dust rings + heavy shoulder vent pulses!
-				var stomp_spd: float = 5.2 if enemy_type == "juggernaut" else 4.2
-				var stomp_s: float = sin(phase_t * stomp_spd)
-				var step_ring: float = fmod(phase_t * stomp_spd / PI, 1.0)
-				var step_side: float = 1.0 if int(floor(phase_t * stomp_spd / PI)) % 2 == 0 else -1.0
-				var dust_pos: Vector2 = -fwd * (target_max * 0.12) + side * (step_side * target_max * 0.24)
-				draw_arc(dust_pos, 4.0 + step_ring * 12.0, 0.0, TAU, 16, Color(0.86, 0.78, 0.68, (1.0 - step_ring) * 0.45), 1.8)
-				stride_scale = Vector2(1.0 - 0.04 * absf(stomp_s), 1.0 + 0.04 * absf(stomp_s))
-				wobble_ang = ang + stomp_s * 0.035
-			elif enemy_type == "stalker":
-				# Stealth Phase-Shift: ghostly purple afterimage trail + horizontal phase-glitch!
-				var glitch: float = sin(phase_t * 22.0) * (2.6 if is_effectively_cloaked() else 0.6)
-				draw_off = side * glitch
-				if is_effectively_cloaked():
-					SpriteLibrary.draw_sprite_oriented(self, sprite_tex, -fwd * 9.0, ang, draw_size * 0.94, Vector2(0.5, 0.5), Color(0.68, 0.36, 1.0, 0.20))
-				stride_scale = Vector2(1.03, 0.97)
-			elif enemy_type == "mender":
-				# Bio-Pulse: rhythmic organic sac breathing + rising green healing spores!
-				var breath: float = sin(phase_t * 5.2)
-				stride_scale = Vector2(1.0 + 0.07 * breath, 1.0 - 0.05 * breath)
-				for sp_i in range(3):
-					var sp_p: float = fmod(phase_t * 0.9 + float(sp_i) * 0.33, 1.0)
-					var sp_v := Vector2(sin(phase_t * 3.0 + float(sp_i) * 2.0) * 10.0, -6.0 - sp_p * 16.0)
-					draw_circle(sp_v, 2.0 * (1.0 - sp_p) + 0.6, Color(0.42, 1.0, 0.58, (1.0 - sp_p) * 0.78))
-
-		# Impact knockback squish when struck!
-		if _hit_squish_timer > 0.0:
-			var hq: float = clampf(_hit_squish_timer / 0.12, 0.0, 1.0)
-			stride_scale *= Vector2(1.0 - 0.16 * hq, 1.0 + 0.16 * hq)
-			draw_off -= fwd * (2.4 * hq)
-
-		SpriteLibrary.draw_sprite_oriented(self, sprite_tex, draw_off, wobble_ang, draw_size, Vector2(0.5, 0.5), mod_col, Vector2.ZERO, stride_scale)
+		if not using_sprite_node:
+			var target_max: float = _body_target_max
+			var sw: float = maxf(1.0, float(sprite_tex.get_width()))
+			var sh: float = maxf(1.0, float(sprite_tex.get_height()))
+			var sc: float = target_max / maxf(sw, sh)
+			SpriteLibrary.draw_sprite_oriented(self, sprite_tex, Vector2.ZERO, ang, Vector2(sw * sc, sh * sc), Vector2(0.5, 0.5), Color.WHITE)
 
 		if enemy_type == "stalker":
 			if is_effectively_cloaked():
-				draw_arc(Vector2.ZERO, 13.5, anim_time * 5.0, anim_time * 5.0 + PI * 1.1, 16, Color(0.68, 0.45, 1.0, 0.55), 1.4)
+				draw_arc(Vector2.ZERO, 13.5, anim_time * 5.0, anim_time * 5.0 + PI * 1.1, 12, Color(0.68, 0.45, 1.0, 0.55), 1.4)
 			else:
-				draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 20, Color(0.35, 0.98, 1.0, 0.92), 1.8)
+				draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 14, Color(0.35, 0.98, 1.0, 0.92), 1.8)
 				draw_line(Vector2(-16, 0), Vector2(-11, 0), Color(0.35, 0.98, 1.0), 1.6)
 				draw_line(Vector2(11, 0), Vector2(16, 0), Color(0.35, 0.98, 1.0), 1.6)
 	else:
@@ -909,7 +1012,7 @@ func _draw() -> void:
 
 	# Visual indicators for Conduit protection & Concussive Stun
 	if is_shielded_by_conduit():
-		draw_arc(Vector2.ZERO, radius + 3.2, 0.0, TAU, 18, Color(1.0, 0.88, 0.38, 0.78), 1.6)
+		draw_arc(Vector2.ZERO, radius + 3.2, 0.0, TAU, 14, Color(1.0, 0.88, 0.38, 0.78), 1.6)
 	if stun_remaining > 0.0:
 		for st_i in range(3):
 			var sta: float = anim_time * 8.0 + float(st_i) * TAU / 3.0
@@ -917,18 +1020,18 @@ func _draw() -> void:
 
 	if is_inspected:
 		var ip: float = 0.65 + 0.35 * sin(anim_time * 8.0)
-		draw_arc(Vector2.ZERO, radius + 7.5, 0.0, TAU, 28, Color(0.45, 0.96, 1.0, ip), 2.2)
+		draw_arc(Vector2.ZERO, radius + 7.5, 0.0, TAU, 18, Color(0.45, 0.96, 1.0, ip), 2.2)
 
 	# Armor Shred heat glow ring when debuffed
 	if armor_shred_stacks > 0:
-		draw_arc(Vector2.ZERO, radius + 2.5, 0.0, TAU, 20, Color(1.0, 0.45, 0.22, 0.75), 1.8)
+		draw_arc(Vector2.ZERO, radius + 2.5, 0.0, TAU, 14, Color(1.0, 0.45, 0.22, 0.75), 1.8)
 
 	# Relay Target-Lock / Flare Mark holographic crosshair ring
 	if damage_mark_timer > 0.0 or splash_mark_timer > 0.0:
 		var m_col := Color(1.0, 0.34, 0.86, 0.92) if damage_mark_timer > 0.0 else Color(1.0, 0.72, 0.24, 0.90)
 		var mr: float = radius + 6.0
-		draw_arc(Vector2.ZERO, mr, anim_time * 2.5, anim_time * 2.5 + PI * 0.75, 16, m_col, 2.0)
-		draw_arc(Vector2.ZERO, mr, anim_time * 2.5 + PI, anim_time * 2.5 + PI * 1.75, 16, m_col, 2.0)
+		draw_arc(Vector2.ZERO, mr, anim_time * 2.5, anim_time * 2.5 + PI * 0.75, 12, m_col, 2.0)
+		draw_arc(Vector2.ZERO, mr, anim_time * 2.5 + PI, anim_time * 2.5 + PI * 1.75, 12, m_col, 2.0)
 		draw_line(Vector2(-mr - 4.0, 0.0), Vector2(-mr + 2.0, 0.0), m_col, 1.8)
 		draw_line(Vector2(mr - 2.0, 0.0), Vector2(mr + 4.0, 0.0), m_col, 1.8)
 		draw_line(Vector2(0.0, -mr - 4.0), Vector2(0.0, -mr + 2.0), m_col, 1.8)
@@ -944,7 +1047,7 @@ func _draw() -> void:
 	# Chrono Slow / Time Decay DoT orbital ring
 	if slow_remaining > 0.0 or decay_ticks_remaining > 0:
 		var time_col := Color(0.82, 0.45, 1.0, 0.92) if decay_ticks_remaining > 0 else Color(0.35, 0.92, 1.0, 0.88)
-		draw_arc(Vector2.ZERO, radius + 4.2, anim_time * 3.0, anim_time * 3.0 + PI * 1.5, 20, time_col, 2.2)
+		draw_arc(Vector2.ZERO, radius + 4.2, anim_time * 3.0, anim_time * 3.0 + PI * 1.5, 14, time_col, 2.2)
 		if decay_ticks_remaining > 0:
 			for d_i in range(decay_ticks_remaining):
 				var da: float = -anim_time * 4.0 + float(d_i) * TAU / 3.0

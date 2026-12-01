@@ -49,6 +49,23 @@ var _recoil_vel: float = 0.0
 var _idle_home_angle: float = -PI * 0.5
 var _shell_casings: Array[Dictionary] = []
 
+# v3.3.1 High-FPS sprite & targeting caches (zero per-frame queue_redraw & zero-alloc targeting!)
+var _turret_sprite: Sprite2D = null
+var _turret_sprite_type: String = ""
+var _turret_base_scale: Vector2 = Vector2.ONE
+var _turret_bp_scale: Vector2 = Vector2.ONE
+var _turret_is_radial: bool = false
+var _preview_target_ref: WeakRef = null
+var _preview_retarget_cd: float = 0.0
+var _redraw_fx_accum: float = 0.0
+var _had_muzzle_flash: bool = false
+var _had_shell_casings: bool = false
+var _last_drawn_haste: bool = false
+var _last_drawn_apex: int = -1
+var _last_drawn_type: String = ""
+var _last_drawn_sel: bool = false
+var _last_drawn_hl: bool = false
+
 # v3.2 Zero-cost event-driven Command Relay aura cache (recomputed ONLY on tower state change!)
 var aura_dmg_bonus: float = 0.0
 var aura_rate_bonus: float = 0.0
@@ -346,6 +363,8 @@ func start_apex_evolution() -> bool:
 		queue_redraw()
 		return true
 	current_job = ConstructionJob.new("tower_apex", btime, str(next_tier))
+	if map_ref != null and map_ref.has_method("queue_tower_badges_redraw"):
+		map_ref.queue_tower_badges_redraw()
 	queue_redraw()
 	return true
 
@@ -464,6 +483,8 @@ func transform_to_combo(
 	else:
 		is_built = false
 		current_job = ConstructionJob.new("tower_combine", maxf(0.5, merge_build_time))
+	if map_ref != null and map_ref.has_method("queue_tower_badges_redraw"):
+		map_ref.queue_tower_badges_redraw()
 	queue_redraw()
 
 
@@ -560,6 +581,8 @@ func get_sell_refund() -> int:
 func set_target_mode(mode: String) -> void:
 	if Balance.TARGETING_MODES.has(mode):
 		target_mode = mode
+		if map_ref != null and map_ref.has_method("queue_tower_badges_redraw"):
+			map_ref.queue_tower_badges_redraw()
 		queue_redraw()
 
 
@@ -567,6 +590,8 @@ func cycle_target_mode() -> String:
 	var idx: int = Balance.TARGETING_MODES.find(target_mode)
 	var next_idx: int = (idx + 1) % Balance.TARGETING_MODES.size()
 	target_mode = Balance.TARGETING_MODES[next_idx]
+	if map_ref != null and map_ref.has_method("queue_tower_badges_redraw"):
+		map_ref.queue_tower_badges_redraw()
 	queue_redraw()
 	return target_mode
 
@@ -604,6 +629,8 @@ func start_upgrade(stat_key: String) -> bool:
 		queue_redraw()
 		return true
 	current_job = ConstructionJob.new("tower_upgrade", build_time, stat_key)
+	if map_ref != null and map_ref.has_method("queue_tower_badges_redraw"):
+		map_ref.queue_tower_badges_redraw()
 	queue_redraw()
 	return true
 
@@ -618,6 +645,66 @@ func _get_upgrade_display_name(stat_key: String) -> String:
 	if stat_key == "damage" and uses_decay_upgrades():
 		return "Decay"
 	return stat_key.capitalize()
+
+
+func _ensure_turret_sprite() -> void:
+	if _turret_sprite == null:
+		_turret_sprite = Sprite2D.new()
+		_turret_sprite.name = "TurretSprite"
+		_turret_sprite.centered = false
+		_turret_sprite.show_behind_parent = true
+		add_child(_turret_sprite)
+	if _turret_sprite_type != tower_type:
+		_turret_sprite_type = tower_type
+		var tex: Texture2D = SpriteLibrary.get_tower_texture(tower_type)
+		_turret_sprite.texture = tex
+		if tex != null:
+			var meta: Dictionary = SpriteLibrary.get_tower_meta(tower_type)
+			var is_combo: bool = Balance.is_combo_tower(tower_type)
+			var draw_size: Vector2 = SpriteLibrary.compute_tower_draw_size(tex, meta, 49.0 if is_combo else 43.0, 86.0 if is_combo else 74.0)
+			var bp_size: Vector2 = SpriteLibrary.compute_tower_draw_size(tex, meta, 34.0, 56.0)
+			var tw: float = maxf(1.0, float(tex.get_width()))
+			var th: float = maxf(1.0, float(tex.get_height()))
+			var piv_x: float = float(meta.get("pivot_x", 0.5))
+			var piv_y: float = float(meta.get("pivot_y", 0.5))
+			_turret_sprite.offset = Vector2(-tw * piv_x, -th * piv_y)
+			_turret_base_scale = Vector2(draw_size.x / tw, draw_size.y / th)
+			_turret_bp_scale = Vector2(bp_size.x / tw, bp_size.y / th)
+			_turret_is_radial = bool(meta.get("radial", false))
+			_turret_sprite.visible = true
+		else:
+			_turret_sprite.visible = false
+		queue_redraw()
+
+
+func _sync_turret_sprite() -> void:
+	_ensure_turret_sprite()
+	if _turret_sprite == null or not _turret_sprite.visible:
+		return
+	if current_job != null:
+		_turret_sprite.position = Vector2.ZERO
+		_turret_sprite.rotation = aim_angle
+		_turret_sprite.scale = _turret_bp_scale
+		_turret_sprite.modulate = Color(0.45, 0.90, 1.0, 0.42)
+		return
+	var recoil: float = maxf(0.0, _recoil_spring) * 4.4
+	var sq_x: float = clampf(1.0 - _recoil_spring * 0.14, 0.84, 1.10)
+	var sq_y: float = clampf(1.0 + _recoil_spring * 0.13, 0.92, 1.16)
+	if _turret_is_radial:
+		var rad_breath: float = 1.0 + 0.03 * sin(anim_time * 4.2) + (0.09 * clampf(muzzle_flash_timer / 0.14, 0.0, 1.0))
+		_turret_sprite.position = Vector2.ZERO
+		_turret_sprite.rotation = anim_time * 0.42
+		_turret_sprite.scale = _turret_base_scale * rad_breath
+	else:
+		var fwd := Vector2(cos(aim_angle), sin(aim_angle))
+		_turret_sprite.position = -fwd * (recoil * 1.15)
+		_turret_sprite.rotation = aim_angle
+		_turret_sprite.scale = Vector2(_turret_base_scale.x * sq_x, _turret_base_scale.y * sq_y)
+	if muzzle_flash_timer > 0.0:
+		var fb: float = clampf(muzzle_flash_timer / 0.14, 0.0, 1.0) * 0.24
+		_turret_sprite.modulate = Color(1.0 + fb, 1.0 + fb, 1.0 + fb * 0.7, 1.0)
+	else:
+		_turret_sprite.modulate = Color.WHITE
 
 
 func _process(delta: float) -> void:
@@ -636,8 +723,9 @@ func _process(delta: float) -> void:
 	else:
 		_recoil_spring = 0.0
 		_recoil_vel = 0.0
-	# Update ejected brass shell casings / muzzle smoke puffs
-	if not _shell_casings.is_empty():
+	# Update ejected brass shell casings / mortar smoke puffs
+	var has_casings: bool = not _shell_casings.is_empty()
+	if has_casings:
 		for si in range(_shell_casings.size() - 1, -1, -1):
 			var c: Dictionary = _shell_casings[si]
 			c["t"] = float(c["t"]) - delta
@@ -646,12 +734,56 @@ func _process(delta: float) -> void:
 			c["rot"] = float(c["rot"]) + float(c["spin"]) * delta
 			if float(c["t"]) <= 0.0:
 				_shell_casings.remove_at(si)
+		has_casings = not _shell_casings.is_empty()
 	# Standby patrol swivel when built & no target locked
 	if is_built and current_job == null and not GameState.is_wave_active:
 		var patrol_ang: float = _idle_home_angle + sin(anim_time * 0.95 + float(tower_id) * 1.3) * 0.42
 		aim_angle = lerp_angle(aim_angle, patrol_ang, clampf(delta * 2.5, 0.0, 1.0))
-	queue_redraw()
+
 	advance_tower(GameState.get_sim_delta(delta))
+	_sync_turret_sprite()
+
+	# When GameMap batches all tower badges, pips, rings & flashes onto dedicated overlays,
+	# skip per-tower _draw() and let GameMap drive combat FX cleanly at 30 Hz (never 60+ Hz on every muzzle flash!).
+	if _turret_sprite != null and _turret_sprite.visible and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
+		if current_job != null:
+			map_ref.queue_fx_overlay_redraw()
+		_had_muzzle_flash = muzzle_flash_timer > 0.0
+		_had_shell_casings = has_casings
+		return
+
+	# Standalone fallback: only rebuild CanvasItem draw list when vector overlays/badges/FX actually change!
+	var state_changed_draw: bool = (
+		_last_drawn_haste != GameState.is_haste_active
+		or _last_drawn_apex != apex_tier
+		or _last_drawn_type != tower_type
+		or _last_drawn_sel != is_selected
+		or _last_drawn_hl != is_combine_highlighted
+	)
+	var transient_fx: bool = (
+		current_job != null
+		or muzzle_flash_timer > 0.0
+		or _had_muzzle_flash
+		or has_casings
+		or _had_shell_casings
+		or (_turret_sprite == null or not _turret_sprite.visible)
+	)
+	_had_muzzle_flash = muzzle_flash_timer > 0.0
+	_had_shell_casings = has_casings
+	if state_changed_draw or transient_fx:
+		_last_drawn_haste = GameState.is_haste_active
+		_last_drawn_apex = apex_tier
+		_last_drawn_type = tower_type
+		_last_drawn_sel = is_selected
+		_last_drawn_hl = is_combine_highlighted
+		_redraw_fx_accum = 0.0
+		queue_redraw()
+	elif is_selected or is_combine_highlighted or apex_tier >= 1:
+		_redraw_fx_accum += delta
+		var fx_step: float = 0.066 if (is_selected or is_combine_highlighted) else 0.10
+		if _redraw_fx_accum >= fx_step:
+			_redraw_fx_accum = 0.0
+			queue_redraw()
 
 
 func advance_tower(delta: float) -> void:
@@ -700,12 +832,29 @@ func advance_tower(delta: float) -> void:
 		return
 
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
-	var preview_tgt: EnemyUnit = _pick_target()
+	_preview_retarget_cd = maxf(0.0, _preview_retarget_cd - delta)
+	var preview_tgt: EnemyUnit = null
+	if fire_cooldown <= 0.0:
+		preview_tgt = _pick_target()
+		_preview_target_ref = weakref(preview_tgt) if preview_tgt != null else null
+		_preview_retarget_cd = 0.12
+	else:
+		if _preview_target_ref != null:
+			var cached_obj = _preview_target_ref.get_ref()
+			if cached_obj is EnemyUnit and is_instance_valid(cached_obj) and cached_obj.is_alive():
+				var eff_r: float = get_effective_range()
+				var min_r: float = get_min_range()
+				var d2: float = position.distance_squared_to(cached_obj.position)
+				if d2 <= eff_r * eff_r and d2 >= min_r * min_r and (not cached_obj.is_effectively_cloaked() or can_detect_cloaked()):
+					preview_tgt = cached_obj
+		if preview_tgt == null and _preview_retarget_cd <= 0.0:
+			preview_tgt = _pick_target()
+			_preview_target_ref = weakref(preview_tgt) if preview_tgt != null else null
+			_preview_retarget_cd = 0.12
 	if preview_tgt != null:
 		var desired_angle: float = (preview_tgt.position - position).angle()
 		aim_angle = lerp_angle(aim_angle, desired_angle, clampf(delta * 14.0, 0.0, 1.0))
 		_idle_home_angle = aim_angle
-		queue_redraw()
 	else:
 		# Standby patrol sweep between enemy packs during a wave
 		var idle_ang: float = _idle_home_angle + sin(anim_time * 1.1 + float(tower_id) * 1.3) * 0.36
@@ -722,52 +871,47 @@ func _pick_target() -> EnemyUnit:
 	if map_ref == null:
 		return null
 	var eff_range: float = get_effective_range()
+	var max_r2: float = eff_range * eff_range
 	var min_r: float = get_min_range()
+	var min_r2: float = min_r * min_r
 	var can_see_cloak: bool = can_detect_cloaked()
-	var in_range: Array[EnemyUnit] = []
+	var best: EnemyUnit = null
+	var best_spd: float = 0.0
 	for enemy in map_ref.get_active_enemies():
-		var d: float = position.distance_to(enemy.position)
+		var d2: float = position.distance_squared_to(enemy.position)
+		if d2 > max_r2 or d2 < min_r2:
+			continue
 		if enemy.is_effectively_cloaked() and not can_see_cloak:
-			if d <= eff_range and d >= min_r and _blind_cloak_bark_cd <= 0.0 and map_ref.has_method("spawn_floater"):
+			if _blind_cloak_bark_cd <= 0.0 and map_ref.has_method("spawn_floater"):
 				_blind_cloak_bark_cd = 6.5
 				map_ref.spawn_floater(position + Vector2(-12.0, -28.0), "???", Color(0.95, 0.52, 1.0))
 			continue
-		if d <= eff_range and d >= min_r:
-			in_range.append(enemy)
-
-	if in_range.is_empty():
-		return null
-
-	var best: EnemyUnit = in_range[0]
-	match target_mode:
-		"last":
-			for enemy in in_range:
+		if best == null:
+			best = enemy
+			if target_mode == "fastest" or target_mode == "slowest":
+				best_spd = enemy.get_current_move_speed()
+			continue
+		match target_mode:
+			"last":
 				if enemy.distance_along_path < best.distance_along_path:
 					best = enemy
-		"strongest":
-			for enemy in in_range:
+			"strongest":
 				if enemy.max_hp > best.max_hp or (is_equal_approx(enemy.max_hp, best.max_hp) and enemy.distance_along_path > best.distance_along_path):
 					best = enemy
-		"weakest":
-			for enemy in in_range:
+			"weakest":
 				if enemy.hp < best.hp or (is_equal_approx(enemy.hp, best.hp) and enemy.distance_along_path > best.distance_along_path):
 					best = enemy
-		"fastest":
-			var best_spd: float = best.get_current_move_speed()
-			for enemy in in_range:
+			"fastest":
 				var s: float = enemy.get_current_move_speed()
 				if s > best_spd or (is_equal_approx(s, best_spd) and enemy.distance_along_path > best.distance_along_path):
 					best = enemy
 					best_spd = s
-		"slowest":
-			var best_spd: float = best.get_current_move_speed()
-			for enemy in in_range:
-				var s: float = enemy.get_current_move_speed()
-				if s < best_spd or (is_equal_approx(s, best_spd) and enemy.distance_along_path > best.distance_along_path):
+			"slowest":
+				var s2: float = enemy.get_current_move_speed()
+				if s2 < best_spd or (is_equal_approx(s2, best_spd) and enemy.distance_along_path > best.distance_along_path):
 					best = enemy
-					best_spd = s
-		_: # "first" (default: furthest along path)
-			for enemy in in_range:
+					best_spd = s2
+			_: # "first" (default: furthest along path)
 				if enemy.distance_along_path > best.distance_along_path:
 					best = enemy
 	return best
@@ -941,8 +1085,9 @@ func _fire_at(target: EnemyUnit) -> void:
 				var strike_pos: Vector2 = target.position
 				map_ref.spawn_citadel_beam(strike_pos + Vector2(0.0, -240.0), strike_pos, Color(1.0, 0.78, 0.30), 6.2)
 				map_ref.spawn_apex_shockwave(strike_pos, Color(1.0, 0.72, 0.28), 78.0, 0.45)
+				var orb_r2: float = 78.0 * 78.0
 				for o_e in map_ref.get_active_enemies():
-					if is_instance_valid(o_e) and o_e.is_alive() and o_e.position.distance_to(strike_pos) <= 78.0:
+					if is_instance_valid(o_e) and o_e.is_alive() and o_e.position.distance_squared_to(strike_pos) <= orb_r2:
 						o_e.take_damage(orbital_dmg, "Normal", self, true)
 						if flare_mark_pct > 0.0 and o_e.is_alive():
 							o_e.apply_splash_mark(flare_mark_pct, flare_mark_dur)
@@ -1074,13 +1219,14 @@ func _fire_at(target: EnemyUnit) -> void:
 	var eff_refract_ratio: float = base_refract_ratio + get_apex_mod_float("refract_ratio_add", 0.0)
 	if total_refract_cnt > 0 and eff_refract_r > 0.0 and eff_refract_ratio > 0.0 and map_ref != null:
 		var origin_p: Vector2 = beam_end
+		var ref_r2: float = eff_refract_r * eff_refract_r
 		var chain_cands: Array = []
 		for cand in map_ref.get_active_enemies():
 			if cand == target or hit_targets.has(cand) or not is_instance_valid(cand) or not cand.is_alive():
 				continue
-			var cd: float = origin_p.distance_to(cand.position)
-			if cd <= eff_refract_r:
-				chain_cands.append({"enemy": cand, "d": cd})
+			var cd2: float = origin_p.distance_squared_to(cand.position)
+			if cd2 <= ref_r2:
+				chain_cands.append({"enemy": cand, "d": cd2})
 		chain_cands.sort_custom(func(a, b): return float(a["d"]) < float(b["d"]))
 		var chained_n: int = mini(total_refract_cnt, chain_cands.size())
 		for ci in range(chained_n):
@@ -1098,13 +1244,14 @@ func _fire_at(target: EnemyUnit) -> void:
 	var rico_ratio: float = get_apex_mod_float("ricochet_ratio", 0.0)
 	if rico_cnt > 0 and rico_ratio > 0.0 and map_ref != null:
 		var r_origin: Vector2 = beam_end
+		var rico_r2: float = 105.0 * 105.0
 		var r_cands: Array = []
 		for cand in map_ref.get_active_enemies():
 			if cand == target or hit_targets.has(cand) or not is_instance_valid(cand) or not cand.is_alive():
 				continue
-			var rd: float = r_origin.distance_to(cand.position)
-			if rd <= 105.0:
-				r_cands.append({"enemy": cand, "d": rd})
+			var rd2: float = r_origin.distance_squared_to(cand.position)
+			if rd2 <= rico_r2:
+				r_cands.append({"enemy": cand, "d": rd2})
 		r_cands.sort_custom(func(a, b): return float(a["d"]) < float(b["d"]))
 		var bounced: int = mini(rico_cnt, r_cands.size())
 		for ri in range(bounced):
@@ -1146,6 +1293,8 @@ func _draw_rot_poly(pts: Array, ang: float, col: Color) -> void:
 
 
 func _draw() -> void:
+	if _turret_sprite != null and _turret_sprite.visible and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
+		return
 	var font: Font = ThemeDB.fallback_font
 	var eff_range: float = get_effective_range()
 	var min_r: float = get_min_range()
@@ -1155,41 +1304,44 @@ func _draw() -> void:
 	# Subtle ambient Relay aura perimeter when built (so players can read network coverage effortlessly)
 	if is_relay and is_built and current_job == null and not is_selected:
 		var r_col := Color(1.0, 0.86, 0.36, 0.24) if tower_type == "relay+relay" else Color(0.32, 0.96, 0.88, 0.20)
-		draw_arc(Vector2.ZERO, aura_rad, 0.0, TAU, 48, r_col, 1.3)
+		draw_arc(Vector2.ZERO, aura_rad, 0.0, TAU, 28, r_col, 1.3)
 
 	# Range ring + animated radar sweep when selected
 	if is_selected:
 		var sel_fill := Color(0.32, 0.96, 0.88, 0.09) if is_pure_support_tower() else Color(0.30, 0.72, 1.0, 0.07)
 		var sel_edge := Color(1.0, 0.88, 0.38, 0.85) if tower_type == "relay+relay" else (Color(0.35, 0.98, 0.88, 0.82) if is_pure_support_tower() else Color(0.45, 0.86, 1.0, 0.75))
 		draw_circle(Vector2.ZERO, eff_range, sel_fill)
-		draw_arc(Vector2.ZERO, eff_range, 0.0, TAU, 64, sel_edge, 1.8)
-		draw_arc(Vector2.ZERO, maxf(18.0, eff_range - 4.0), 0.0, TAU, 48, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.22), 1.0)
+		draw_arc(Vector2.ZERO, eff_range, 0.0, TAU, 36, sel_edge, 1.8)
+		draw_arc(Vector2.ZERO, maxf(18.0, eff_range - 4.0), 0.0, TAU, 28, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.22), 1.0)
 		var sweep_a: float = fmod(anim_time * 1.6, TAU)
 		draw_line(Vector2.ZERO, Vector2(cos(sweep_a), sin(sweep_a)) * eff_range, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.22), 1.5)
 		# Dual ring for hybrid Relays whose aura radius differs from weapon range (e.g. railgun+relay!)
 		if is_relay and absf(aura_rad - eff_range) > 6.0:
 			draw_circle(Vector2.ZERO, aura_rad, Color(0.35, 0.98, 0.88, 0.06))
-			draw_arc(Vector2.ZERO, aura_rad, 0.0, TAU, 56, Color(1.0, 0.88, 0.38, 0.78), 1.8)
+			draw_arc(Vector2.ZERO, aura_rad, 0.0, TAU, 32, Color(1.0, 0.88, 0.38, 0.78), 1.8)
 		if min_r > 0.0:
 			draw_circle(Vector2.ZERO, min_r, Color(1.0, 0.30, 0.30, 0.08))
-			draw_arc(Vector2.ZERO, min_r, 0.0, TAU, 36, Color(1.0, 0.45, 0.45, 0.75), 1.5)
+			draw_arc(Vector2.ZERO, min_r, 0.0, TAU, 22, Color(1.0, 0.45, 0.45, 0.75), 1.5)
 
 	var half: float = 16.0
 	var rect := Rect2(Vector2(-half, -half), Vector2(half * 2.0, half * 2.0))
+	var using_sprite_node: bool = (_turret_sprite != null and _turret_sprite.visible)
 
 	# Drop shadow beneath tower pedestal
-	draw_circle(Vector2(1.5, 2.5), 17.5, Color(0.0, 0.0, 0.0, 0.42))
+	if not using_sprite_node:
+		draw_circle(Vector2(1.5, 2.5), 17.5, Color(0.0, 0.0, 0.0, 0.42))
 
 	if current_job != null:
 		# Holographic blueprint chassis + hazard construction frame
 		var base_oct := _make_octagon(15.5)
 		draw_colored_polygon(base_oct, Color(0.14, 0.20, 0.28, 0.92))
-		var bp_tex: Texture2D = SpriteLibrary.get_tower_texture(tower_type)
-		if bp_tex != null:
-			var bp_meta: Dictionary = SpriteLibrary.get_tower_meta(tower_type)
-			var bp_size: Vector2 = SpriteLibrary.compute_tower_draw_size(bp_tex, bp_meta, 34.0, 56.0)
-			var bp_piv := Vector2(float(bp_meta.get("pivot_x", 0.5)), float(bp_meta.get("pivot_y", 0.5)))
-			SpriteLibrary.draw_sprite_oriented(self, bp_tex, Vector2.ZERO, aim_angle, bp_size, bp_piv, Color(0.45, 0.90, 1.0, 0.42))
+		if not using_sprite_node:
+			var bp_tex: Texture2D = SpriteLibrary.get_tower_texture(tower_type)
+			if bp_tex != null:
+				var bp_meta: Dictionary = SpriteLibrary.get_tower_meta(tower_type)
+				var bp_size: Vector2 = SpriteLibrary.compute_tower_draw_size(bp_tex, bp_meta, 34.0, 56.0)
+				var bp_piv := Vector2(float(bp_meta.get("pivot_x", 0.5)), float(bp_meta.get("pivot_y", 0.5)))
+				SpriteLibrary.draw_sprite_oriented(self, bp_tex, Vector2.ZERO, aim_angle, bp_size, bp_piv, Color(0.45, 0.90, 1.0, 0.42))
 		var pulse_a: float = 0.55 + 0.35 * sin(anim_time * 8.0)
 		draw_circle(Vector2.ZERO, 9.5, Color(0.28, 0.75, 0.95, 0.25 * pulse_a))
 		draw_rect(rect, Color(0.95, 0.82, 0.32, 0.85), false, 2.0)
@@ -1242,15 +1394,15 @@ func _draw() -> void:
 			# Tier-5 APEX OVERDRIVE: radiant prismatic counter-rotating star halo + 6 orbiting shards!
 			var ap_pulse: float = 0.65 + 0.35 * sin(anim_time * 7.0)
 			draw_circle(Vector2.ZERO, 22.0, Color(0.42, 0.95, 1.0, 0.12 * ap_pulse))
-			draw_arc(Vector2.ZERO, 21.8, anim_time * 2.2, anim_time * 2.2 + PI * 1.4, 28, Color(0.45, 0.98, 1.0, 0.95), 2.4)
-			draw_arc(Vector2.ZERO, 19.2, -anim_time * 2.8, -anim_time * 2.8 + PI * 1.4, 28, Color(1.0, 0.88, 0.32, 0.95), 2.2)
+			draw_arc(Vector2.ZERO, 21.8, anim_time * 2.2, anim_time * 2.2 + PI * 1.4, 18, Color(0.45, 0.98, 1.0, 0.95), 2.4)
+			draw_arc(Vector2.ZERO, 19.2, -anim_time * 2.8, -anim_time * 2.8 + PI * 1.4, 18, Color(1.0, 0.88, 0.32, 0.95), 2.2)
 			for sh_i in range(6):
 				var sha: float = anim_time * 2.4 + float(sh_i) * TAU / 6.0
 				var sp: Vector2 = Vector2(cos(sha), sin(sha)) * 22.5
 				draw_circle(sp, 2.3, Color(1.0, 0.92, 0.45) if sh_i % 2 == 0 else Color(0.48, 0.98, 1.0))
 		elif apex_tier == 1:
 			# Tier-4 Evolved: glowing golden orbital ring + 4 energy chevrons
-			draw_arc(Vector2.ZERO, 19.6, anim_time * 1.6, anim_time * 1.6 + TAU, 24, Color(1.0, 0.86, 0.32, 0.86), 2.0)
+			draw_arc(Vector2.ZERO, 19.6, anim_time * 1.6, anim_time * 1.6 + TAU, 16, Color(1.0, 0.86, 0.32, 0.86), 2.0)
 			for sh_i in range(4):
 				var sha: float = -anim_time * 2.0 + float(sh_i) * PI * 0.5
 				draw_circle(Vector2(cos(sha), sin(sha)) * 20.5, 2.0, Color(1.0, 0.92, 0.45))
@@ -1262,7 +1414,7 @@ func _draw() -> void:
 	var sq_y: float = clampf(1.0 + _recoil_spring * 0.13, 0.92, 1.16)
 	var shot_period: float = 1.0 / maxf(0.05, get_effective_fire_rate())
 	var ch_ratio: float = (1.0 - clampf(fire_cooldown / shot_period, 0.0, 1.0)) if (not is_pure_support_tower() and shot_period >= 1.2 and GameState.is_wave_active) else 0.0
-	Visuals.draw_turret(self, tower_type, aim_angle, recoil, anim_time, muzzle_flash_timer, levels, ch_ratio, Vector2(sq_x, sq_y))
+	Visuals.draw_turret(self, tower_type, aim_angle, recoil, anim_time, muzzle_flash_timer, levels, ch_ratio, Vector2(sq_x, sq_y), using_sprite_node)
 
 	# Draw ejected brass shell casings / mortar smoke puffs
 	for c in _shell_casings:

@@ -7,21 +7,53 @@ extends Node
 
 const SAMPLE_RATE: int = 22050
 const MUSIC_SAMPLE_RATE: int = 11025
-const POOL_SIZE: int = 10
+const POOL_SIZE: int = 12
 const SFX_BUS_NAME: StringName = &"SFX"
 const MUSIC_BUS_NAME: StringName = &"Music"
+
+const CUE_POLYPHONY: Dictionary = {
+	"blaster": 4,
+	"laser": 4,
+	"mortar": 4,
+	"bubble": 4,
+	"railgun": 4,
+	"kill": 3,
+	"boss_kill": 2,
+	"build": 2,
+	"combine": 2,
+	"power": 2,
+	"ui": 2,
+	"leak": 2,
+}
+
+const CUE_MIN_GAP_MSEC: Dictionary = {
+	"blaster": 52,
+	"laser": 58,
+	"mortar": 78,
+	"bubble": 95,
+	"railgun": 82,
+	"kill": 68,
+	"boss_kill": 140,
+	"build": 60,
+	"combine": 90,
+	"power": 90,
+	"ui": 45,
+	"leak": 90,
+}
 
 var muted: bool = false
 var volume_linear: float = 0.85
 var music_volume_linear: float = 0.45
-var master_volume_db: float = -8.0
+var master_volume_db: float = -2.0
 var music_intensity: int = 0 # 0 = Build/Menu, 1 = Combat, 2 = Boss/Exam
 
 var _streams: Dictionary = {}
+var _cue_players: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
-var _next_player_idx: int = 0
 var _last_play_msec: Dictionary = {}
 var _is_headless: bool = false
+var sfx_played_counts: Dictionary = {}
+var sfx_played_total: int = 0
 
 var _music_player: AudioStreamPlayer = null
 var _music_sync: AudioStreamSynchronized = null
@@ -47,14 +79,40 @@ func _ready() -> void:
 	_apply_bus_gains()
 	if _is_headless:
 		return
-	for _i in range(POOL_SIZE):
+	_build_all_clips()
+	# Dedicated AudioStreamPlayer per cue with max_polyphony so rapid kill/explosion spam
+	# can NEVER steal gun voices or mutate .stream mid-playback on WebGL/Android!
+	for cue_name in _streams.keys():
 		var p := AudioStreamPlayer.new()
+		p.name = "Sfx_%s" % str(cue_name)
 		p.bus = SFX_BUS_NAME
+		p.stream = _streams[cue_name]
+		p.max_polyphony = int(CUE_POLYPHONY.get(cue_name, 2))
 		p.volume_db = master_volume_db
 		add_child(p)
+		_cue_players[cue_name] = p
 		_players.append(p)
-	_build_all_clips()
 	call_deferred("_build_adaptive_music")
+
+
+func _input(event: InputEvent) -> void:
+	if _is_headless:
+		return
+	if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed):
+		_ensure_music_playing()
+
+
+func reset_sfx_counters() -> void:
+	sfx_played_counts.clear()
+	sfx_played_total = 0
+
+
+func get_total_sfx_played() -> int:
+	return sfx_played_total
+
+
+func get_cue_play_count(sfx_name: String) -> int:
+	return int(sfx_played_counts.get(sfx_name, 0))
 
 
 func _exit_tree() -> void:
@@ -78,8 +136,8 @@ func _ensure_audio_buses() -> void:
 			break
 	if not has_limiter:
 		var lim := AudioEffectLimiter.new()
-		lim.ceiling_db = -1.0
-		lim.threshold_db = -3.0
+		lim.ceiling_db = -0.6
+		lim.threshold_db = -1.8
 		AudioServer.add_bus_effect(0, lim)
 	for bname in [SFX_BUS_NAME, MUSIC_BUS_NAME]:
 		if AudioServer.get_bus_index(bname) == -1:
@@ -136,8 +194,9 @@ func set_music_intensity(level: int) -> void:
 	music_intensity = clampi(level, 0, 2)
 	if _is_headless or _music_sync == null:
 		return
-	var target_pad_db: float = -6.0 if music_intensity < 2 else -5.0
-	var target_pulse_db: float = -60.0 if music_intensity == 0 else (-8.0 if music_intensity == 1 else -4.5)
+	# Sit music bed cleanly underneath gun SFX so weapons always ring clearly during Boss waves
+	var target_pad_db: float = -12.0 if music_intensity < 2 else -10.5
+	var target_pulse_db: float = -60.0 if music_intensity == 0 else (-14.0 if music_intensity == 1 else -11.0)
 	if _music_tween != null and _music_tween.is_valid():
 		_music_tween.kill()
 	_music_tween = create_tween()
@@ -181,39 +240,42 @@ func _ensure_music_playing() -> void:
 
 
 func play(sfx_name: String, pitch_jitter: float = 0.06, vol_offset_db: float = 0.0) -> void:
-	_ensure_music_playing()
-	if _is_headless or muted or volume_linear <= 0.001 or _players.is_empty():
+	if muted or volume_linear <= 0.001:
 		return
-	if not _streams.has(sfx_name):
+	if not CUE_POLYPHONY.has(sfx_name):
 		return
 	var now: int = Time.get_ticks_msec()
-	var min_gap: int = 45 if sfx_name in ["blaster", "laser", "kill"] else 75
-	if now - int(_last_play_msec.get(sfx_name, 0)) < min_gap:
+	var min_gap: int = int(CUE_MIN_GAP_MSEC.get(sfx_name, 75))
+	if not _is_headless and now - int(_last_play_msec.get(sfx_name, 0)) < min_gap:
 		return
 	_last_play_msec[sfx_name] = now
-
-	var player: AudioStreamPlayer = _players[_next_player_idx]
-	_next_player_idx = (_next_player_idx + 1) % _players.size()
-	player.stream = _streams[sfx_name]
-	# SFX bus already applies squared slider volume_linear; player only applies headroom + per-cue offset
+	sfx_played_counts[sfx_name] = int(sfx_played_counts.get(sfx_name, 0)) + 1
+	sfx_played_total += 1
+	if _is_headless:
+		return
+	_ensure_music_playing()
+	var player: AudioStreamPlayer = _cue_players.get(sfx_name, null)
+	if player == null:
+		return
+	# Dedicated per-cue player with max_polyphony: stream stays permanently bound, zero voice stealing!
 	player.volume_db = master_volume_db + vol_offset_db
 	player.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
 	player.play()
 
 
 func _build_all_clips() -> void:
-	_streams["blaster"] = _gen_sweep(0.075, 920.0, 260.0, 0.42, "square", 0.14)
-	_streams["laser"] = _gen_dual_tone(0.085, 1180.0, 1770.0, 0.28)
-	_streams["mortar"] = _gen_explosion(0.24, 155.0, 42.0, 0.62)
-	_streams["bubble"] = _gen_fm_chime(0.19, 520.0, 860.0, 18.0, 0.36)
-	_streams["railgun"] = _gen_explosion(0.26, 1280.0, 105.0, 0.56)
-	_streams["kill"] = _gen_sweep(0.065, 620.0, 980.0, 0.24, "sine", 0.0)
-	_streams["boss_kill"] = _gen_explosion(0.42, 240.0, 38.0, 0.72)
-	_streams["build"] = _gen_chord(0.13, [440.0, 660.0], 0.32)
-	_streams["combine"] = _gen_arpeggio(0.32, [523.25, 659.25, 783.99, 1046.5], 0.36)
-	_streams["power"] = _gen_fm_chime(0.34, 340.0, 740.0, 11.0, 0.48)
-	_streams["ui"] = _gen_sweep(0.032, 840.0, 920.0, 0.20, "sine", 0.0)
-	_streams["leak"] = _gen_sweep(0.18, 210.0, 105.0, 0.46, "saw", 0.08)
+	_streams["blaster"] = _gen_sweep(0.082, 960.0, 250.0, 0.56, "square", 0.16)
+	_streams["laser"] = _gen_dual_tone(0.092, 1180.0, 1770.0, 0.42)
+	_streams["mortar"] = _gen_explosion(0.24, 165.0, 44.0, 0.66)
+	_streams["bubble"] = _gen_fm_chime(0.19, 520.0, 860.0, 18.0, 0.46)
+	_streams["railgun"] = _gen_explosion(0.26, 1320.0, 110.0, 0.64)
+	_streams["kill"] = _gen_sweep(0.065, 620.0, 980.0, 0.28, "sine", 0.0)
+	_streams["boss_kill"] = _gen_explosion(0.42, 240.0, 38.0, 0.76)
+	_streams["build"] = _gen_chord(0.13, [440.0, 660.0], 0.38)
+	_streams["combine"] = _gen_arpeggio(0.32, [523.25, 659.25, 783.99, 1046.5], 0.42)
+	_streams["power"] = _gen_fm_chime(0.34, 340.0, 740.0, 11.0, 0.52)
+	_streams["ui"] = _gen_sweep(0.032, 840.0, 920.0, 0.24, "sine", 0.0)
+	_streams["leak"] = _gen_sweep(0.18, 210.0, 105.0, 0.52, "saw", 0.08)
 
 
 func _build_adaptive_music() -> void:
@@ -287,8 +349,8 @@ func _build_adaptive_music() -> void:
 	_music_sync.stream_count = 2
 	_music_sync.set_sync_stream(0, pad_wav)
 	_music_sync.set_sync_stream(1, pulse_wav)
-	var cur_pad_db: float = -6.0 if music_intensity < 2 else -5.0
-	var cur_pulse_db: float = -60.0 if music_intensity == 0 else (-8.0 if music_intensity == 1 else -4.5)
+	var cur_pad_db: float = -12.0 if music_intensity < 2 else -10.5
+	var cur_pulse_db: float = -60.0 if music_intensity == 0 else (-14.0 if music_intensity == 1 else -11.0)
 	_music_sync.set_sync_stream_volume(0, cur_pad_db)
 	_music_sync.set_sync_stream_volume(1, cur_pulse_db)
 

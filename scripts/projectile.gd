@@ -52,6 +52,7 @@ var bubble_color: Color = Color(0.64, 0.48, 1.0)
 var bubble_pull_px_per_sec: float = 0.0
 var bubble_anti_regen: bool = false
 var _bubble_pulse_accum: float = 0.0
+var _bubble_draw_accum: float = 0.0
 var _pooled: bool = false
 
 
@@ -101,6 +102,7 @@ func reset_for_pool(p_map: GameMap = null) -> void:
 	bubble_pull_px_per_sec = 0.0
 	bubble_anti_regen = false
 	_bubble_pulse_accum = 0.0
+	_bubble_draw_accum = 0.0
 	position = Vector2.ZERO
 	visible = true
 	set_process(true)
@@ -129,6 +131,8 @@ func setup_tracer(p_start: Vector2, p_end: Vector2, p_color: Color = Color(0.45,
 	elapsed = 0.0
 	flight_time = maxf(0.04, p_duration)
 	position = Vector2.ZERO
+	if map_ref != null and map_ref.has_method("register_active_tracer"):
+		map_ref.register_active_tracer(self)
 	queue_redraw()
 
 
@@ -202,6 +206,12 @@ func configure_apex_mortar_extras(
 
 
 func configure_apex_bubble_extras(p_pull_px_per_sec: float = 0.0, p_anti_regen: bool = false) -> void:
+	if _pooled and map_ref != null and map_ref.has_method("find_overlapping_bubble"):
+		var existing_b: ProjectileEffect = map_ref.find_overlapping_bubble(target_pos, 32.0)
+		if existing_b != null and existing_b != self:
+			existing_b.bubble_pull_px_per_sec = maxf(existing_b.bubble_pull_px_per_sec, p_pull_px_per_sec)
+			existing_b.bubble_anti_regen = existing_b.bubble_anti_regen or p_anti_regen
+		return
 	bubble_pull_px_per_sec = p_pull_px_per_sec
 	bubble_anti_regen = p_anti_regen
 
@@ -220,6 +230,26 @@ func setup_chrono_bubble(
 	p_slow_linger: float = 0.45,
 	p_source_tower: Node = null
 ) -> void:
+	# Deduplicate stacked bubbles on the exact same pixel: refresh existing bubble instead of piling alpha overdraw!
+	if p_map != null and p_map.has_method("find_overlapping_bubble"):
+		var existing_b: ProjectileEffect = p_map.find_overlapping_bubble(p_center, 28.0)
+		if existing_b != null and existing_b != self:
+			existing_b.elapsed = 0.0
+			existing_b.flight_time = maxf(existing_b.flight_time, maxf(0.25, p_duration))
+			existing_b.bubble_radius = maxf(existing_b.bubble_radius, p_radius)
+			existing_b.bubble_slow_pct = maxf(existing_b.bubble_slow_pct, p_slow_pct)
+			existing_b.bubble_slow_linger = maxf(existing_b.bubble_slow_linger, p_slow_linger)
+			existing_b.bubble_decay_flat = maxf(existing_b.bubble_decay_flat, p_decay_flat)
+			existing_b.bubble_decay_ticks = maxi(existing_b.bubble_decay_ticks, p_decay_ticks)
+			existing_b.bubble_burn_dps = maxf(existing_b.bubble_burn_dps, p_burn_dps)
+			if p_burn_dps > 0.0:
+				existing_b.bubble_burn_type = p_burn_type
+			if p_source_tower != null:
+				existing_b.source_tower_ref = weakref(p_source_tower)
+			existing_b._apply_bubble_pulse(0.0)
+			existing_b.queue_redraw()
+			_recycle()
+			return
 	is_tracer = false
 	is_bubble = true
 	start_pos = p_center
@@ -237,7 +267,10 @@ func setup_chrono_bubble(
 	map_ref = p_map
 	source_tower_ref = weakref(p_source_tower) if p_source_tower != null else null
 	_bubble_pulse_accum = 0.0
+	_bubble_draw_accum = 0.0
 	position = p_center
+	if map_ref != null and map_ref.has_method("register_active_bubble"):
+		map_ref.register_active_bubble(self)
 	_apply_bubble_pulse(0.0)
 	queue_redraw()
 
@@ -258,7 +291,10 @@ func advance_projectile(delta: float) -> void:
 		if elapsed >= flight_time:
 			_recycle()
 		else:
-			queue_redraw()
+			_bubble_draw_accum += delta
+			if _bubble_draw_accum >= 0.05:
+				_bubble_draw_accum = 0.0
+				queue_redraw()
 		return
 	if is_tracer:
 		elapsed += delta
@@ -300,10 +336,11 @@ func _apply_bubble_pulse(pulse_dt: float) -> void:
 	var src_t: Node = _get_source_tower()
 	# Time-Power Synergy: Pause overcharges active Chrono Bubbles (+25% radius)
 	var eff_radius: float = bubble_radius * (1.25 if GameState.is_enemies_frozen else 1.0)
+	var eff_r2: float = eff_radius * eff_radius
 	for enemy in map_ref.get_active_enemies():
 		if not is_instance_valid(enemy) or not enemy.is_alive():
 			continue
-		if enemy.position.distance_to(position) <= eff_radius:
+		if enemy.position.distance_squared_to(position) <= eff_r2:
 			enemy.apply_bubble_aura(bubble_slow_pct, bubble_slow_linger, bubble_decay_flat, bubble_decay_ticks, src_t)
 			if bubble_anti_regen:
 				enemy.suppress_regen(1.6)
@@ -325,16 +362,19 @@ func _detonate() -> void:
 		var active: Array[EnemyUnit] = map_ref.get_active_enemies()
 		var center_target: EnemyUnit = null
 		if direct_primary_only:
-			var best_d: float = maxf(28.0, splash_radius * 0.45)
+			var best_r: float = maxf(28.0, splash_radius * 0.45)
+			var best_d2: float = best_r * best_r
 			for enemy in active:
-				var cd: float = enemy.position.distance_to(target_pos)
-				if cd <= best_d:
-					best_d = cd
+				var cd2: float = enemy.position.distance_squared_to(target_pos)
+				if cd2 <= best_d2:
+					best_d2 = cd2
 					center_target = enemy
+		var splash_r2: float = splash_radius * splash_radius
+		var inv_splash_r: float = 1.0 / maxf(1.0, splash_radius)
 		for enemy in active:
-			var d: float = enemy.position.distance_to(target_pos)
-			if d <= splash_radius:
-				var falloff: float = lerpf(1.0, splash_edge_ratio, d / maxf(1.0, splash_radius))
+			var d2: float = enemy.position.distance_squared_to(target_pos)
+			if d2 <= splash_r2:
+				var falloff: float = lerpf(1.0, splash_edge_ratio, sqrt(d2) * inv_splash_r)
 				if shell_slag_nova_dmg > 0.0:
 					enemy.mark_slag_nova(shell_slag_nova_dmg, src_t)
 				if damage > 0.0:
@@ -412,12 +452,12 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, r * 0.58, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.10 * alpha))
 		# Expanding inner chrono wave ring
 		var pulse_t: float = fmod(elapsed * 1.15, 1.0)
-		draw_arc(Vector2.ZERO, lerpf(r * 0.22, r * 0.94, pulse_t), 0.0, TAU, 32, Color(rim_col.r, rim_col.g, rim_col.b, (1.0 - pulse_t) * 0.52 * alpha), 1.6)
+		draw_arc(Vector2.ZERO, lerpf(r * 0.22, r * 0.94, pulse_t), 0.0, TAU, 18, Color(rim_col.r, rim_col.g, rim_col.b, (1.0 - pulse_t) * 0.52 * alpha), 1.6)
 		# Rotating dual containment arcs around bubble boundary
 		var rot: float = elapsed * 1.4
-		draw_arc(Vector2.ZERO, r, rot, rot + PI * 0.72, 24, rim_col, 2.2)
-		draw_arc(Vector2.ZERO, r, rot + PI, rot + PI * 1.72, 24, rim_col, 2.2)
-		draw_arc(Vector2.ZERO, r * 0.86, -rot * 0.8, -rot * 0.8 + TAU, 32, mid_col, 1.1)
+		draw_arc(Vector2.ZERO, r, rot, rot + PI * 0.72, 14, rim_col, 2.2)
+		draw_arc(Vector2.ZERO, r, rot + PI, rot + PI * 1.72, 14, rim_col, 2.2)
+		draw_arc(Vector2.ZERO, r * 0.86, -rot * 0.8, -rot * 0.8 + TAU, 18, mid_col, 1.1)
 		# Perimeter temporal tick nodes
 		for i in range(6):
 			var a: float = rot * 0.6 + (TAU / 6.0) * float(i)

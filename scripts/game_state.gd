@@ -21,6 +21,7 @@ signal speed_changed(new_speed: float, is_paused: bool)
 signal event_logged(message: String)
 signal citadel_upgraded(new_stage: int)
 signal ability_upgraded(ability_key: String, new_tier: int)
+signal endless_started
 
 class MissionState:
 	var wave_number: int = 1
@@ -81,6 +82,8 @@ var guide_completed: bool = false
 # --- Speed Toggle (0.5x=1.5, 1x=3.0 DEFAULT, 1.5x=4.5 + Pause) ---
 var game_speed: float = Balance.DEFAULT_GAME_SPEED
 var is_speed_paused: bool = false
+var _sim_hit_stop_remaining: float = 0.0
+var _sim_hit_stop_cooldown: float = 0.0
 
 # --- Persistent Rogue-Like Meta-Progression (Persists across missions, levels & sessions via user://) ---
 const SAVE_FILE_PATH: String = "user://timedefense_save.cfg"
@@ -328,14 +331,29 @@ func continue_into_endless() -> void:
 	mission.outcome = ""
 	mission.end_reason = ""
 	is_clock_paused = false
+	is_wave_active = false
 	is_endless_mode = true
 	if AnalyticsManager != null:
 		AnalyticsManager.record_endless_continue()
 	event_logged.emit("ENDLESS CHRONO MODE ACTIVATED — survive as far as you can!")
+	endless_started.emit()
 	economy_changed.emit()
 
 
+func trigger_sim_hit_stop(duration: float = 0.045) -> void:
+	if reduce_screen_shake or mission == null or mission.is_over:
+		return
+	if _sim_hit_stop_cooldown > 0.0:
+		return
+	_sim_hit_stop_remaining = maxf(_sim_hit_stop_remaining, clampf(duration, 0.015, 0.065))
+	_sim_hit_stop_cooldown = 0.45
+
+
 func _process(delta: float) -> void:
+	if _sim_hit_stop_cooldown > 0.0:
+		_sim_hit_stop_cooldown = maxf(0.0, _sim_hit_stop_cooldown - delta)
+	if _sim_hit_stop_remaining > 0.0:
+		_sim_hit_stop_remaining = maxf(0.0, _sim_hit_stop_remaining - delta)
 	var sim_dt: float = get_sim_delta(delta)
 	if is_wave_active and sim_dt > 0.0 and not mission.is_over:
 		mission_elapsed_seconds += sim_dt
@@ -344,6 +362,8 @@ func _process(delta: float) -> void:
 func get_sim_delta(delta: float) -> float:
 	if is_clock_paused or is_speed_paused or mission.is_over:
 		return 0.0
+	if _sim_hit_stop_remaining > 0.0:
+		return delta * game_speed * 0.12
 	return delta * game_speed
 
 
@@ -424,6 +444,8 @@ func reset_mission() -> void:
 	mission_elapsed_seconds = 0.0
 	is_clock_paused = false
 	is_speed_paused = false
+	_sim_hit_stop_remaining = 0.0
+	_sim_hit_stop_cooldown = 0.0
 	game_speed = Balance.DEFAULT_GAME_SPEED
 	is_wave_active = false
 	is_enemies_frozen = false
