@@ -28,9 +28,12 @@ func _ready() -> void:
 	ev.keycode = KEY_F1
 	ev.pressed = true
 	hud._input(ev)
-	assert(debug_panel.visible != initial_vis, "F1 must toggle debug panel")
-	hud._input(ev)
-	assert(debug_panel.visible == initial_vis, "Second F1 must restore debug panel")
+	if Balance.DEV_TOOLS_ENABLED:
+		assert(debug_panel.visible != initial_vis, "F1 must toggle debug panel in dev builds")
+		hud._input(ev)
+		assert(debug_panel.visible == initial_vis, "Second F1 must restore debug panel")
+	else:
+		assert(not debug_panel.visible, "F1 must NOT expose DebugPanel in shipping builds (DEV_TOOLS_ENABLED=false)")
 
 	print("STEP0_TEST_PASS")
 	get_tree().quit(0)

@@ -157,10 +157,8 @@ func load_meta_progress(path: String = SAVE_FILE_PATH) -> bool:
 	var saved_diff: String = str(cfg.get_value("prefs", "difficulty", "standard"))
 	if Balance.DIFFICULTY_PRESETS.has(saved_diff):
 		difficulty_key = saved_diff
-	# Guide Vex is intentionally always enabled on fresh startup for testing & immediate onboarding;
-	# players can still dismiss/mute Vex for the active session.
-	prompts_muted = false
-	guide_completed = false
+	prompts_muted = bool(cfg.get_value("prefs", "prompts_muted", false))
+	guide_completed = bool(cfg.get_value("prefs", "guide_completed", false))
 	show_damage_numbers = bool(cfg.get_value("prefs", "show_damage_numbers", true))
 	auto_wave_enabled = bool(cfg.get_value("prefs", "auto_wave", false))
 	sfx_volume = clampf(float(cfg.get_value("prefs", "sfx_volume", 0.85)), 0.0, 1.0)
@@ -264,20 +262,63 @@ func has_global_camo_reveal() -> bool:
 	return int(mission.citadel_sacrifices.get("energy", 0)) > 0
 
 
-func record_level_clear(lvl_id: int, diff_key: String, wave_reached: int) -> void:
+func record_level_clear(lvl_id: int, diff_key: String, wave_reached: int, lives_left: int = -1) -> void:
 	if is_sandbox_mode:
 		return
-	var prev: Dictionary = level_medals.get(lvl_id, {"cleared": false, "best_difficulty": "standard", "best_wave": 0})
+	var prev: Dictionary = level_medals.get(lvl_id, {"cleared": false, "best_difficulty": "standard", "best_wave": 0, "stars": 0, "best_lives": 0})
 	var diff_rank := {"standard": 1, "hard": 2, "nightmare": 3}
 	var best_diff: String = str(prev.get("best_difficulty", "standard"))
 	if not bool(prev.get("cleared", false)) or int(diff_rank.get(diff_key, 1)) > int(diff_rank.get(best_diff, 1)):
 		best_diff = diff_key
+	var actual_lives: int = lives_left if lives_left >= 0 else (mission.lives if mission != null else Balance.PLAYER_STARTING_LIVES)
+	var earned_stars: int = Balance.compute_campaign_stars(true, actual_lives, diff_key)
+	var prev_stars: int = int(prev.get("stars", 1 if bool(prev.get("cleared", false)) else 0))
 	level_medals[lvl_id] = {
 		"cleared": true,
 		"best_difficulty": best_diff,
 		"best_wave": maxi(int(prev.get("best_wave", 0)), wave_reached),
+		"stars": maxi(prev_stars, earned_stars),
+		"best_lives": maxi(int(prev.get("best_lives", 0)), actual_lives),
 	}
 	save_meta_progress()
+
+
+func get_level_stars(lvl_id: int) -> int:
+	var rec: Dictionary = level_medals.get(lvl_id, {})
+	if rec.is_empty():
+		return 0
+	if rec.has("stars"):
+		return clampi(int(rec["stars"]), 0, 3)
+	return 1 if bool(rec.get("cleared", false)) else 0
+
+
+func get_total_campaign_stars() -> int:
+	var total: int = 0
+	for lid in range(1, Balance.MAX_MISSION_LEVELS + 1):
+		total += get_level_stars(lid)
+	return total
+
+
+func get_max_campaign_stars() -> int:
+	return Balance.MAX_MISSION_LEVELS * 3
+
+
+func get_highest_unlocked_planet() -> int:
+	if not Balance.CAMPAIGN_LOCK_ENFORCED:
+		return Balance.MAX_MISSION_LEVELS
+	var highest: int = 1
+	for lid in range(1, Balance.MAX_MISSION_LEVELS):
+		if bool(level_medals.get(lid, {}).get("cleared", false)):
+			highest = lid + 1
+		else:
+			break
+	return highest
+
+
+func is_planet_unlocked(lvl_id: int) -> bool:
+	if not Balance.CAMPAIGN_LOCK_ENFORCED:
+		return true
+	return clampi(lvl_id, 1, Balance.MAX_MISSION_LEVELS) <= get_highest_unlocked_planet()
 
 
 func continue_into_endless() -> void:

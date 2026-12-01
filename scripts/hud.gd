@@ -247,6 +247,7 @@ var bottom_actions_grid: GridContainer = null
 var top_controls_row: HBoxContainer = null
 var start_level_grid: GridContainer = null
 var start_action_grid: GridContainer = null
+var start_subtitle_label: Label = null
 var pause_extra_grid: GridContainer = null
 var analytics_btns_grid: GridContainer = null
 var _right_scroll: ScrollContainer = null
@@ -372,6 +373,7 @@ func _ready() -> void:
 	_setup_responsive_grids()
 	_build_guide_ui()
 	_setup_right_panel_buttons()
+	_apply_release_ui_visibility()
 	_hook_button_analytics(self)
 
 	GameState.mission_ended.connect(_on_mission_ended)
@@ -422,32 +424,75 @@ func _exit_tree() -> void:
 		GameState.ability_upgraded.disconnect(_mark_hud_dirty_arg2)
 
 
+func _apply_release_ui_visibility() -> void:
+	var dev_on: bool = Balance.DEV_TOOLS_ENABLED
+	var is_android: bool = OS.has_feature("android")
+	var show_web_dl: bool = OS.has_feature("web") or dev_on
+	if debug_button != null:
+		debug_button.visible = dev_on
+	if debug_panel != null and not dev_on:
+		debug_panel.visible = false
+	if download_button != null:
+		download_button.visible = show_web_dl and not is_android
+	if start_download_button != null:
+		start_download_button.visible = show_web_dl and not is_android
+	if fullscreen_button != null:
+		fullscreen_button.visible = not is_android
+
+
+func handle_back_request() -> bool:
+	if _is_dragging_tower and map_ref != null:
+		map_ref.cancel_drag_placement()
+		_drag_candidate_type = ""
+		_is_dragging_tower = false
+		return true
+	if pause_overlay != null and pause_overlay.visible:
+		_toggle_pause_menu()
+		return true
+	if citadel_overlay != null and citadel_overlay.visible:
+		citadel_overlay.visible = false
+		_selected_sacrifice_ids.clear()
+		_sacrifice_refinery_checked = false
+		_refresh_all()
+		return true
+	if recipes_overlay != null and recipes_overlay.visible:
+		recipes_overlay.visible = false
+		_hud_dirty = true
+		return true
+	if analytics_overlay != null and analytics_overlay.visible:
+		analytics_overlay.visible = false
+		_hud_dirty = true
+		return true
+	if between_levels_overlay != null and between_levels_overlay.visible:
+		between_levels_overlay.visible = false
+		_hud_dirty = true
+		return true
+	if guide_panel != null and guide_panel.visible:
+		_on_guide_ack_pressed()
+		return true
+	if (start_menu_overlay == null or not start_menu_overlay.visible) and (end_overlay == null or not end_overlay.visible):
+		_toggle_pause_menu()
+		return true
+	return false
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and (_seen_touch_input or DisplayServer.is_touchscreen_available())):
 		if GameState.mission != null and not GameState.mission.is_over and GameState.is_wave_active and not GameState.is_speed_paused:
 			GameState.is_speed_paused = true
 			GameState.speed_changed.emit(GameState.game_speed, true)
 			_hud_dirty = true
-		GameState.save_meta_progress()
-		if AnalyticsManager != null:
-			AnalyticsManager.save_analytics()
+		if DisplayServer.get_name() != "headless":
+			GameState.save_meta_progress()
+			if AnalyticsManager != null:
+				AnalyticsManager.save_analytics()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if DisplayServer.get_name() != "headless":
+			GameState.save_meta_progress()
+			if AnalyticsManager != null:
+				AnalyticsManager.save_analytics()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if citadel_overlay != null and citadel_overlay.visible:
-			citadel_overlay.visible = false
-			_selected_sacrifice_ids.clear()
-			_sacrifice_refinery_checked = false
-			_refresh_all()
-		elif recipes_overlay != null and recipes_overlay.visible:
-			recipes_overlay.visible = false
-			_hud_dirty = true
-		elif analytics_overlay != null and analytics_overlay.visible:
-			analytics_overlay.visible = false
-			_hud_dirty = true
-		elif between_levels_overlay != null and between_levels_overlay.visible:
-			between_levels_overlay.visible = false
-			_hud_dirty = true
-		elif start_menu_overlay == null or not start_menu_overlay.visible:
-			_toggle_pause_menu()
+		handle_back_request()
 
 
 func _reapply_overlay_bounds() -> void:
@@ -565,12 +610,12 @@ func _build_start_menu() -> void:
 	title.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
 	vbox.add_child(title)
 
-	var subtitle := Label.new()
-	subtitle.text = "SELECT MISSION SECTOR (LEVELS 1-5)  •  %s" % Balance.BALANCE_VERSION
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 11)
-	subtitle.add_theme_color_override("font_color", Color(0.75, 0.86, 0.98))
-	vbox.add_child(subtitle)
+	start_subtitle_label = Label.new()
+	start_subtitle_label.text = "5-WORLD CHRONO CAMPAIGN  •  STARS: 0 / 15"
+	start_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	start_subtitle_label.add_theme_font_size_override("font_size", 11)
+	start_subtitle_label.add_theme_color_override("font_color", Color(0.75, 0.86, 0.98))
+	vbox.add_child(start_subtitle_label)
 
 	var sep1 := HSeparator.new()
 	vbox.add_child(sep1)
@@ -583,12 +628,12 @@ func _build_start_menu() -> void:
 	start_level_grid.add_theme_constant_override("v_separation", 8)
 	vbox.add_child(start_level_grid)
 
-	var short_zone_tags: Dictionary = {
-		1: "4 Rows | 3 Blasts",
-		2: "3 Columns | 3 Blasts",
-		3: "4 Islands | 4 Blasts",
-		4: "4 Bastions | 4 Blasts",
-		5: "5 Pillboxes | 5 Blasts",
+	var planet_accents: Dictionary = {
+		1: Color(0.32, 0.74, 0.98),
+		2: Color(0.32, 0.90, 0.62),
+		3: Color(0.68, 0.54, 1.0),
+		4: Color(0.98, 0.62, 0.26),
+		5: Color(0.96, 0.34, 0.56),
 	}
 	start_level_buttons.clear()
 	for lvl_id in range(1, 6):
@@ -596,13 +641,13 @@ func _build_start_menu() -> void:
 		var lbtn := Button.new()
 		lbtn.name = "StartLevel%dButton" % lvl_id
 		lbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbtn.custom_minimum_size = Vector2(0, 48)
+		lbtn.custom_minimum_size = Vector2(0, 50)
 		lbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbtn.add_theme_font_size_override("font_size", 11)
-		lbtn.text = "%s\n(%s)" % [lcfg["short_name"], str(short_zone_tags.get(lvl_id, lcfg["zone_type"]))]
+		lbtn.text = "%s\n%s" % [lcfg["short_name"], Balance.format_star_badge(0)]
 		var captured_id: int = lvl_id
 		lbtn.pressed.connect(func() -> void: _select_level(captured_id))
-		UIIcons.apply_right_button_theme(lbtn, Color(0.32, 0.68, 0.96))
+		UIIcons.apply_right_button_theme(lbtn, planet_accents.get(lvl_id, Color(0.32, 0.68, 0.96)))
 		start_level_grid.add_child(lbtn)
 		start_level_buttons.append(lbtn)
 
@@ -644,9 +689,9 @@ func _build_start_menu() -> void:
 	rules_lbl.add_theme_font_size_override("font_size", 11)
 	rules_lbl.add_theme_color_override("font_color", Color(0.68, 0.84, 0.96))
 	rules_lbl.text = "\n".join([
-		"• DRAG & DROP PLACEMENT: Drag any tower from the right shop directly into the highlighted placement zones on the map.",
-		"• BASE VISUAL ALERTS: Watch your Citadel for hull-fire/smoke (Almost Dead) vs growing electrical lightning buildup (Surge).",
-		"• TIME POWERS & WIN CONDITION: Use Rewind, Pause, or Haste every 5 waves to discharge Surge. Charge Hive Destroyer ($450) to destroy the Alien Hive.",
+		"• 7 BASE TOWERS & 28 FUSIONS: Drag towers into glowing planet defense decks, link Command Relays for Aura buffs, and fuse 3+ rank towers up to Apex Tier-5!",
+		"• PAID TIME ABILITIES: Cast Time Freeze ($75), Overclock ($60), and Temporal Rewind ($100) cleanly with zero penalties — upgrade them T1-T5 inside the Citadel!",
+		"• CAMPAIGN STARS & ENDLESS: Clear Wave 40 for 1-3 Campaign Stars (20/20 Lives or Hard+ = 3 Stars), awaken the 3-Stage Chrono-Citadel, and push Endless Freeplay!",
 	])
 	info_vbox.add_child(rules_lbl)
 
@@ -749,7 +794,7 @@ func _build_start_menu() -> void:
 	start_analytics_button.custom_minimum_size = Vector2(124, 48)
 	start_analytics_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	start_analytics_button.add_theme_font_size_override("font_size", 11)
-	start_analytics_button.text = "ANALYTICS"
+	start_analytics_button.text = "ANALYTICS" if Balance.DEV_TOOLS_ENABLED else "CAREER & CODEX"
 	start_analytics_button.pressed.connect(open_analytics_overlay)
 	UIIcons.apply_right_button_theme(start_analytics_button, Color(0.28, 0.86, 0.96))
 	start_action_grid.add_child(start_analytics_button)
@@ -781,7 +826,7 @@ func _build_start_menu() -> void:
 
 		end_analytics_button = Button.new()
 		end_analytics_button.name = "EndAnalyticsButton"
-		end_analytics_button.text = "View Run Analytics & Export Data"
+		end_analytics_button.text = "View Run Analytics & Export Data" if Balance.DEV_TOOLS_ENABLED else "View Career Stats & Alien Codex"
 		end_analytics_button.pressed.connect(open_analytics_overlay)
 		UIIcons.apply_right_button_theme(end_analytics_button, Color(0.28, 0.86, 0.96))
 		end_vbox.add_child(end_analytics_button)
@@ -853,7 +898,7 @@ func _build_start_menu() -> void:
 
 		pause_analytics_button = Button.new()
 		pause_analytics_button.name = "PauseAnalyticsButton"
-		pause_analytics_button.text = "Analytics"
+		pause_analytics_button.text = "Analytics" if Balance.DEV_TOOLS_ENABLED else "Career"
 		pause_analytics_button.pressed.connect(func() -> void:
 			if pause_overlay.visible:
 				_toggle_pause_menu()
@@ -1064,7 +1109,7 @@ func _build_combine_and_sandbox_ui() -> void:
 	a_vbox.add_child(a_top)
 
 	var a_title := Label.new()
-	a_title.text = "PLAYTEST ANALYTICS & REAL-DATA BALANCE TELEMETRY"
+	a_title.text = "PLAYTEST ANALYTICS & REAL-DATA BALANCE TELEMETRY" if Balance.DEV_TOOLS_ENABLED else "COMMANDER CAREER & ALIEN CODEX"
 	a_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	a_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	a_title.add_theme_font_size_override("font_size", 13)
@@ -1075,7 +1120,9 @@ func _build_combine_and_sandbox_ui() -> void:
 	analytics_include_sandbox_check.name = "AnalyticsIncludeSandboxCheck"
 	analytics_include_sandbox_check.text = "Include Sandbox"
 	analytics_include_sandbox_check.button_pressed = false
+	analytics_include_sandbox_check.visible = Balance.DEV_TOOLS_ENABLED
 	analytics_include_sandbox_check.toggled.connect(func(_on: bool) -> void: _refresh_analytics_overlay())
+	UIIcons.style_checkbox(analytics_include_sandbox_check, Color(0.45, 0.88, 1.0))
 	a_top.add_child(analytics_include_sandbox_check)
 
 	var a_close := Button.new()
@@ -1106,10 +1153,10 @@ func _build_combine_and_sandbox_ui() -> void:
 	a_body.add_theme_constant_override("separation", 8)
 	a_scroll.add_child(a_body)
 
-	analytics_recs_label = _make_analytics_section(a_body, "AUTOMATED BALANCE DIAGNOSTICS", Color(1.0, 0.76, 0.36))
-	analytics_waves_label = _make_analytics_section(a_body, "WAVE LEAK HOTSPOTS & ECONOMY", Color(1.0, 0.56, 0.56))
-	analytics_towers_label = _make_analytics_section(a_body, "TOWER & COMBINATION PERFORMANCE (DMG / $)", Color(0.45, 0.94, 0.74))
-	analytics_runs_label = _make_analytics_section(a_body, "RECENT PLAYTEST RUNS", Color(0.68, 0.86, 1.0))
+	analytics_recs_label = _make_analytics_section(a_body, "AUTOMATED BALANCE DIAGNOSTICS" if Balance.DEV_TOOLS_ENABLED else "5-WORLD CAMPAIGN PROGRESS & STARS", Color(1.0, 0.76, 0.36))
+	analytics_waves_label = _make_analytics_section(a_body, "WAVE LEAK HOTSPOTS & ECONOMY" if Balance.DEV_TOOLS_ENABLED else "ALIEN BESTIARY & 4x4 ARMOR MATRIX", Color(1.0, 0.56, 0.56))
+	analytics_towers_label = _make_analytics_section(a_body, "TOWER & COMBINATION PERFORMANCE (DMG / $)" if Balance.DEV_TOOLS_ENABLED else "TOP PERFORMING TOWERS & FUSIONS", Color(0.45, 0.94, 0.74))
+	analytics_runs_label = _make_analytics_section(a_body, "RECENT PLAYTEST RUNS" if Balance.DEV_TOOLS_ENABLED else "RECENT MISSIONS", Color(0.68, 0.86, 1.0))
 
 	analytics_status_label = Label.new()
 	analytics_status_label.name = "AnalyticsStatusLabel"
@@ -1117,91 +1164,105 @@ func _build_combine_and_sandbox_ui() -> void:
 	analytics_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	analytics_status_label.add_theme_font_size_override("font_size", 11)
 	analytics_status_label.add_theme_color_override("font_color", Color(0.62, 0.96, 0.72))
-	analytics_status_label.text = "Play runs auto-save on every wave clear & mission end. Copy AI Report and paste into chat to rebalance from your data."
+	analytics_status_label.text = "Play runs auto-save on every wave clear & mission end. Copy AI Report and paste into chat to rebalance from your data." if Balance.DEV_TOOLS_ENABLED else "All career stats, campaign stars, and combat records are stored locally on your device (100% offline)."
 	a_vbox.add_child(analytics_status_label)
 
 	analytics_btns_grid = GridContainer.new()
 	analytics_btns_grid.name = "AnalyticsButtonsGrid"
-	analytics_btns_grid.columns = 5
+	analytics_btns_grid.columns = 5 if Balance.DEV_TOOLS_ENABLED else 2
 	analytics_btns_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	analytics_btns_grid.add_theme_constant_override("h_separation", 8)
 	analytics_btns_grid.add_theme_constant_override("v_separation", 8)
 	a_vbox.add_child(analytics_btns_grid)
 
-	var btn_copy_ai := Button.new()
-	btn_copy_ai.name = "AnalyticsCopyReportButton"
-	btn_copy_ai.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_copy_ai.custom_minimum_size = Vector2(0, 34)
-	btn_copy_ai.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn_copy_ai.text = "Copy AI Report"
-	btn_copy_ai.pressed.connect(func() -> void:
-		if AnalyticsManager != null:
-			AnalyticsManager.copy_report_to_clipboard(false)
-			analytics_status_label.text = "Copied AI Balance Report to clipboard! Paste it directly in chat to tune towers & waves."
-	)
-	UIIcons.apply_right_button_theme(btn_copy_ai, Color(0.28, 0.88, 0.62))
-	analytics_btns_grid.add_child(btn_copy_ai)
+	if Balance.DEV_TOOLS_ENABLED:
+		var btn_copy_ai := Button.new()
+		btn_copy_ai.name = "AnalyticsCopyReportButton"
+		btn_copy_ai.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_copy_ai.custom_minimum_size = Vector2(0, 34)
+		btn_copy_ai.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn_copy_ai.text = "Copy AI Report"
+		btn_copy_ai.pressed.connect(func() -> void:
+			if AnalyticsManager != null:
+				AnalyticsManager.copy_report_to_clipboard(false)
+				analytics_status_label.text = "Copied AI Balance Report to clipboard! Paste it directly in chat to tune towers & waves."
+		)
+		UIIcons.apply_right_button_theme(btn_copy_ai, Color(0.28, 0.88, 0.62))
+		analytics_btns_grid.add_child(btn_copy_ai)
 
-	var btn_copy_json := Button.new()
-	btn_copy_json.name = "AnalyticsCopyJsonButton"
-	btn_copy_json.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_copy_json.custom_minimum_size = Vector2(0, 34)
-	btn_copy_json.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn_copy_json.text = "Copy Raw JSON"
-	btn_copy_json.pressed.connect(func() -> void:
-		if AnalyticsManager != null:
-			AnalyticsManager.copy_report_to_clipboard(true)
-			analytics_status_label.text = "Copied full JSON telemetry payload to clipboard (importable into analytics.html)."
-	)
-	UIIcons.apply_right_button_theme(btn_copy_json, Color(0.38, 0.72, 0.98))
-	analytics_btns_grid.add_child(btn_copy_json)
+		var btn_copy_json := Button.new()
+		btn_copy_json.name = "AnalyticsCopyJsonButton"
+		btn_copy_json.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_copy_json.custom_minimum_size = Vector2(0, 34)
+		btn_copy_json.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn_copy_json.text = "Copy Raw JSON"
+		btn_copy_json.pressed.connect(func() -> void:
+			if AnalyticsManager != null:
+				AnalyticsManager.copy_report_to_clipboard(true)
+				analytics_status_label.text = "Copied full JSON telemetry payload to clipboard (importable into analytics.html)."
+		)
+		UIIcons.apply_right_button_theme(btn_copy_json, Color(0.38, 0.72, 0.98))
+		analytics_btns_grid.add_child(btn_copy_json)
 
-	var btn_dl_json := Button.new()
-	btn_dl_json.name = "AnalyticsDownloadJsonButton"
-	btn_dl_json.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_dl_json.custom_minimum_size = Vector2(0, 34)
-	btn_dl_json.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn_dl_json.text = "Export .JSON"
-	btn_dl_json.pressed.connect(func() -> void:
-		if AnalyticsManager != null:
-			analytics_status_label.text = AnalyticsManager.download_json_export()
-	)
-	UIIcons.apply_right_button_theme(btn_dl_json, Color(0.68, 0.54, 0.96))
-	analytics_btns_grid.add_child(btn_dl_json)
+		var btn_dl_json := Button.new()
+		btn_dl_json.name = "AnalyticsDownloadJsonButton"
+		btn_dl_json.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_dl_json.custom_minimum_size = Vector2(0, 34)
+		btn_dl_json.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn_dl_json.text = "Export .JSON"
+		btn_dl_json.pressed.connect(func() -> void:
+			if AnalyticsManager != null:
+				analytics_status_label.text = AnalyticsManager.download_json_export()
+		)
+		UIIcons.apply_right_button_theme(btn_dl_json, Color(0.68, 0.54, 0.96))
+		analytics_btns_grid.add_child(btn_dl_json)
 
-	var btn_web_dash := Button.new()
-	btn_web_dash.name = "AnalyticsOpenDashboardButton"
-	btn_web_dash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_web_dash.custom_minimum_size = Vector2(0, 34)
-	btn_web_dash.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn_web_dash.text = "Visual Dashboard"
-	btn_web_dash.pressed.connect(func() -> void:
-		if AnalyticsManager != null:
-			if AnalyticsManager.open_web_dashboard():
-				analytics_status_label.text = "Opened analytics.html visual dashboard in a new tab (auto-synced with localStorage)."
-			else:
-				analytics_status_label.text = "Open https://toxicw8st.github.io/time-defense/analytics.html and paste/drop your JSON export."
-	)
-	UIIcons.apply_right_button_theme(btn_web_dash, Color(0.95, 0.76, 0.28))
-	analytics_btns_grid.add_child(btn_web_dash)
+		var btn_web_dash := Button.new()
+		btn_web_dash.name = "AnalyticsOpenDashboardButton"
+		btn_web_dash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_web_dash.custom_minimum_size = Vector2(0, 34)
+		btn_web_dash.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn_web_dash.text = "Visual Dashboard"
+		btn_web_dash.pressed.connect(func() -> void:
+			if AnalyticsManager != null:
+				if AnalyticsManager.open_web_dashboard():
+					analytics_status_label.text = "Opened analytics.html visual dashboard in a new tab (auto-synced with localStorage)."
+				else:
+					analytics_status_label.text = "Open https://toxicw8st.github.io/time-defense/analytics.html and paste/drop your JSON export."
+		)
+		UIIcons.apply_right_button_theme(btn_web_dash, Color(0.95, 0.76, 0.28))
+		analytics_btns_grid.add_child(btn_web_dash)
+	else:
+		var btn_open_recipes := Button.new()
+		btn_open_recipes.name = "CareerOpenRecipesButton"
+		btn_open_recipes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_open_recipes.custom_minimum_size = Vector2(0, 34)
+		btn_open_recipes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn_open_recipes.text = "Open 28 Tower Fusions & Apex Codex"
+		btn_open_recipes.pressed.connect(func() -> void:
+			analytics_overlay.visible = false
+			open_recipes_overlay()
+		)
+		UIIcons.apply_right_button_theme(btn_open_recipes, Color(0.95, 0.78, 0.30))
+		analytics_btns_grid.add_child(btn_open_recipes)
 
 	analytics_reset_button = Button.new()
 	analytics_reset_button.name = "AnalyticsResetButton"
 	analytics_reset_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	analytics_reset_button.custom_minimum_size = Vector2(116, 34)
 	analytics_reset_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	analytics_reset_button.text = "Reset Data"
+	analytics_reset_button.text = "Reset Data" if Balance.DEV_TOOLS_ENABLED else "Reset Career History"
 	analytics_reset_button.pressed.connect(func() -> void:
 		if not _analytics_reset_armed:
 			_analytics_reset_armed = true
 			analytics_reset_button.text = "Confirm Clear?"
-			analytics_status_label.text = "Click Confirm Clear? again to wipe saved playtest analytics history."
+			analytics_status_label.text = "Tap Confirm Clear? again to clear saved local mission history."
 			return
 		_analytics_reset_armed = false
-		analytics_reset_button.text = "Reset Data"
+		analytics_reset_button.text = "Reset Data" if Balance.DEV_TOOLS_ENABLED else "Reset Career History"
 		if AnalyticsManager != null:
 			AnalyticsManager.clear_analytics_history()
-		analytics_status_label.text = "Cleared playtest analytics history."
+		analytics_status_label.text = "Cleared saved mission history."
 		_refresh_analytics_overlay()
 	)
 	UIIcons.apply_right_button_theme(analytics_reset_button, Color(0.92, 0.42, 0.42))
@@ -1526,8 +1587,77 @@ func open_analytics_overlay() -> void:
 func _refresh_analytics_overlay() -> void:
 	if analytics_overlay == null or AnalyticsManager == null:
 		return
-	var inc_sb: bool = analytics_include_sandbox_check != null and analytics_include_sandbox_check.button_pressed
+	var inc_sb: bool = Balance.DEV_TOOLS_ENABLED and analytics_include_sandbox_check != null and analytics_include_sandbox_check.button_pressed
 	var s: Dictionary = AnalyticsManager.compute_aggregate_summary(inc_sb)
+	if not Balance.DEV_TOOLS_ENABLED:
+		if analytics_kpi_label != null:
+			analytics_kpi_label.text = "Campaign Stars: %d / %d  |  Runs: %d (W:%d L:%d)  |  Win Rate: %.0f%%  |  Meta-Research: %d R" % [
+				GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars(),
+				int(s["total_runs"]), int(s["wins"]), int(s["losses"]),
+				float(s["win_rate_pct"]), GameState.meta_research,
+			]
+		if analytics_recs_label != null:
+			var plines: PackedStringArray = []
+			for lid in range(1, Balance.MAX_MISSION_LEVELS + 1):
+				var lcfg: Dictionary = Balance.LEVELS[lid]
+				var st_cnt: int = GameState.get_level_stars(lid)
+				var bw: int = GameState.get_level_best_wave(lid)
+				var medal: Dictionary = GameState.level_medals.get(lid, {})
+				var best_d: String = str(medal.get("best_difficulty", "standard")).capitalize()
+				var status_s: String = ("CLEARED (%s) | Best W%d" % [best_d, bw]) if bool(medal.get("cleared", false)) else (("Best W%d / 40" % bw) if bw > 0 else "Unexplored")
+				plines.append("%s  %s (%s)  —  %s" % [
+					Balance.format_star_badge(st_cnt), str(lcfg["short_name"]), str(lcfg.get("biome", "")), status_s
+				])
+			plines.append("Star Rules: [*] Clear Wave 40  |  [**] 15+ Lives or Hard+  |  [***] 20/20 Lives or Hard+ 15+ Lives")
+			analytics_recs_label.text = "\n".join(plines)
+		if analytics_waves_label != null:
+			var blines: PackedStringArray = [
+				"4x4 ARMOR MATRIX: Normal (150% Mutated, 50% Armored)  |  Piercing (150% Armored, 180% Juggernaut)",
+				"                  Laser (150% Standard, 135% Mutated, 10% Reflective)  |  Time (150% Reflective, 30% Mutated)",
+				"",
+			]
+			for ek in ["crawler", "rusher", "brute", "blitzer", "stalker", "mender", "carrier", "conduit", "juggernaut", "colossus"]:
+				var ecfg: Dictionary = Balance.ENEMIES[ek]
+				var tags: String = "+".join(ecfg["armour_tags"])
+				blines.append("• %s [W%d+ | %d HP | %s] — %s" % [
+					str(ecfg["name"]), int(ecfg.get("first_wave", 1)), int(ecfg["base_hp"]), tags, ComedyLines.get_enemy_flavor(ek)
+				])
+			analytics_waves_label.text = "\n".join(blines)
+		if analytics_towers_label != null:
+			var tlines: PackedStringArray = []
+			var tb: Array = s["tower_board"]
+			var lim_t: int = mini(12, tb.size())
+			if lim_t == 0:
+				tlines.append("Deploy towers and clear waves to build your Commander Tower Leaderboard.")
+			for i in range(lim_t):
+				var t: Dictionary = tb[i]
+				var tag: String = "[FUSION] " if bool(t["is_combo"]) else ""
+				tlines.append("%s%s  |  Built: %d  |  Dmg: %.0f  |  Kills: %d  |  %.1f Dmg/$" % [
+					tag, str(t["name"]), int(t["built"]), float(t["damage"]), int(t["kills"]), float(t["dmg_per_dollar"]),
+				])
+			analytics_towers_label.text = "\n".join(tlines)
+		if analytics_runs_label != null:
+			var all_r: Array = AnalyticsManager.get_all_runs_including_active()
+			var run_lines: PackedStringArray = []
+			var shown: int = 0
+			for i in range(all_r.size() - 1, -1, -1):
+				var r: Dictionary = all_r[i]
+				if bool(r.get("is_sandbox", false)):
+					continue
+				var r_lid: int = clampi(int(r.get("level", 1)), 1, Balance.MAX_MISSION_LEVELS)
+				var pname: String = str(Balance.LEVELS[r_lid].get("planet_name", "Planet %d" % r_lid))
+				run_lines.append("%s (%s) -> %s @ Wave %d  |  Lives: %d / %d" % [
+					pname, str(r.get("difficulty", "standard")).capitalize(),
+					str(r.get("outcome", "")).to_upper(), int(r.get("max_wave_reached", 1)),
+					int(r.get("lives_remaining", 0)), Balance.PLAYER_STARTING_LIVES,
+				])
+				shown += 1
+				if shown >= 8:
+					break
+			if run_lines.is_empty():
+				run_lines.append("No completed missions recorded yet — launch Aegis Prime to begin your Campaign!")
+			analytics_runs_label.text = "\n".join(run_lines)
+		return
 	if analytics_kpi_label != null:
 		var pu: Dictionary = s["powers_used"]
 		var uc: Dictionary = s["upgrade_counts"]
@@ -2974,15 +3104,11 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode == KEY_F1:
-			debug_panel.visible = not debug_panel.visible
+			if Balance.DEV_TOOLS_ENABLED:
+				debug_panel.visible = not debug_panel.visible
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE:
-			if _is_dragging_tower and map_ref != null:
-				map_ref.cancel_drag_placement()
-				_drag_candidate_type = ""
-				_is_dragging_tower = false
-			else:
-				_toggle_pause_menu()
+			handle_back_request()
 			get_viewport().set_input_as_handled()
 		elif not _is_any_blocking_overlay_visible():
 			if event.keycode == KEY_EQUAL or event.keycode == KEY_KP_ADD:
@@ -3187,7 +3313,8 @@ func _refresh_all() -> void:
 
 	var mode_tag: String = " [SANDBOX]" if GameState.is_sandbox_mode else (" [ENDLESS]" if GameState.is_endless_mode else "")
 	_refresh_zoom_controls()
-	wave_label.text = "Wave %d / %d (Sector %d)%s" % [m.wave_number, max_w, GameState.selected_map_level, mode_tag]
+	var cur_pname: String = str(GameState.get_level_cfg().get("planet_name", "Planet %d" % GameState.selected_map_level))
+	wave_label.text = "%s  •  Wave %d / %d%s" % [cur_pname, m.wave_number, max_w, mode_tag]
 	money_label.text = "Money: $INF (SANDBOX)" if GameState.is_sandbox_mode else ("Money: $%d" % m.economy["money"])
 	research_label.text = "Research: %d R (%d/%d)" % [
 		GameState.meta_research,
@@ -3717,25 +3844,27 @@ func _refresh_research_panel() -> void:
 	var lvl_btns: Array[Button] = [level_1_button, level_2_button, level_3_button, level_4_button, level_5_button]
 	for idx in range(lvl_btns.size()):
 		if lvl_btns[idx] != null:
-			lvl_btns[idx].modulate = Color(0.45, 0.95, 1.0) if sel_map == (idx + 1) else Color.WHITE
+			var lab_lid: int = idx + 1
+			var lab_cfg: Dictionary = Balance.LEVELS[lab_lid]
+			lvl_btns[idx].text = "%s %s" % [str(lab_cfg["short_name"]), Balance.format_star_badge(GameState.get_level_stars(lab_lid))]
+			lvl_btns[idx].modulate = Color(0.45, 0.95, 1.0) if sel_map == lab_lid else Color.WHITE
 
 	if start_menu_overlay != null:
-		var short_zone_tags: Dictionary = {
-			1: "4 Rows",
-			2: "3 Columns",
-			3: "4 Islands",
-			4: "4 Bastions",
-			5: "5 Pillboxes",
-		}
+		if start_subtitle_label != null:
+			start_subtitle_label.text = "5-WORLD CHRONO CAMPAIGN  •  STARS: %d / %d" % [
+				GameState.get_total_campaign_stars(),
+				GameState.get_max_campaign_stars(),
+			]
 		for idx in range(start_level_buttons.size()):
 			var sbtn: Button = start_level_buttons[idx]
 			var lid: int = idx + 1
 			var lcfg: Dictionary = Balance.LEVELS[lid]
 			var is_active: bool = (sel_map == lid)
-			var cleared_tag: String = " [*]" if bool(GameState.level_medals.get(lid, {}).get("cleared", false)) else ""
+			var stars_n: int = GameState.get_level_stars(lid)
+			var star_badge: String = Balance.format_star_badge(stars_n)
 			var bw: int = GameState.get_level_best_wave(lid)
-			var best_tag: String = (" | Best W%d" % bw) if bw > 0 else " | Goal W40"
-			sbtn.text = "%s%s\n(%s%s)" % [lcfg["short_name"], cleared_tag, str(short_zone_tags.get(lid, lcfg["zone_type"])), best_tag]
+			var best_tag: String = ("Best W%d" % bw) if bw > 0 else "Goal W40"
+			sbtn.text = "%s\n%s %s" % [lcfg["short_name"], star_badge, best_tag]
 			sbtn.modulate = Color(0.45, 0.98, 1.0) if is_active else Color.WHITE
 		for dk in start_diff_buttons.keys():
 			var dbtn: Button = start_diff_buttons[dk]
@@ -3743,25 +3872,29 @@ func _refresh_research_panel() -> void:
 		if start_level_title_label != null:
 			start_level_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var sel_bw: int = GameState.get_level_best_wave(sel_map)
+			var sel_stars: String = Balance.format_star_badge(GameState.get_level_stars(sel_map))
 			var bw_str: String = (" | Best W%d" % sel_bw) if sel_bw > 0 else ""
-			start_level_title_label.text = "%s — Goal: W%d -> Endless%s" % [
+			start_level_title_label.text = "CH.%d: %s  %s%s" % [
+				int(map_cfg.get("campaign_chapter", sel_map)),
 				str(map_cfg["name"]).to_upper(),
-				WavesData.MISSION_TARGET_WAVE,
+				sel_stars,
 				bw_str,
 			]
 		if start_level_desc_label != null:
 			var mod_txt: String = str(map_cfg.get("modifier_label", ""))
 			var diff_cfg: Dictionary = GameState.get_difficulty_cfg()
-			var extra_line: String = ("\nSector Modifier: %s  |  Difficulty: %s (%s)" % [mod_txt, str(diff_cfg["name"]), str(diff_cfg["desc"])]) if mod_txt != "" else ("\nDifficulty: %s (%s)" % [str(diff_cfg["name"]), str(diff_cfg["desc"])])
+			var extra_line: String = ("\n%s  |  Difficulty: %s (%s)" % [mod_txt, str(diff_cfg["name"]), str(diff_cfg["desc"])]) if mod_txt != "" else ("\nDifficulty: %s (%s)" % [str(diff_cfg["name"]), str(diff_cfg["desc"])])
 			start_level_desc_label.text = str(map_cfg["description"]) + extra_line + "\n" + ComedyLines.get_level_lore(sel_map)
 		if start_meta_label != null:
-			start_meta_label.text = "Persistent Meta-Research Available: %d R (Max %d R earned per mission)" % [res, Balance.MAX_RESEARCH_PER_MISSION]
+			start_meta_label.text = "Persistent Meta-Research: %d R  •  Campaign Stars: %d / %d (Max %d R / mission)" % [
+				res, GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars(), Balance.MAX_RESEARCH_PER_MISSION
+			]
 		if start_play_button != null:
-			start_play_button.text = "START %s" % str(map_cfg["name"]).to_upper()
+			start_play_button.text = "DEPLOY: %s" % str(map_cfg.get("planet_name", map_cfg["name"])).to_upper()
 		if start_sandbox_button != null:
-			start_sandbox_button.text = "SANDBOX (LV %d)" % sel_map
+			start_sandbox_button.text = "SANDBOX (%s)" % str(map_cfg.get("planet_name", "LV %d" % sel_map)).to_upper()
 	if lab_sandbox_button != null:
-		lab_sandbox_button.text = "Sandbox (Lv %d)" % sel_map
+		lab_sandbox_button.text = "Sandbox (%s)" % str(map_cfg.get("planet_name", "Lv %d" % sel_map))
 
 	var can_spend_now: bool = not GameState.is_wave_active and (GameState.mission.wave_number == 1 or GameState.mission.is_over)
 	for key in RESEARCH_ORDER:
@@ -4632,10 +4765,12 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 			sandbox_toggle_button.custom_minimum_size.x = 84.0
 
 	# Shop, Tower, Bottom & Overlay Responsive Grids (multi-col chunky cards on Portrait so nothing is elongated!)
+	_apply_release_ui_visibility()
 	if start_level_grid != null:
 		start_level_grid.columns = 3 if is_port else 5
 	if start_action_grid != null:
-		start_action_grid.columns = 2 if is_port else 5
+		var dl_vis: bool = (start_download_button != null and start_download_button.visible)
+		start_action_grid.columns = 2 if is_port else (5 if dl_vis else 4)
 		if start_download_button != null:
 			start_download_button.custom_minimum_size.x = 0.0 if is_port else 128.0
 		if start_analytics_button != null:
@@ -4643,7 +4778,7 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	if pause_extra_grid != null:
 		pause_extra_grid.columns = 2 if is_port else 5
 	if analytics_btns_grid != null:
-		analytics_btns_grid.columns = 2 if is_port else 5
+		analytics_btns_grid.columns = 2 if (is_port or not Balance.DEV_TOOLS_ENABLED) else 5
 		if analytics_reset_button != null:
 			analytics_reset_button.custom_minimum_size.x = 0.0 if is_port else 116.0
 	var bl_title := get_node_or_null("BetweenLevelsOverlay/Margin/VBox/TitleLabel") as Label
@@ -5160,9 +5295,10 @@ func _check_teaching_prompt() -> void:
 	var mood: String = "smirk"
 
 	if w == 1 and st == WaveManager.State.BUILD:
+		var pcfg: Dictionary = GameState.get_level_cfg()
 		beat_id = "w1_build"
-		title_txt = "VEX (1/8)  —  LOCK & LOAD"
-		body_txt = "First rule of surviving an alien invasion: spend that $200! Drag a Blaster or Laser Spire from the shop right into the glowing placement zones — then hit START WAVE when you're armed."
+		title_txt = "VEX (1/8)  —  %s" % str(pcfg.get("campaign_briefing_title", "LOCK & LOAD"))
+		body_txt = "%s\n\nSpend your starting $200 by dragging a Blaster or Laser Spire into the glowing lunar defense decks — then tap START WAVE!" % str(pcfg.get("campaign_briefing_body", "Hold the line!"))
 		mood = "excited"
 	elif w == 1 and st == WaveManager.State.SPAWNING:
 		beat_id = "w1_combat"
@@ -5300,12 +5436,22 @@ func _on_mission_ended(outcome: String, reason: String) -> void:
 		end_endless_button.visible = (outcome == "won" and not GameState.is_sandbox_mode)
 	_reapply_overlay_bounds()
 	call_deferred("_reapply_overlay_bounds")
-	if outcome == "won":
-		end_title_label.text = "* SECTOR MILESTONE CLEARED (WAVE 40)!"
-	else:
-		end_title_label.text = "DEFEAT - CITADEL LOST (WAVE %d)" % GameState.mission.wave_number
-
+	var lcfg_end: Dictionary = GameState.get_level_cfg()
 	var m := GameState.mission
+	var run_stars: int = Balance.compute_campaign_stars(outcome == "won", m.lives, GameState.difficulty_key)
+	var star_line: String = ""
+	if outcome == "won":
+		end_title_label.text = "* %s" % str(lcfg_end.get("campaign_victory_title", "SECTOR MILESTONE CLEARED (WAVE 40)!"))
+		star_line = "CAMPAIGN STARS: %s (%d/3 this mission  •  Campaign Total: %d/%d)\n%s" % [
+			Balance.format_star_badge(run_stars),
+			run_stars,
+			GameState.get_total_campaign_stars(),
+			GameState.get_max_campaign_stars(),
+			str(lcfg_end.get("campaign_victory_body", "")),
+		]
+	else:
+		end_title_label.text = "DEFEAT - %s LOST (WAVE %d)" % [str(lcfg_end.get("planet_name", "CITADEL")).to_upper(), GameState.mission.wave_number]
+
 	var best_w: int = GameState.get_level_best_wave(GameState.selected_map_level)
 	var review: Dictionary = ComedyLines.get_end_of_run_review(outcome, m)
 	var endless_hint: String = ""
@@ -5317,7 +5463,7 @@ func _on_mission_ended(outcome: String, reason: String) -> void:
 			if bool(m.cleared_waves.get(mw, false)):
 				cleared_ms.append("W%d %s" % [mw, str(Balance.ENDLESS_MILESTONES[mw]["title"])])
 		endless_hint = ("Endless Badges Earned: " + ", ".join(cleared_ms)) if not cleared_ms.is_empty() else "Next Endless Milestone: Wave 45 (+15 Bonus Research!)"
-	end_stats_label.text = "\n".join([
+	end_stats_label.text = "\n".join(([star_line, ""] if star_line != "" else []) + [
 		"* PERFORMANCE REVIEW: %s" % str(review.get("badge", "")),
 		str(review.get("note", "")),
 		"",

@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "project": "TimeDefense",
+  "art_brief": "assets/maps/planet_art_brief.md",
+  "target_size": "1410x720",
+  "assets": [
+    {
+      "id": "planet_1_aegis_prime",
+      "level_id": 1,
+      "planet_id": "aegis_prime",
+      "name": "Aegis Prime (Lunar Orbital Outpost)",
+      "path": "assets/maps/aegis_prime.jpg",
+      "role": "battlefield_terrain_background",
+      "dimensions": "1410x720",
+      "transparency": false,
+      "mean_luminance": 0.165,
+      "size_kb": 157.7,
+      "source": "image-generator (Gemini)",
+      "license": "Project original (AI-generated, custom normalized 940:480 Q92)",
+      "status": "approved_for_live_review",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "planet_2_verdant_9",
+      "level_id": 2,
+      "planet_id": "verdant_9",
+      "name": "Verdant-9 (Bioluminescent Jungle Canyon)",
+      "path": "assets/maps/verdant_9.png",
+      "role": "battlefield_terrain_background",
+      "dimensions": "1880x960",
+      "transparency": false,
+      "source": "pending_after_p1_approval",
+      "license": "Project original",
+      "status": "planned",
+      "technical_checks_passed": false
+    },
+    {
+      "id": "planet_3_cryo_vesper",
+      "level_id": 3,
+      "planet_id": "cryo_vesper",
+      "name": "Cryo-Vesper (Glacial Crystal Islands)",
+      "path": "assets/maps/cryo_vesper.png",
+      "role": "battlefield_terrain_background",
+      "dimensions": "1880x960",
+      "transparency": false,
+      "source": "pending_after_p1_approval",
+      "license": "Project original",
+      "status": "planned",
+      "technical_checks_passed": false
+    },
+    {
+      "id": "planet_4_pyro_forge",
+      "level_id": 4,
+      "planet_id": "pyro_forge",
+      "name": "Pyro-Forge IV (Volcanic Caldera Spiral)",
+      "path": "assets/maps/pyro_forge.png",
+      "role": "battlefield_terrain_background",
+      "dimensions": "1880x960",
+      "transparency": false,
+      "source": "pending_after_p1_approval",
+      "license": "Project original",
+      "status": "planned",
+      "technical_checks_passed": false
+    },
+    {
+      "id": "planet_5_xeno_singularity",
+      "level_id": 5,
+      "planet_id": "xeno_singularity",
+      "name": "Xeno-Singularity (Alien Hive Homeworld)",
+      "path": "assets/maps/xeno_singularity.png",
+      "role": "battlefield_terrain_background",
+      "dimensions": "1880x960",
+      "transparency": false,
+      "source": "pending_after_p1_approval",
+      "license": "Project original",
+      "status": "planned",
+      "technical_checks_passed": false
+    }
+  ]
+}

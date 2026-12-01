@@ -70,6 +70,16 @@ static func get_character_texture(char_key: String) -> Texture2D:
 	return _load_tex(ROOT + "characters/" + char_key + ".png")
 
 
+static func get_planet_background(planet_id: String) -> Texture2D:
+	if planet_id == "":
+		return null
+	for ext in [".jpg", ".png"]:
+		var p: String = "res://assets/maps/" + planet_id + ext
+		if ResourceLoader.exists(p) or FileAccess.file_exists(p):
+			return _load_tex(p)
+	return null
+
+
 ## Draws a texture centered around `pivot_norm` at `center`, rotated by `angle` radians.
 ## Preserves any parent `_draw()` translation passed via `restore_offset` (e.g. map screen shake).
 static func draw_sprite_oriented(

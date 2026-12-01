@@ -8,7 +8,9 @@ extends RefCounted
 ## s$ and b$ are strictly separate numbers.
 
 # --- Viewport & Map ---
-const BALANCE_VERSION: String = "v3.2-command-relay"
+const BALANCE_VERSION: String = "v3.3-planets-p1"
+const DEV_TOOLS_ENABLED: bool = false # Set true locally to expose Dbg panel, raw JSON/CSV exports & cloud sync
+const CAMPAIGN_LOCK_ENFORCED: bool = false # Campaign progression hook (ready to flip on once Campaign pacing is finalized)
 const DEFAULT_GAME_SPEED: float = 3.0 # Old 3x is now the crisp 1x default; options: 0.5x (1.5), 1x (3.0), 1.5x (4.5)
 const SPEED_OPTION_SLOW: float = 1.5  # 0.5x of default
 const SPEED_OPTION_NORMAL: float = 3.0 # 1.0x default
@@ -1920,71 +1922,138 @@ const BASE_ATTACK_FIRE_WARNING_TIME: float = 1.0
 
 const LEVELS: Dictionary = {
 	1: {
-		"name": "Level 1: Chrono Rows",
-		"short_name": "Lv1: Chrono Rows",
+		"planet_id": "aegis_prime",
+		"planet_name": "Aegis Prime",
+		"biome": "Lunar Orbital Outpost",
+		"campaign_chapter": 1,
+		"ambient_fx": "lunar_dust",
+		"name": "Aegis Prime: Lunar Outpost",
+		"short_name": "1. Aegis Prime",
 		"zone_type": "4 Horizontal Row Zones",
 		"shots_required": 3,
-		"modifier_label": "Standard Sector Rules",
+		"modifier_label": "Standard Orbital Rules",
 		"enemy_hp_bonus": 0.0,
 		"tower_range_bonus": 0.0,
 		"blitzer_speed_bonus": 0.0,
 		"bounty_bonus": 0.0,
 		"starting_money_bonus": 0,
-		"description": "Classic S-trench battlefield across 4 horizontal row zones. Clear Wave 40 for the Sector Medal, then awaken your Chrono-Citadel and push Endless Freeplay!",
+		"description": "Cratered lunar outpost with 4 fortified row decks. Hold through Wave 40 to secure orbit, earn up to 3 Campaign Stars, and unlock Endless Freeplay!",
+		"campaign_briefing_title": "CHAPTER 1: AEGIS PRIME — LUNAR OUTPOST",
+		"campaign_briefing_body": "Commander! Warlord Krag's vanguard just tore open an Alien Rift across our outer moon, Aegis Prime. Defend the 4 Lunar Row Decks through Wave 40 to secure orbit and lock our jump vector toward Verdant-9!",
+		"campaign_victory_title": "AEGIS PRIME SECURED — CHAPTER 1 CLEAR!",
+		"campaign_victory_body": "Orbital perimeter stabilized! Warlord Krag's remaining fleet fled into the canopy canyons of Verdant-9. Keep pushing Endless here or deploy to Planet 2!",
 	},
 	2: {
-		"name": "Level 2: Vertical Corridors",
-		"short_name": "Lv2: Vertical Corridors",
+		"planet_id": "verdant_9",
+		"planet_name": "Verdant-9",
+		"biome": "Bioluminescent Jungle Canyon",
+		"campaign_chapter": 2,
+		"ambient_fx": "jungle_spores",
+		"name": "Verdant-9: Jungle Canyon",
+		"short_name": "2. Verdant-9",
 		"zone_type": "3 Vertical Column Zones",
 		"shots_required": 3,
-		"modifier_label": "Sector Mod: Blitzers +12% faster",
+		"modifier_label": "Planet Mod: Blitzers +12% faster",
 		"enemy_hp_bonus": 0.0,
 		"tower_range_bonus": 0.0,
 		"blitzer_speed_bonus": 0.12,
 		"bounty_bonus": 0.0,
 		"starting_money_bonus": 0,
-		"description": "Vertical canyon switchbacks with 3 tall corridor columns. Blitzers surge +12% faster. Clear Wave 40 for your Medal, then test your build in Endless!",
+		"description": "Bioluminescent jungle ravines with 3 tall ridge columns. Blitzers surge +12% faster down the canyon wind-tunnels. Clear Wave 40 for Planet 2 Stars!",
+		"campaign_briefing_title": "CHAPTER 2: VERDANT-9 — JUNGLE CANYON",
+		"campaign_briefing_body": "Krag hid a relay hive inside the glowing canopy ravines of Verdant-9. Watch the steep vertical lanes — Blitzers move +12% faster here!",
+		"campaign_victory_title": "VERDANT-9 LIBERATED — CHAPTER 2 CLEAR!",
+		"campaign_victory_body": "Jungle relay neutralized! Long-range scanners picked up frozen cryo-spires activating on Cryo-Vesper — prepare for Planet 3!",
 	},
 	3: {
-		"name": "Level 3: Twin Citadel Islands",
-		"short_name": "Lv3: Citadel Islands",
+		"planet_id": "cryo_vesper",
+		"planet_name": "Cryo-Vesper",
+		"biome": "Glacial Crystal Islands",
+		"campaign_chapter": 3,
+		"ambient_fx": "ice_snow",
+		"name": "Cryo-Vesper: Glacial Islands",
+		"short_name": "3. Cryo-Vesper",
 		"zone_type": "4 Central Island Zones",
 		"shots_required": 4,
-		"modifier_label": "Sector Mod: All towers +8% range",
+		"modifier_label": "Planet Mod: All towers +8% range",
 		"enemy_hp_bonus": 0.0,
 		"tower_range_bonus": 0.08,
 		"blitzer_speed_bonus": 0.0,
 		"bounty_bonus": 0.0,
 		"starting_money_bonus": 0,
-		"description": "Wide perimeter loops around 4 elevated central island plazas (all towers +8% range). Clear Wave 40, then push Endless Freeplay!",
+		"description": "Crystal-clear sub-zero atmosphere boosts all tower optics +8% range across 4 central ice fortress islands. Clear Wave 40 to claim Cryo-Vesper!",
+		"campaign_briefing_title": "CHAPTER 3: CRYO-VESPER — GLACIAL ISLANDS",
+		"campaign_briefing_body": "Welcome to Cryo-Vesper, Commander! Thin glacial air gives every turret +8% range from the 4 central ice islands — use crossfire overlaps to shatter Krag's armored push.",
+		"campaign_victory_title": "CRYO-VESPER HELD — CHAPTER 3 CLEAR!",
+		"campaign_victory_body": "Ice moon secured! Thermal blooms detected on the volcanic forge world Pyro-Forge IV — next stop, Chapter 4!",
 	},
 	4: {
-		"name": "Level 4: Spiral Labyrinth",
-		"short_name": "Lv4: Spiral Labyrinth",
+		"planet_id": "pyro_forge",
+		"planet_name": "Pyro-Forge IV",
+		"biome": "Volcanic Caldera Spiral",
+		"campaign_chapter": 4,
+		"ambient_fx": "volcanic_embers",
+		"name": "Pyro-Forge IV: Volcanic Spiral",
+		"short_name": "4. Pyro-Forge IV",
 		"zone_type": "4 Spiral Core & Bastion Pockets",
 		"shots_required": 4,
-		"modifier_label": "Sector Mod: +$40 start | Aliens +8% HP",
+		"modifier_label": "Planet Mod: +$40 start | Aliens +8% HP",
 		"enemy_hp_bonus": 0.08,
 		"tower_range_bonus": 0.0,
 		"blitzer_speed_bonus": 0.0,
 		"bounty_bonus": 0.0,
 		"starting_money_bonus": 40,
-		"description": "Aliens spiral clockwise into your central Citadel (+$40 start, aliens +8% HP). Clear Wave 40 and ascend your Citadel to hold Endless!",
+		"description": "Aliens spiral clockwise around molten basalt ridges toward your central Citadel (+$40 start, aliens +8% HP). Hold the caldera through Wave 40!",
+		"campaign_briefing_title": "CHAPTER 4: PYRO-FORGE IV — VOLCANIC SPIRAL",
+		"campaign_briefing_body": "Thermal hazard alert! Krag's heavy armor smelters hardened enemy plating (+8% HP) on Pyro-Forge IV, so Command authorized +$40 extra drop funds. Protect the central Citadel!",
+		"campaign_victory_title": "PYRO-FORGE IV SILENCED — CHAPTER 4 CLEAR!",
+		"campaign_victory_body": "Foundry offline! Only one warp signature remains: Xeno-Singularity, the Alien Hive Homeworld itself!",
 	},
 	5: {
-		"name": "Level 5: Omega Gauntlet",
-		"short_name": "Lv5: Omega Gauntlet",
+		"planet_id": "xeno_singularity",
+		"planet_name": "Xeno-Singularity",
+		"biome": "Alien Hive Homeworld",
+		"campaign_chapter": 5,
+		"ambient_fx": "void_ash",
+		"name": "Xeno-Singularity: Hive Core",
+		"short_name": "5. Xeno-Singularity",
 		"zone_type": "5 Switchback Kill-Box Pillboxes",
 		"shots_required": 5,
-		"modifier_label": "Sector Mod: Aliens +15% HP | +10% Bounty",
+		"modifier_label": "Planet Mod: Aliens +15% HP | +10% Bounty",
 		"enemy_hp_bonus": 0.15,
 		"tower_range_bonus": 0.0,
 		"blitzer_speed_bonus": 0.0,
 		"bounty_bonus": 0.10,
 		"starting_money_bonus": 0,
-		"description": "High-threat 5-turn switchback gauntlet (aliens +15% HP, +10% kill bounty). Clear Wave 40 and unleash True Chrono-Singularity in Endless!",
+		"description": "High-threat 5-turn switchback gauntlet across the alien homeworld (aliens +15% HP, +10% kill bounty). Clear Wave 40 and unleash True Chrono-Singularity!",
+		"campaign_briefing_title": "CHAPTER 5: XENO-SINGULARITY — HIVE CORE",
+		"campaign_briefing_body": "This is it, Commander — Warlord Krag's homeworld! Aliens gain +15% HP here, but salvage bounties pay +10%. Bring Apex Tier-5 fusions and awaken the Chrono-Citadel!",
+		"campaign_victory_title": "XENO-SINGULARITY CONQUERED — CAMPAIGN VICTORY!",
+		"campaign_victory_body": "Warlord Krag's Hive Core has collapsed! The 5-World Chrono Campaign is yours — push Endless Freeplay or chase all 15/15 Campaign Stars!",
 	},
 }
+
+
+static func compute_campaign_stars(cleared: bool, lives_left: int, diff_key: String) -> int:
+	if not cleared:
+		return 0
+	var is_hard_plus: bool = (diff_key == "hard" or diff_key == "nightmare")
+	if lives_left >= PLAYER_STARTING_LIVES or (is_hard_plus and lives_left >= 15):
+		return 3
+	if lives_left >= 15 or is_hard_plus:
+		return 2
+	return 1
+
+
+static func format_star_badge(stars: int) -> String:
+	var s: int = clampi(stars, 0, 3)
+	if s == 3:
+		return "[***]"
+	if s == 2:
+		return "[** ]"
+	if s == 1:
+		return "[*  ]"
+	return "[   ]"
 
 
 static func get_wave_length(wave_number: int) -> float:

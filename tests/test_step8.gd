@@ -87,7 +87,9 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	assert(hud.build_blaster_button.icon != null and hud.build_mortar_button.icon != null and hud.build_laser_button.icon != null)
 	assert(hud.build_slow_button.icon != null and hud.build_railgun_button.icon != null and hud.build_annihilator_button.icon != null)
 	assert(hud.manip_upgrade_button.icon != null)
-	assert(hud.download_button.visible, "DL / App button must be visible in TopBar Row2")
+	# Release build visibility: Dbg is hidden when DEV_TOOLS_ENABLED=false; DL/App is shown only on Web or Dev builds
+	assert(hud.debug_button.visible == Balance.DEV_TOOLS_ENABLED, "Dbg button must be hidden in shipping builds (DEV_TOOLS_ENABLED=false)")
+	assert(hud.download_button.visible == ((OS.has_feature("web") or Balance.DEV_TOOLS_ENABLED) and not OS.has_feature("android")), "DL / App button must follow platform release visibility policy")
 
 	# Verify all 20 build pads lie strictly on the 4 horizontal rows (y = 32, 157, 322, 449)
 	assert(GameMap.BUILD_PAD_POSITIONS.size() == 20)
@@ -103,17 +105,12 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	var base_hover_size: Vector2 = hud.hover_info_panel.size
 	assert(base_right_size == Vector2(340, 480), "RightPanel must stay fixed 340x480, got %s" % str(base_right_size))
 
-	# Verify mobile TopBar buttons exist, fit inside 1280px, and work without a keyboard (Esc/F1)
-	assert(hud.menu_button.visible and hud.debug_button.visible and hud.fullscreen_button.visible)
+	# Verify mobile TopBar buttons exist, fit inside 1280px, and work without a keyboard (Esc/Back)
+	assert(hud.menu_button.visible and hud.fullscreen_button.visible)
 	assert(hud.clock_label.get_global_rect().end.x <= 1280.0, "TopBar Row2 must fit cleanly inside 1280px, got %.1f" % hud.clock_label.get_global_rect().end.x)
-	hud.debug_button.pressed.emit()
-	assert(hud.debug_panel.visible, "Mobile Dbg button must toggle DebugPanel")
-	hud.debug_button.pressed.emit()
-	assert(not hud.debug_panel.visible)
 	hud.menu_button.pressed.emit()
 	assert(hud.pause_overlay.visible, "Mobile Menu button must open PauseOverlay")
-	hud.menu_button.pressed.emit()
-	assert(not hud.pause_overlay.visible)
+	assert(hud.handle_back_request() and not hud.pause_overlay.visible, "Android Back / Escape must cleanly close PauseOverlay")
 
 	var buttons_to_hover: Array[Button] = [
 		hud.build_blaster_button,
@@ -1600,13 +1597,17 @@ func _test_j_v2_btd5_evolution() -> void:
 	sprite_count += 1
 	assert(sprite_count == 51, "Expected exactly 51 custom sprites loaded, got %d" % sprite_count)
 
-	# 3h) Verify Guide Vex ALWAYS starts enabled after load_meta_progress() even if previously muted/completed
+	# 3h) Verify Guide Vex dismissal/completion PERSISTS across save/load in shipping builds (no repeat nagging!)
 	var vex_save_path: String = "user://test_vex_startup_check.cfg"
 	GameState.prompts_muted = true
 	GameState.guide_completed = true
 	assert(GameState.save_meta_progress(vex_save_path))
+	GameState.prompts_muted = false
+	GameState.guide_completed = false
 	assert(GameState.load_meta_progress(vex_save_path))
-	assert(not GameState.prompts_muted and not GameState.guide_completed, "Vex must always start active on fresh launch for testing")
+	assert(GameState.prompts_muted and GameState.guide_completed, "Dismissing/completing Guide Vex must persist across restarts")
+	GameState.prompts_muted = false
+	GameState.guide_completed = false
 	var abs_vex_save: String = ProjectSettings.globalize_path(vex_save_path)
 	if FileAccess.file_exists(vex_save_path):
 		DirAccess.remove_absolute(abs_vex_save)
@@ -1828,10 +1829,29 @@ func _test_j_v2_btd5_evolution() -> void:
 	map.sell_tower(rel_las)
 	map.sell_tower(nexus)
 
+	# 3m) Verify v3.3 Planet 1 (Aegis Prime) terrain asset, 5-World Campaign Stars, Zero Cloud Telemetry & Player Career/Codex
+	var p1_tex: Texture2D = SpriteLibrary.get_planet_background("aegis_prime")
+	assert(p1_tex != null and p1_tex.get_width() >= 940 and p1_tex.get_height() >= 480, "Planet 1 (aegis_prime) high-DPI terrain must load cleanly")
+	assert(not Balance.DEV_TOOLS_ENABLED, "Shipping build must default DEV_TOOLS_ENABLED=false")
+	assert(not AnalyticsManager.cloud_sync_enabled and AnalyticsManager.SUPABASE_URL == "", "Shipping build must disable cloud Supabase telemetry (Zero Data Collected)")
+	assert(Balance.compute_campaign_stars(false, 20, "standard") == 0)
+	assert(Balance.compute_campaign_stars(true, 10, "standard") == 1)
+	assert(Balance.compute_campaign_stars(true, 16, "standard") == 2)
+	assert(Balance.compute_campaign_stars(true, 20, "standard") == 3)
+	assert(Balance.compute_campaign_stars(true, 15, "hard") == 3)
+	GameState.set_sandbox_mode(false)
+	GameState.reset_meta_progression()
+	GameState.record_level_clear(1, "standard", 40, 20)
+	assert(GameState.get_level_stars(1) == 3 and GameState.get_total_campaign_stars() == 3, "Perfect Aegis Prime clear must award 3 Campaign Stars")
+	hud.open_analytics_overlay()
+	assert(hud.analytics_overlay.visible and hud.analytics_kpi_label.text.contains("Campaign Stars: 3 / 15"), "Player Career & Codex modal must display Campaign Stars")
+	assert(hud.handle_back_request() and not hud.analytics_overlay.visible, "Back button must close Career & Codex modal before pausing")
+	GameState.reset_meta_progression()
+
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
 
 	GameState.is_wave_active = false
 	GameState.prompts_muted = false
 	remove_child(inst)
 	inst.queue_free()
-	print("CHECK_V2_BTD5_EVOLUTION_PASS evolutions=28 enemies=4 exams=6 refinery_tech=4 sprites=%d vex_startup=always_on combine_pricing_ui=ok zoom_pan=ok wave_intel_v24=ok comedy_v25=ok v3_ascension_anim=ok v32_relay_mutated=ok" % sprite_count)
+	print("CHECK_V2_BTD5_EVOLUTION_PASS evolutions=28 enemies=4 exams=6 refinery_tech=4 sprites=%d planet1=aegis_prime zero_cloud=ok stars=ok combine_pricing_ui=ok zoom_pan=ok wave_intel_v24=ok comedy_v25=ok v3_ascension_anim=ok v32_relay_mutated=ok" % sprite_count)

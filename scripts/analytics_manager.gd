@@ -17,16 +17,17 @@ const PLAYER_ID_FILE_PATH: String = "user://timedefense_player_id.txt"
 const MAX_STORED_RUNS: int = 60
 const MAX_EVENTS_PER_RUN: int = 700
 
-# Dedicated TimeDefense telemetry section on user's Supabase project (RLS-isolated public.timedefense_runs)
-const SUPABASE_URL: String = "https://ojtcgdsryjylpryevurl.supabase.co"
-const SUPABASE_ANON_KEY: String = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qdGNnZHNyeWp5bHByeWV2dXJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NDEzOTUsImV4cCI6MjEwNDMxNzM5NX0.WCTmrNwn3P2j-NemAk4Vu6ZTzVYcMIglqde5UjR3gjI"
+# Local-only Career Stats & Optional Dev Balance Telemetry
+# Cloud sync is disabled in shipping player builds (Zero Data Collected for Google Play Data Safety).
+const SUPABASE_URL: String = ""
+const SUPABASE_ANON_KEY: String = ""
 const SUPABASE_TABLE: String = "timedefense_runs"
 
 var runs: Array = []
 var current_run: Dictionary = {}
 var player_id: String = "anon_local"
-var cloud_sync_enabled: bool = true
-var cloud_sync_status: String = "Idle"
+var cloud_sync_enabled: bool = false
+var cloud_sync_status: String = "Local Only"
 var _synced_run_hashes: Dictionary = {}
 var _pending_native_queue: Array = []
 var _http_request: HTTPRequest = null
@@ -44,7 +45,7 @@ func _ready() -> void:
 	_init_player_id()
 	if DisplayServer.get_name() != "headless":
 		load_analytics()
-		if not OS.has_feature("web"):
+		if Balance.DEV_TOOLS_ENABLED and cloud_sync_enabled and SUPABASE_URL != "" and not OS.has_feature("web"):
 			_http_request = HTTPRequest.new()
 			_http_request.timeout = 12.0
 			add_child(_http_request)
@@ -884,7 +885,7 @@ func build_supabase_row(r: Dictionary) -> Dictionary:
 
 
 func sync_run_to_supabase(run_snap: Dictionary) -> bool:
-	if not cloud_sync_enabled or SUPABASE_URL == "" or SUPABASE_ANON_KEY == "":
+	if not Balance.DEV_TOOLS_ENABLED or not cloud_sync_enabled or SUPABASE_URL == "" or SUPABASE_ANON_KEY == "":
 		return false
 	if DisplayServer.get_name() == "headless" or suppress_default_persistence:
 		return false
@@ -1295,7 +1296,7 @@ func _compute_balance_recommendations(s: Dictionary) -> Array[String]:
 	var recs: Array[String] = []
 	var total_runs: int = int(s["total_runs"])
 	if total_runs == 0:
-		recs.append("[READY] Play at least 1 non-sandbox run to stream telemetry to Supabase & generate balance diagnostics.")
+		recs.append("[READY] Play at least 1 non-sandbox run to populate local career stats and wave insights.")
 		return recs
 
 	var avg_cs: float = float(s["avg_challenge_score"])

@@ -124,6 +124,7 @@ var _enemies_cache_frame: int = -1
 var _enemies_cache_dirty: bool = true
 var _conduit_refresh_accum: float = 0.0
 var _idle_redraw_accum: float = 0.0
+var _ambient_particles: Array[Dictionary] = []
 
 var drag_tower_type: String = ""
 var drag_local_pos: Vector2 = Vector2.ZERO
@@ -155,9 +156,19 @@ static func get_level_config(level_id: int) -> Dictionary:
 	if lid == 1:
 		return {
 			"id": 1,
-			"name": "SECTOR 1: CHRONO ROWS",
+			"planet_id": "aegis_prime",
+			"name": "AEGIS PRIME: LUNAR OUTPOST",
+			"biome": "Lunar Orbital Outpost",
 			"zone_rule": "4 Horizontal Row Zones",
-			"accent": Color(0.28, 0.62, 0.90),
+			"accent": Color(0.32, 0.74, 0.98),
+			"bg_base": Color(0.055, 0.08, 0.13),
+			"road_shadow": Color(0.02, 0.04, 0.08, 0.84),
+			"road_curb": Color(0.24, 0.36, 0.50),
+			"road_bed": Color(0.11, 0.16, 0.24),
+			"road_center": Color(0.17, 0.24, 0.35),
+			"zone_fill": Color(0.06, 0.12, 0.21, 0.72),
+			"ambient_fx": "lunar_dust",
+			"ambient_color": Color(0.72, 0.88, 1.0),
 			"enemy_base_pos": ENEMY_BASE_POS,
 			"player_base_pos": PLAYER_BASE_POS,
 			"waypoints": PATH_WAYPOINTS.duplicate(),
@@ -185,9 +196,19 @@ static func get_level_config(level_id: int) -> Dictionary:
 		]
 		return {
 			"id": 2,
-			"name": "SECTOR 2: VERTICAL CORRIDORS",
+			"planet_id": "verdant_9",
+			"name": "VERDANT-9: JUNGLE CANYON",
+			"biome": "Bioluminescent Jungle Canyon",
 			"zone_rule": "3 Vertical Column Zones",
-			"accent": Color(0.32, 0.82, 0.62),
+			"accent": Color(0.32, 0.90, 0.62),
+			"bg_base": Color(0.045, 0.095, 0.08),
+			"road_shadow": Color(0.02, 0.05, 0.04, 0.84),
+			"road_curb": Color(0.22, 0.42, 0.32),
+			"road_bed": Color(0.10, 0.19, 0.15),
+			"road_center": Color(0.15, 0.28, 0.21),
+			"zone_fill": Color(0.05, 0.15, 0.12, 0.74),
+			"ambient_fx": "jungle_spores",
+			"ambient_color": Color(0.46, 1.0, 0.72),
 			"enemy_base_pos": Vector2(175, 42),
 			"player_base_pos": Vector2(845, 92),
 			"waypoints": [
@@ -226,9 +247,19 @@ static func get_level_config(level_id: int) -> Dictionary:
 		]
 		return {
 			"id": 3,
-			"name": "SECTOR 3: TWIN CITADEL ISLANDS",
+			"planet_id": "cryo_vesper",
+			"name": "CRYO-VESPER: GLACIAL ISLANDS",
+			"biome": "Glacial Crystal Islands",
 			"zone_rule": "4 Central Island Fortresses",
-			"accent": Color(0.75, 0.48, 0.96),
+			"accent": Color(0.68, 0.54, 1.0),
+			"bg_base": Color(0.055, 0.07, 0.15),
+			"road_shadow": Color(0.02, 0.03, 0.09, 0.84),
+			"road_curb": Color(0.38, 0.48, 0.76),
+			"road_bed": Color(0.14, 0.19, 0.34),
+			"road_center": Color(0.22, 0.30, 0.48),
+			"zone_fill": Color(0.08, 0.11, 0.24, 0.74),
+			"ambient_fx": "ice_snow",
+			"ambient_color": Color(0.78, 0.90, 1.0),
 			"enemy_base_pos": Vector2(58, 70),
 			"player_base_pos": Vector2(842, 415),
 			"waypoints": [
@@ -262,9 +293,19 @@ static func get_level_config(level_id: int) -> Dictionary:
 		]
 		return {
 			"id": 4,
-			"name": "SECTOR 4: SPIRAL LABYRINTH",
+			"planet_id": "pyro_forge",
+			"name": "PYRO-FORGE IV: VOLCANIC SPIRAL",
+			"biome": "Volcanic Caldera Spiral",
 			"zone_rule": "4 Spiral Core & Bastion Pockets",
-			"accent": Color(0.95, 0.65, 0.28),
+			"accent": Color(0.98, 0.62, 0.26),
+			"bg_base": Color(0.10, 0.06, 0.05),
+			"road_shadow": Color(0.05, 0.02, 0.01, 0.86),
+			"road_curb": Color(0.56, 0.30, 0.16),
+			"road_bed": Color(0.18, 0.10, 0.08),
+			"road_center": Color(0.28, 0.15, 0.10),
+			"zone_fill": Color(0.15, 0.09, 0.07, 0.76),
+			"ambient_fx": "volcanic_embers",
+			"ambient_color": Color(1.0, 0.68, 0.24),
 			"enemy_base_pos": Vector2(58, 125),
 			"player_base_pos": Vector2(495, 265),
 			"waypoints": [
@@ -301,9 +342,19 @@ static func get_level_config(level_id: int) -> Dictionary:
 		]
 		return {
 			"id": 5,
-			"name": "SECTOR 5: OMEGA GAUNTLET",
+			"planet_id": "xeno_singularity",
+			"name": "XENO-SINGULARITY: HIVE CORE",
+			"biome": "Alien Hive Homeworld",
 			"zone_rule": "5 Switchback Kill-Box Pillboxes",
-			"accent": Color(0.95, 0.36, 0.45),
+			"accent": Color(0.96, 0.34, 0.56),
+			"bg_base": Color(0.09, 0.04, 0.08),
+			"road_shadow": Color(0.04, 0.01, 0.04, 0.86),
+			"road_curb": Color(0.54, 0.20, 0.36),
+			"road_bed": Color(0.17, 0.07, 0.13),
+			"road_center": Color(0.27, 0.11, 0.20),
+			"zone_fill": Color(0.14, 0.06, 0.12, 0.76),
+			"ambient_fx": "void_ash",
+			"ambient_color": Color(0.96, 0.48, 0.86),
 			"enemy_base_pos": Vector2(58, 80),
 			"player_base_pos": Vector2(860, 395),
 			"waypoints": [
@@ -348,10 +399,25 @@ func load_level(level_id: int) -> void:
 	active_enemy_base_pos = cfg["enemy_base_pos"]
 	active_player_base_pos = cfg["player_base_pos"]
 	_build_path_curve()
+	_init_ambient_particles()
 	clear_all_towers()
 	reset_user_zoom()
 	_queue_static_redraw()
 	queue_redraw()
+
+
+func _init_ambient_particles() -> void:
+	_ambient_particles.clear()
+	for i in range(24):
+		var seed_a: float = float((i * 73 + current_level_id * 19) % 100) / 100.0
+		var seed_b: float = float((i * 41 + current_level_id * 37) % 100) / 100.0
+		_ambient_particles.append({
+			"x": seed_a * MAP_WIDTH,
+			"y": seed_b * MAP_HEIGHT,
+			"phase": float(i) * 0.73,
+			"size": 1.1 + float(i % 3) * 0.55,
+			"speed": 6.0 + float((i * 17) % 14),
+		})
 
 
 func get_zone_label_for_pad(pad_idx: int) -> String:
@@ -2068,62 +2134,95 @@ func _draw_static_layer() -> void:
 	var arena_rect := Rect2(Vector2(left_x, 0.0), Vector2(full_w, MAP_HEIGHT))
 	var lvl_cfg: Dictionary = get_level_config(current_level_id)
 	var lvl_accent: Color = lvl_cfg["accent"]
+	var bg_base: Color = lvl_cfg.get("bg_base", Color(0.06, 0.08, 0.13))
+	var planet_id: String = str(lvl_cfg.get("planet_id", ""))
+	var planet_tex: Texture2D = SpriteLibrary.get_planet_background(planet_id)
 
-	# 1) Deep sci-fi tactical terrain background + dual-scale sector grid (drawn ONCE per level/resize!)
-	sl.draw_rect(arena_rect, Color(0.06, 0.08, 0.13))
-	sl.draw_rect(Rect2(Vector2(left_x + 12.0, 12.0), Vector2(full_w - 24.0, MAP_HEIGHT - 24.0)), Color(0.075, 0.10, 0.155))
+	# 1) Planet Battlefield Terrain (painted high-DPI world map when available, rich biome fallback otherwise)
+	sl.draw_rect(arena_rect, bg_base)
+	if planet_tex != null:
+		# Cover-fit seamlessly across the full arena including widescreen horizontal bleed margins
+		sl.draw_texture_rect(planet_tex, arena_rect, false, Color(0.95, 0.97, 1.0, 1.0))
+		# Light tactical vignette wash so bright turrets, glowing tethers & aliens maintain crisp contrast
+		sl.draw_rect(arena_rect, Color(bg_base.r * 0.5, bg_base.g * 0.5, bg_base.b * 0.5, 0.16))
+		# Ultra-subtle tactical range reference lines (barely visible over painted terrain)
+		var gx_p: float = -floorf(extra_left_margin / 80.0) * 80.0
+		while gx_p <= right_x:
+			sl.draw_line(Vector2(gx_p, 0.0), Vector2(gx_p, MAP_HEIGHT), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.06), 1.0)
+			gx_p += 80.0
+		var gy_p: float = 80.0
+		while gy_p < MAP_HEIGHT:
+			sl.draw_line(Vector2(left_x, gy_p), Vector2(right_x, gy_p), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.06), 1.0)
+			gy_p += 80.0
+	else:
+		sl.draw_rect(Rect2(Vector2(left_x + 12.0, 12.0), Vector2(full_w - 24.0, MAP_HEIGHT - 24.0)), bg_base.lightened(0.05))
+		# Biome-specific subtle procedural surface features (craters / canopy rings / crystal shards / magma cracks / hive nodes)
+		for bi in range(14):
+			var bx: float = fmod(float(bi * 173 + current_level_id * 89), MAP_WIDTH - 60.0) + 30.0
+			var by: float = fmod(float(bi * 97 + current_level_id * 53), MAP_HEIGHT - 50.0) + 25.0
+			var br: float = 16.0 + float((bi * 13) % 24)
+			sl.draw_circle(Vector2(bx, by), br, Color(bg_base.r * 0.65, bg_base.g * 0.65, bg_base.b * 0.65, 0.42))
+			sl.draw_arc(Vector2(bx, by), br, 0.0, TAU, 20, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.14), 1.4)
+		var gx_minor: float = -floorf(extra_left_margin / 40.0) * 40.0
+		while gx_minor <= right_x:
+			sl.draw_line(Vector2(gx_minor, 0.0), Vector2(gx_minor, MAP_HEIGHT), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.08), 1.0)
+			gx_minor += 40.0
+		var gy_minor: float = 40.0
+		while gy_minor < MAP_HEIGHT:
+			sl.draw_line(Vector2(left_x, gy_minor), Vector2(right_x, gy_minor), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.08), 1.0)
+			gy_minor += 40.0
+		var gx: float = -floorf(extra_left_margin / 80.0) * 80.0
+		while gx <= right_x:
+			sl.draw_line(Vector2(gx, 0.0), Vector2(gx, MAP_HEIGHT), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.16), 1.0)
+			var cy: float = 80.0
+			while cy < MAP_HEIGHT:
+				sl.draw_line(Vector2(gx - 3.0, cy), Vector2(gx + 3.0, cy), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.28), 1.0)
+				sl.draw_line(Vector2(gx, cy - 3.0), Vector2(gx, cy + 3.0), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.28), 1.0)
+				cy += 80.0
+			gx += 80.0
+		var gy: float = 80.0
+		while gy < MAP_HEIGHT:
+			sl.draw_line(Vector2(left_x, gy), Vector2(right_x, gy), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.16), 1.0)
+			gy += 80.0
 
-	var gx_minor: float = -floorf(extra_left_margin / 40.0) * 40.0
-	while gx_minor <= right_x:
-		sl.draw_line(Vector2(gx_minor, 0.0), Vector2(gx_minor, MAP_HEIGHT), Color(0.10, 0.13, 0.19, 0.38), 1.0)
-		gx_minor += 40.0
-	var gy_minor: float = 40.0
-	while gy_minor < MAP_HEIGHT:
-		sl.draw_line(Vector2(left_x, gy_minor), Vector2(right_x, gy_minor), Color(0.10, 0.13, 0.19, 0.38), 1.0)
-		gy_minor += 40.0
-
-	var gx: float = -floorf(extra_left_margin / 80.0) * 80.0
-	while gx <= right_x:
-		sl.draw_line(Vector2(gx, 0.0), Vector2(gx, MAP_HEIGHT), Color(0.14, 0.19, 0.28, 0.62), 1.0)
-		var cy: float = 80.0
-		while cy < MAP_HEIGHT:
-			sl.draw_line(Vector2(gx - 3.0, cy), Vector2(gx + 3.0, cy), Color(0.24, 0.35, 0.50, 0.55), 1.0)
-			sl.draw_line(Vector2(gx, cy - 3.0), Vector2(gx, cy + 3.0), Color(0.24, 0.35, 0.50, 0.55), 1.0)
-			cy += 80.0
-		gx += 80.0
-	var gy: float = 80.0
-	while gy < MAP_HEIGHT:
-		sl.draw_line(Vector2(left_x, gy), Vector2(right_x, gy), Color(0.14, 0.19, 0.28, 0.62), 1.0)
-		gy += 80.0
-
-	# Static sector power conduits + corner rings + sector watermark
-	var conduit_col := Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.22)
+	# Static sector power conduits + corner rings + planet watermark
+	var conduit_col := Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.26)
 	var annex_hub := Vector2(REFINERY_ANNEX_RECT.end.x, REFINERY_ANNEX_RECT.get_center().y)
 	sl.draw_line(annex_hub, Vector2(annex_hub.x + 28.0, annex_hub.y), conduit_col, 2.2)
-	sl.draw_line(Vector2(annex_hub.x + 28.0, annex_hub.y), Vector2(active_player_base_pos.x, annex_hub.y), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.12), 1.8)
+	sl.draw_line(Vector2(annex_hub.x + 28.0, annex_hub.y), Vector2(active_player_base_pos.x, annex_hub.y), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.14), 1.8)
 	sl.draw_line(Vector2(active_player_base_pos.x, annex_hub.y), active_player_base_pos, conduit_col, 2.2)
 	for corner_p in [Vector2(left_x + 24.0, 24.0), Vector2(right_x - 24.0, 24.0), Vector2(right_x - 24.0, MAP_HEIGHT - 24.0)]:
-		sl.draw_arc(corner_p, 9.0, 0.0, TAU, 16, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.26), 1.2)
-	sl.draw_string(font, Vector2(695.0, 472.0), "%s (%s)" % [str(lvl_cfg["name"]), str(lvl_cfg["zone_rule"])], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.52))
+		sl.draw_arc(corner_p, 9.0, 0.0, TAU, 16, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.30), 1.2)
+	var wm_text: String = "%s  •  %s" % [str(lvl_cfg["name"]), str(lvl_cfg["zone_rule"])]
+	sl.draw_rect(Rect2(Vector2(656.0, 461.0), Vector2(278.0, 15.0)), Color(0.03, 0.05, 0.09, 0.68))
+	sl.draw_string(font, Vector2(662.0, 472.0), wm_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.85))
 
-	# Static 4-pass layered path transit trench
+	# Static biome-themed 4-pass carved path transit trench
+	var road_shadow: Color = lvl_cfg.get("road_shadow", Color(0.04, 0.05, 0.08, 0.80))
+	var road_curb: Color = lvl_cfg.get("road_curb", Color(0.22, 0.28, 0.39))
+	var road_bed: Color = lvl_cfg.get("road_bed", Color(0.13, 0.17, 0.24))
+	var road_center: Color = lvl_cfg.get("road_center", Color(0.17, 0.22, 0.31))
 	if enemy_path != null and enemy_path.curve != null:
 		var pts: PackedVector2Array = enemy_path.curve.get_baked_points()
 		var wpts: Array[Vector2] = active_path_waypoints if not active_path_waypoints.is_empty() else PATH_WAYPOINTS
 		if extra_left_margin > 0.0 and not wpts.is_empty():
 			var lead_pts := PackedVector2Array([Vector2(left_x, wpts[0].y), wpts[0]])
-			sl.draw_polyline(lead_pts, Color(0.11, 0.15, 0.22), 34.0)
-			sl.draw_polyline(lead_pts, Color(0.18, 0.23, 0.32), 24.0)
+			sl.draw_polyline(lead_pts, road_shadow, 40.0)
+			sl.draw_polyline(lead_pts, road_curb, 34.0)
+			sl.draw_polyline(lead_pts, road_bed, 26.0)
+			sl.draw_polyline(lead_pts, road_center, 18.0)
 		if extra_right_margin > 0.0 and not wpts.is_empty():
 			var end_pt: Vector2 = wpts[wpts.size() - 1]
 			var tail_pts := PackedVector2Array([end_pt, Vector2(right_x, end_pt.y)])
-			sl.draw_polyline(tail_pts, Color(0.11, 0.15, 0.22), 34.0)
-			sl.draw_polyline(tail_pts, Color(0.18, 0.23, 0.32), 24.0)
+			sl.draw_polyline(tail_pts, road_shadow, 40.0)
+			sl.draw_polyline(tail_pts, road_curb, 34.0)
+			sl.draw_polyline(tail_pts, road_bed, 26.0)
+			sl.draw_polyline(tail_pts, road_center, 18.0)
 		if pts.size() >= 2:
-			sl.draw_polyline(pts, Color(0.04, 0.05, 0.08, 0.75), 40.0)
-			sl.draw_polyline(pts, Color(0.22, 0.28, 0.39), 34.0)
-			sl.draw_polyline(pts, Color(0.13, 0.17, 0.24), 26.0)
-			sl.draw_polyline(pts, Color(0.17, 0.22, 0.31), 18.0)
+			sl.draw_polyline(pts, road_shadow, 42.0)
+			sl.draw_polyline(pts, road_curb, 34.0)
+			sl.draw_polyline(pts, road_bed, 26.0)
+			sl.draw_polyline(pts, road_center, 18.0)
 
 
 func _draw() -> void:
@@ -2147,7 +2246,27 @@ func _draw() -> void:
 	var lvl_cfg: Dictionary = get_level_config(current_level_id)
 	var lvl_accent: Color = lvl_cfg["accent"]
 
-	# 1) Dynamic power conduit pulse & corner telemetry beacons (static terrain/grid live on _static_layer!)
+	# 1) Dynamic ambient planetary motes + power conduit pulse & corner telemetry beacons
+	if not GameState.reduce_flashes and not _ambient_particles.is_empty():
+		var amb_col: Color = lvl_cfg.get("ambient_color", Color(0.72, 0.88, 1.0))
+		var amb_mode: String = str(lvl_cfg.get("ambient_fx", "lunar_dust"))
+		for ap in _ambient_particles:
+			var ph: float = float(ap["phase"])
+			var spd: float = float(ap["speed"])
+			var px: float = 0.0
+			var py: float = 0.0
+			if amb_mode == "volcanic_embers" or amb_mode == "jungle_spores":
+				px = fposmod(float(ap["x"]) + sin(visual_time * 0.7 + ph) * 18.0, MAP_WIDTH)
+				py = fposmod(float(ap["y"]) - visual_time * spd, MAP_HEIGHT)
+			elif amb_mode == "ice_snow":
+				px = fposmod(float(ap["x"]) + visual_time * (spd * 0.65) + sin(visual_time * 0.9 + ph) * 10.0, MAP_WIDTH)
+				py = fposmod(float(ap["y"]) + visual_time * (spd * 0.85), MAP_HEIGHT)
+			else:
+				px = fposmod(float(ap["x"]) + visual_time * (spd * 0.55), MAP_WIDTH)
+				py = fposmod(float(ap["y"]) + sin(visual_time * 0.5 + ph) * 12.0, MAP_HEIGHT)
+			var alpha_p: float = 0.14 + 0.16 * (0.5 + 0.5 * sin(visual_time * 1.9 + ph))
+			draw_circle(Vector2(px, py), float(ap["size"]), Color(amb_col.r, amb_col.g, amb_col.b, alpha_p))
+
 	var annex_hub := Vector2(REFINERY_ANNEX_RECT.end.x, REFINERY_ANNEX_RECT.get_center().y)
 	var c_pulse: float = fmod(visual_time * 0.35, 1.0)
 	var sig_x: float = lerpf(annex_hub.x + 28.0, active_player_base_pos.x, c_pulse)
@@ -2246,38 +2365,48 @@ func _draw() -> void:
 	var is_placing_any: bool = (drag_tower_type != "" or pending_build_type != "")
 	var pulse_zone: float = 0.65 + 0.35 * sin(visual_time * 5.5)
 
+	var zone_base_fill: Color = lvl_cfg.get("zone_fill", Color(0.08, 0.15, 0.24, 0.68))
 	for z_i in range(active_placement_zones.size()):
 		var zdef: Dictionary = active_placement_zones[z_i]
 		var zrect: Rect2 = zdef["rect"]
 		var is_active_drag_zone: bool = (drag_tower_type != "" and z_i == drag_zone_index and drag_valid_drop)
 		var is_sel_zone: bool = (z_i == selected_zone_index)
 
-		var fill_col := Color(0.10, 0.18, 0.28, 0.46)
-		var border_col := Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.68)
+		var fill_col: Color = zone_base_fill
+		var border_col := Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.78)
 		if is_active_drag_zone:
-			fill_col = Color(0.14, 0.42, 0.34, 0.58)
-			border_col = Color(0.42, 1.0, 0.76, 0.96)
+			fill_col = Color(0.14, 0.42, 0.34, 0.72)
+			border_col = Color(0.42, 1.0, 0.76, 0.98)
 		elif is_placing_any:
-			fill_col = Color(0.12, 0.28, 0.38, 0.52)
-			border_col = Color(0.42, 0.92, 1.0, 0.55 + 0.40 * pulse_zone)
+			fill_col = Color(0.10, 0.24, 0.36, 0.74)
+			border_col = Color(0.42, 0.92, 1.0, 0.62 + 0.36 * pulse_zone)
 		elif is_sel_zone:
-			border_col = Color(1.0, 0.86, 0.38, 0.88)
+			border_col = Color(1.0, 0.86, 0.38, 0.92)
 
-		draw_rect(Rect2(zrect.position + Vector2(2, 2), zrect.size), Color(0.0, 0.0, 0.0, 0.32))
+		draw_rect(Rect2(zrect.position + Vector2(2, 3), zrect.size), Color(0.0, 0.0, 0.0, 0.52))
 		draw_rect(zrect, fill_col)
 
-		# Subtle internal blueprint grid stripes inside the placement zone
+		# Subtle internal blueprint grid stripes inside the fortified deployment deck
 		var stripe_x: float = zrect.position.x + 20.0
 		while stripe_x < zrect.end.x - 8.0:
-			draw_line(Vector2(stripe_x, zrect.position.y + 3.0), Vector2(stripe_x, zrect.end.y - 3.0), Color(border_col.r, border_col.g, border_col.b, 0.16), 1.0)
+			draw_line(Vector2(stripe_x, zrect.position.y + 3.0), Vector2(stripe_x, zrect.end.y - 3.0), Color(border_col.r, border_col.g, border_col.b, 0.18), 1.0)
 			stripe_x += 24.0
 		if zrect.size.y > 44.0:
 			var stripe_y: float = zrect.position.y + 20.0
 			while stripe_y < zrect.end.y - 8.0:
-				draw_line(Vector2(zrect.position.x + 3.0, stripe_y), Vector2(zrect.end.x - 3.0, stripe_y), Color(border_col.r, border_col.g, border_col.b, 0.16), 1.0)
+				draw_line(Vector2(zrect.position.x + 3.0, stripe_y), Vector2(zrect.end.x - 3.0, stripe_y), Color(border_col.r, border_col.g, border_col.b, 0.18), 1.0)
 				stripe_y += 24.0
 
-		draw_rect(zrect, border_col, false, 2.2 if (is_active_drag_zone or is_placing_any) else 1.5)
+		draw_rect(zrect, border_col, false, 2.2 if (is_active_drag_zone or is_placing_any) else 1.6)
+		# Bolted corner rivets so placement decks look physically anchored onto the planetary surface
+		var rv_col := Color(border_col.r, border_col.g, border_col.b, 0.65)
+		for rp in [
+			zrect.position + Vector2(4.0, 4.0),
+			Vector2(zrect.end.x - 4.0, zrect.position.y + 4.0),
+			Vector2(zrect.position.x + 4.0, zrect.end.y - 4.0),
+			zrect.end - Vector2(4.0, 4.0),
+		]:
+			draw_circle(rp, 1.5, rv_col)
 
 		# Zone Tag Badge
 		var zlabel: String = str(zdef["label"])

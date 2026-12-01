@@ -77,13 +77,13 @@ const ENEMY_FLAVOR: Dictionary = {
 	"conduit": "Projects a smug -35% shield bubble. Everyone hates this guy.",
 }
 
-# --- Planetary Travel-Brochure Lore for Maps ---
+# --- Planetary Travel-Brochure Lore for the 5-World Campaign ---
 const LEVEL_LORE: Dictionary = {
-	1: "Sector Travel Guide: Voted #1 Flattest Trench in the Quadrant. Great starter acoustics.",
-	2: "Sector Travel Guide: Tall canyon lanes! Blitzers love the downhill breeze.",
-	3: "Sector Travel Guide: Scenic central islands. Elevated optics give turrets +8% range.",
-	4: "Sector Travel Guide: Designed by an architect who really liked cinnamon rolls.",
-	5: "Sector Travel Guide: Safety inspectors visited once and immediately turned around.",
+	1: "Aegis Prime Briefing: Low gravity, crisp sightlines, zero oxygen. Voted #1 Starter Moon in the Quadrant.",
+	2: "Verdant-9 Briefing: Bioluminescent canopy canyons! Local spores smell like ozone and Blitzers love the breeze.",
+	3: "Cryo-Vesper Briefing: Sub-zero crystal islands. Air is so clear every turret gains +8% optical range.",
+	4: "Pyro-Forge IV Briefing: Molten basalt spiral. Designed by a volcanic architect who really liked cinnamon rolls.",
+	5: "Xeno-Singularity Briefing: Warlord Krag's homeworld. Safety inspectors warped in once and immediately warped back out.",
 }
 
 # --- Meta-Research R&D Notes ---
