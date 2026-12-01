@@ -1577,7 +1577,7 @@ func open_analytics_overlay() -> void:
 		recipes_overlay.visible = false
 	_analytics_reset_armed = false
 	if analytics_reset_button != null:
-		analytics_reset_button.text = "Reset Data"
+		analytics_reset_button.text = "Reset Data" if Balance.DEV_TOOLS_ENABLED else "Reset Career History"
 	_refresh_analytics_overlay()
 	analytics_overlay.visible = true
 	_reapply_overlay_bounds()

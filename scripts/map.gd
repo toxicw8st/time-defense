@@ -890,7 +890,8 @@ func _ensure_static_layer() -> void:
 		return
 	_static_layer = Node2D.new()
 	_static_layer.name = "StaticBackdropLayer"
-	_static_layer.z_index = -5
+	_static_layer.z_index = 0
+	_static_layer.show_behind_parent = true
 	add_child(_static_layer)
 	move_child(_static_layer, 0)
 	_static_layer.draw.connect(_draw_static_layer)
@@ -2193,31 +2194,19 @@ func _draw_static_layer() -> void:
 	sl.draw_line(Vector2(active_player_base_pos.x, annex_hub.y), active_player_base_pos, conduit_col, 2.2)
 	for corner_p in [Vector2(left_x + 24.0, 24.0), Vector2(right_x - 24.0, 24.0), Vector2(right_x - 24.0, MAP_HEIGHT - 24.0)]:
 		sl.draw_arc(corner_p, 9.0, 0.0, TAU, 16, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.30), 1.2)
-	var wm_text: String = "%s  •  %s" % [str(lvl_cfg["name"]), str(lvl_cfg["zone_rule"])]
-	sl.draw_rect(Rect2(Vector2(656.0, 461.0), Vector2(278.0, 15.0)), Color(0.03, 0.05, 0.09, 0.68))
-	sl.draw_string(font, Vector2(662.0, 472.0), wm_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.85))
+	var wm_text: String = str(lvl_cfg["name"])
+	var wm_w: float = clampf(float(wm_text.length()) * 5.8 + 14.0, 120.0, 200.0)
+	var wm_x: float = MAP_WIDTH - wm_w - 6.0
+	sl.draw_rect(Rect2(Vector2(wm_x, 463.0), Vector2(wm_w, 14.0)), Color(0.03, 0.05, 0.09, 0.72))
+	sl.draw_string(font, Vector2(wm_x + 6.0, 473.0), wm_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.88))
 
-	# Static biome-themed 4-pass carved path transit trench
+	# Static biome-themed 4-pass carved path transit trench (strictly Alien Rift -> Citadel, clean terrain in widescreen margins)
 	var road_shadow: Color = lvl_cfg.get("road_shadow", Color(0.04, 0.05, 0.08, 0.80))
 	var road_curb: Color = lvl_cfg.get("road_curb", Color(0.22, 0.28, 0.39))
 	var road_bed: Color = lvl_cfg.get("road_bed", Color(0.13, 0.17, 0.24))
 	var road_center: Color = lvl_cfg.get("road_center", Color(0.17, 0.22, 0.31))
 	if enemy_path != null and enemy_path.curve != null:
 		var pts: PackedVector2Array = enemy_path.curve.get_baked_points()
-		var wpts: Array[Vector2] = active_path_waypoints if not active_path_waypoints.is_empty() else PATH_WAYPOINTS
-		if extra_left_margin > 0.0 and not wpts.is_empty():
-			var lead_pts := PackedVector2Array([Vector2(left_x, wpts[0].y), wpts[0]])
-			sl.draw_polyline(lead_pts, road_shadow, 40.0)
-			sl.draw_polyline(lead_pts, road_curb, 34.0)
-			sl.draw_polyline(lead_pts, road_bed, 26.0)
-			sl.draw_polyline(lead_pts, road_center, 18.0)
-		if extra_right_margin > 0.0 and not wpts.is_empty():
-			var end_pt: Vector2 = wpts[wpts.size() - 1]
-			var tail_pts := PackedVector2Array([end_pt, Vector2(right_x, end_pt.y)])
-			sl.draw_polyline(tail_pts, road_shadow, 40.0)
-			sl.draw_polyline(tail_pts, road_curb, 34.0)
-			sl.draw_polyline(tail_pts, road_bed, 26.0)
-			sl.draw_polyline(tail_pts, road_center, 18.0)
 		if pts.size() >= 2:
 			sl.draw_polyline(pts, road_shadow, 42.0)
 			sl.draw_polyline(pts, road_curb, 34.0)
