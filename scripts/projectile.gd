@@ -356,7 +356,7 @@ func _detonate() -> void:
 	_explosion_flash_timer = 0.24
 	position = target_pos
 	if SfxManager != null:
-		SfxManager.play("mortar", 0.08, -2.0)
+		SfxManager.play("mortar", 0.08, 0.0)
 	var src_t: Node = _get_source_tower()
 	if map_ref != null:
 		var active: Array[EnemyUnit] = map_ref.get_active_enemies()

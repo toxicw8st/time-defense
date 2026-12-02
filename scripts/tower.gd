@@ -1045,7 +1045,7 @@ func _fire_at(target: EnemyUnit) -> void:
 	if splash_r > 0.0:
 		# Mortar & mortar-hybrid shell delivery
 		if SfxManager != null:
-			SfxManager.play("blaster", 0.12, -5.0)
+			SfxManager.play("blaster", 0.12, -1.5)
 		if map_ref != null:
 			var shell: ProjectileEffect = map_ref.spawn_projectile()
 			shell.setup_mortar_shell(

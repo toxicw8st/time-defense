@@ -1829,12 +1829,13 @@ func _test_j_v2_btd5_evolution() -> void:
 	map.sell_tower(rel_las)
 	map.sell_tower(nexus)
 
-	# 3m) Verify v3.3 Planet 1 (Aegis Prime) terrain asset, visible StaticBackdropLayer Z-order, 5-World Campaign Stars, Zero Cloud Telemetry & Player Career/Codex
+	# 3m) Verify v3.3 Planet 1 (Aegis Prime) terrain asset, visible StaticBackdropLayer Z-order, 5-World Campaign Stars, Always-On Cloud Telemetry & Player Career/Codex
 	var p1_tex: Texture2D = SpriteLibrary.get_planet_background("aegis_prime")
 	assert(p1_tex != null and p1_tex.get_width() >= 940 and p1_tex.get_height() >= 480, "Planet 1 (aegis_prime) high-DPI terrain must load cleanly")
 	assert(map._static_layer != null and map._static_layer.z_index >= 0 and map._static_layer.show_behind_parent, "StaticBackdropLayer must render above Main/Background (z>=0, show_behind_parent=true)")
 	assert(not Balance.DEV_TOOLS_ENABLED, "Shipping build must default DEV_TOOLS_ENABLED=false")
-	assert(not AnalyticsManager.cloud_sync_enabled and AnalyticsManager.SUPABASE_URL == "", "Shipping build must disable cloud Supabase telemetry (Zero Data Collected)")
+	assert(AnalyticsManager.cloud_sync_enabled and AnalyticsManager.SUPABASE_URL.begins_with("https://") and AnalyticsManager.SUPABASE_ANON_KEY != "", "Always-on anonymous Supabase telemetry must stay configured across shipping builds")
+	assert(not AnalyticsManager.sync_run_to_supabase(AnalyticsManager.runs[0]), "Headless test runs must never push synthetic rows to live Supabase")
 	assert(Balance.compute_campaign_stars(false, 20, "standard") == 0)
 	assert(Balance.compute_campaign_stars(true, 10, "standard") == 1)
 	assert(Balance.compute_campaign_stars(true, 16, "standard") == 2)

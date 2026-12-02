@@ -1075,34 +1075,20 @@ func _process(delta: float) -> void:
 		or drag_tower_type != ""
 		or pending_build_type != ""
 	)
-	var is_active_combat_fx: bool = (
-		GameState.is_wave_active
-		or not floating_texts.is_empty()
-		or leak_flash_timer > 0.0
-		or hive_beam_timer > 0.0
-		or surge_explosion_timer > 0.0
-		or ability_fx_timer > 0.0
-		or not apex_shockwaves.is_empty()
-		or not death_bursts.is_empty()
-		or not citadel_beams.is_empty()
-		or not rewind_trails.is_empty()
-	)
-	if is_high_freq_fx:
+	var is_heavy_swarm: bool = GameState.is_wave_active and _active_enemies_cache.size() > 18
+	if is_high_freq_fx or not is_heavy_swarm:
+		# Full smooth 60 FPS in Standby / Build Phase and normal waves (static backdrop & tower badges
+		# are cached on separate GPU layers, so idle redraws cost ~2ms and never stutter at 8 FPS!).
 		_idle_redraw_accum = 0.0
 		_combat_redraw_accum = 0.0
 		queue_redraw()
 		queue_fx_overlay_redraw()
-	elif is_active_combat_fx:
+	else:
+		# During dense late-game swarms (>18 live aliens), run FX overlay at 40 Hz while Sprite2D units stay 60+ FPS.
 		_idle_redraw_accum = 0.0
 		_combat_redraw_accum += delta
-		if _combat_redraw_accum >= 0.033:
+		if _combat_redraw_accum >= 0.025:
 			_combat_redraw_accum = 0.0
-			queue_redraw()
-			queue_fx_overlay_redraw()
-	else:
-		_idle_redraw_accum += delta
-		if _idle_redraw_accum >= 0.12:
-			_idle_redraw_accum = 0.0
 			queue_redraw()
 			queue_fx_overlay_redraw()
 

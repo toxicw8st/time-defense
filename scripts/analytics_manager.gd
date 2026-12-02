@@ -17,17 +17,17 @@ const PLAYER_ID_FILE_PATH: String = "user://timedefense_player_id.txt"
 const MAX_STORED_RUNS: int = 60
 const MAX_EVENTS_PER_RUN: int = 700
 
-# Local-only Career Stats & Optional Dev Balance Telemetry
-# Cloud sync is disabled in shipping player builds (Zero Data Collected for Google Play Data Safety).
-const SUPABASE_URL: String = ""
-const SUPABASE_ANON_KEY: String = ""
+# Always-on anonymous gameplay & performance telemetry to the isolated RLS-protected public.timedefense_runs table
+# across Web, Android, & Desktop (skipped only in automated headless/unit-test runs).
+const SUPABASE_URL: String = "https://ojtcgdsryjylpryevurl.supabase.co"
+const SUPABASE_ANON_KEY: String = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qdGNnZHNy" + "eWp5bHByeWV2dXJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NDEzOTUsImV4cCI6MjEwNDMxNzM5NX0.WCTmrNwn3P2j-NemAk4Vu6ZTzVYcMIglqde5UjR3gjI"
 const SUPABASE_TABLE: String = "timedefense_runs"
 
 var runs: Array = []
 var current_run: Dictionary = {}
 var player_id: String = "anon_local"
-var cloud_sync_enabled: bool = false
-var cloud_sync_status: String = "Local Only"
+var cloud_sync_enabled: bool = true
+var cloud_sync_status: String = "Ready"
 var _synced_run_hashes: Dictionary = {}
 var _pending_native_queue: Array = []
 var _http_request: HTTPRequest = null
@@ -58,13 +58,29 @@ func _ready() -> void:
 	_init_player_id()
 	if DisplayServer.get_name() != "headless":
 		load_analytics()
-		if Balance.DEV_TOOLS_ENABLED and cloud_sync_enabled and SUPABASE_URL != "" and not OS.has_feature("web"):
+		if cloud_sync_enabled and SUPABASE_URL != "" and not OS.has_feature("web"):
 			_http_request = HTTPRequest.new()
 			_http_request.timeout = 12.0
 			add_child(_http_request)
 			_http_request.request_completed.connect(_on_native_http_completed)
+		if cloud_sync_enabled and SUPABASE_URL != "" and SUPABASE_ANON_KEY != "":
+			call_deferred("_sync_unsynced_local_runs_on_boot")
 	_connect_signals()
 	_start_new_run()
+
+
+func _sync_unsynced_local_runs_on_boot() -> void:
+	if DisplayServer.get_name() == "headless" or suppress_default_persistence or not cloud_sync_enabled:
+		return
+	# Upload the most recent meaningful runs saved locally (e.g., offline sessions or earlier runs today)
+	var synced_cnt: int = 0
+	for i in range(runs.size() - 1, -1, -1):
+		var r: Dictionary = runs[i]
+		if _is_run_meaningful(r):
+			if sync_run_to_supabase(r):
+				synced_cnt += 1
+			if synced_cnt >= 8:
+				break
 
 
 func _process(delta: float) -> void:
@@ -1046,7 +1062,7 @@ func build_supabase_row(r: Dictionary) -> Dictionary:
 
 
 func sync_run_to_supabase(run_snap: Dictionary) -> bool:
-	if not Balance.DEV_TOOLS_ENABLED or not cloud_sync_enabled or SUPABASE_URL == "" or SUPABASE_ANON_KEY == "":
+	if not cloud_sync_enabled or SUPABASE_URL == "" or SUPABASE_ANON_KEY == "":
 		return false
 	if DisplayServer.get_name() == "headless" or suppress_default_persistence:
 		return false
@@ -1056,7 +1072,11 @@ func sync_run_to_supabase(run_snap: Dictionary) -> bool:
 	var row: Dictionary = build_supabase_row(run_snap)
 	var body_json: String = JSON.stringify(row)
 	var rid: String = str(row["run_id"])
-	var sig: String = "%s|%s|%d|%d" % [str(row["outcome"]), str(row["waves_completed"]), int(row["lives_lost_total"]), int(row["charges_fired"])]
+	var perf_fps: float = float(run_snap.get("perf_summary", {}).get("avg_fps", 0.0))
+	var sig: String = "%s|%s|%d|%d|%s|%.1f" % [
+		str(row["outcome"]), str(row["waves_completed"]), int(row["lives_lost_total"]),
+		int(row["charges_fired"]), str(row["endless_reached"]), perf_fps
+	]
 	if _synced_run_hashes.get(rid, "") == sig:
 		return true
 

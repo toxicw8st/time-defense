@@ -8,8 +8,8 @@ extends RefCounted
 ## s$ and b$ are strictly separate numbers.
 
 # --- Viewport & Map ---
-const BALANCE_VERSION: String = "v3.3-planets-p1"
-const DEV_TOOLS_ENABLED: bool = false # Set true locally to expose Dbg panel, raw JSON/CSV exports & cloud sync
+const BALANCE_VERSION: String = "v3.3.2-audio-perf-sync"
+const DEV_TOOLS_ENABLED: bool = false # Set true locally to expose Dbg panel & raw JSON/CSV exports (anonymous telemetry always runs)
 const CAMPAIGN_LOCK_ENFORCED: bool = false # Campaign progression hook (ready to flip on once Campaign pacing is finalized)
 const DEFAULT_GAME_SPEED: float = 3.0 # Old 3x is now the crisp 1x default; options: 0.5x (1.5), 1x (3.0), 1.5x (4.5)
 const SPEED_OPTION_SLOW: float = 1.5  # 0.5x of default
