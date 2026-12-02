@@ -95,6 +95,7 @@ static func get_tower_anim_sheets(tower_type: String) -> Dictionary:
 		"pivot_y": float(cfg.get("pivot_y", 0.5)),
 		"pedestal_ratio": float(cfg.get("pedestal_ratio", 0.734)),
 		"is_twin_barrel": bool(cfg.get("is_twin_barrel", true)),
+		"is_radial": bool(cfg.get("is_radial", false)),
 		"pre_fire_ignite": bool(cfg.get("pre_fire_ignite", false)),
 		"fire_anim_max_dur": float(cfg.get("fire_anim_max_dur", 0.34)),
 		"recoil_px": float(cfg.get("recoil_px", 2.8)),

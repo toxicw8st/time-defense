@@ -241,6 +241,25 @@ func _ready() -> void:
 		_check(SfxManager.get_cue_play_count("kill") > 0, "Kill SFX must fire during playthrough")
 		_check(SfxManager.get_cue_play_count("boss_kill") > 0, "Boss kill SFX must fire during playthrough")
 
+	# Verify two-layer animated towers keep BaseSprite at z_index=0 before TurretSprite (never occluded under StaticBackdropLayer!)
+	for tk in ["blaster", "mortar", "laser", "slow"]:
+		var anim_cfg: Dictionary = SpriteLibrary.get_tower_anim_sheets(tk)
+		_check(not anim_cfg.is_empty(), "Two-layer animated sheet config missing for %s" % tk)
+		_check(FileAccess.file_exists("res://assets/sprites/towers/%s_base_sheet.png.import" % tk), "Missing .import for %s_base_sheet.png" % tk)
+		_check(FileAccess.file_exists("res://assets/sprites/towers/%s_turret_sheet.png.import" % tk), "Missing .import for %s_turret_sheet.png" % tk)
+		var vt := TowerUnit.new()
+		vt.tower_type = tk
+		vt.is_built = true
+		vt.aim_angle = 0.65
+		add_child(vt)
+		vt._sync_turret_sprite()
+		_check(vt._base_sprite != null and vt._base_sprite.visible, "%s BaseSprite must be visible" % tk)
+		_check(vt._base_sprite.z_index == 0, "%s BaseSprite z_index must be 0 (never negative behind map terrain)" % tk)
+		_check(vt._turret_sprite != null and vt._turret_sprite.z_index == 0, "%s TurretSprite z_index must be 0" % tk)
+		_check(vt._base_sprite.get_index() < vt._turret_sprite.get_index(), "%s BaseSprite must precede TurretSprite in tree order" % tk)
+		_check(is_equal_approx(vt._base_sprite.rotation, 0.0), "%s BaseSprite must stay stationary at rotation 0" % tk)
+		vt.queue_free()
+
 	var agg: Dictionary = AnalyticsManager.compute_aggregate_summary(false)
 	var pfs: Dictionary = agg.get("perf_summary", {})
 	_check(int(pfs.get("runs_sampled", 0)) >= 1, "AnalyticsManager must aggregate FPS perf telemetry for completed run")

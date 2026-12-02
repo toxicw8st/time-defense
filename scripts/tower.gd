@@ -62,6 +62,7 @@ var _anim_cfg: Dictionary = {}
 var _fire_anim_timer: float = 0.0
 var _fire_anim_duration: float = 0.28
 var _last_shot_top: bool = true
+var _radial_spin_angle: float = 0.0
 var _preview_target_ref: WeakRef = null
 var _preview_retarget_cd: float = 0.0
 var _redraw_fx_accum: float = 0.0
@@ -673,7 +674,11 @@ func _ensure_turret_sprite() -> void:
 		_base_sprite.name = "BaseSprite"
 		_base_sprite.centered = false
 		_base_sprite.show_behind_parent = true
-		_base_sprite.z_index = -1
+		# CRITICAL: Keep BaseSprite at z_index = 0 (NEVER negative!) so it renders ABOVE
+		# Main/Background and Map/StaticBackdropLayer (both z_index = 0). Child order below
+		# guarantees BaseSprite always draws beneath TurretSprite.
+		_base_sprite.z_index = 0
+		_base_sprite.z_as_relative = true
 		_base_sprite.visible = false
 		add_child(_base_sprite)
 	if _turret_sprite == null:
@@ -681,7 +686,11 @@ func _ensure_turret_sprite() -> void:
 		_turret_sprite.name = "TurretSprite"
 		_turret_sprite.centered = false
 		_turret_sprite.show_behind_parent = true
+		_turret_sprite.z_index = 0
+		_turret_sprite.z_as_relative = true
 		add_child(_turret_sprite)
+	if _base_sprite.get_index() > _turret_sprite.get_index():
+		move_child(_base_sprite, 0)
 	if _turret_sprite_type != tower_type:
 		_turret_sprite_type = tower_type
 		_anim_cfg = SpriteLibrary.get_tower_anim_sheets(tower_type)
@@ -715,7 +724,7 @@ func _ensure_turret_sprite() -> void:
 			_turret_sprite.offset = off
 			_turret_base_scale = Vector2(cell_draw_px / cell_w, cell_draw_px / cell_h)
 			_turret_bp_scale = Vector2(bp_cell_px / cell_w, bp_cell_px / cell_h)
-			_turret_is_radial = false
+			_turret_is_radial = bool(_anim_cfg.get("is_radial", false))
 			_turret_sprite.visible = true
 		else:
 			_base_sprite.texture = null
@@ -794,11 +803,17 @@ func _sync_turret_sprite() -> void:
 					anim_col = 1
 		_turret_sprite.frame_coords = Vector2i(clampi(anim_col, 0, _turret_sprite.hframes - 1), tur_row)
 
-		var recoil_t: float = maxf(0.0, _recoil_spring) * float(_anim_cfg.get("recoil_px", 2.8))
-		var fwd_t := Vector2(cos(aim_angle), sin(aim_angle))
-		_turret_sprite.position = -fwd_t * recoil_t
-		_turret_sprite.rotation = aim_angle
-		_turret_sprite.scale = _turret_base_scale
+		if _turret_is_radial:
+			var pulse_b: float = 1.0 + 0.02 * sin(anim_time * 4.2) + (0.045 * clampf(muzzle_flash_timer / 0.14, 0.0, 1.0))
+			_turret_sprite.position = Vector2.ZERO
+			_turret_sprite.rotation = _radial_spin_angle
+			_turret_sprite.scale = _turret_base_scale * pulse_b
+		else:
+			var recoil_t: float = maxf(0.0, _recoil_spring) * float(_anim_cfg.get("recoil_px", 2.8))
+			var fwd_t := Vector2(cos(aim_angle), sin(aim_angle))
+			_turret_sprite.position = -fwd_t * recoil_t
+			_turret_sprite.rotation = aim_angle
+			_turret_sprite.scale = _turret_base_scale
 		if muzzle_flash_timer > 0.0:
 			var fb_t: float = clampf(muzzle_flash_timer / 0.14, 0.0, 1.0) * 0.16
 			_turret_sprite.modulate = Color(1.0 + fb_t, 1.0 + fb_t, 1.0 + fb_t * 0.8, 1.0)
@@ -838,6 +853,9 @@ func _process(delta: float) -> void:
 		muzzle_flash_timer = maxf(0.0, muzzle_flash_timer - delta)
 	if _fire_anim_timer > 0.0:
 		_fire_anim_timer = maxf(0.0, _fire_anim_timer - GameState.get_sim_delta(delta))
+	if _turret_is_radial and is_built and current_job == null:
+		var spin_spd: float = 2.1 if (_fire_anim_timer > 0.0) else 0.62
+		_radial_spin_angle = fmod(_radial_spin_angle + delta * spin_spd, TAU)
 	if _blind_cloak_bark_cd > 0.0:
 		_blind_cloak_bark_cd = maxf(0.0, _blind_cloak_bark_cd - delta)
 	# Elastic recoil spring-damper (snaps back on fire, bounces cleanly back to 0)
