@@ -692,7 +692,7 @@ func _ensure_turret_sprite() -> void:
 			var cell_h: float = maxf(1.0, float(_anim_cfg["cell_h"]))
 			var piv_x: float = float(_anim_cfg["pivot_x"])
 			var piv_y: float = float(_anim_cfg["pivot_y"])
-			var ped_ratio: float = clampf(float(_anim_cfg["pedestal_ratio"]), 0.45, 1.0)
+			var ped_ratio: float = clampf(float(_anim_cfg["pedestal_ratio"]), 0.38, 1.0)
 			var is_combo: bool = Balance.is_combo_tower(tower_type)
 			var ped_px: float = 49.0 if is_combo else 43.0
 			var cell_draw_px: float = ped_px / ped_ratio
@@ -794,7 +794,7 @@ func _sync_turret_sprite() -> void:
 					anim_col = 1
 		_turret_sprite.frame_coords = Vector2i(clampi(anim_col, 0, _turret_sprite.hframes - 1), tur_row)
 
-		var recoil_t: float = maxf(0.0, _recoil_spring) * 2.8
+		var recoil_t: float = maxf(0.0, _recoil_spring) * float(_anim_cfg.get("recoil_px", 2.8))
 		var fwd_t := Vector2(cos(aim_angle), sin(aim_angle))
 		_turret_sprite.position = -fwd_t * recoil_t
 		_turret_sprite.rotation = aim_angle

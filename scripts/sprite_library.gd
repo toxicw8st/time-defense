@@ -97,6 +97,7 @@ static func get_tower_anim_sheets(tower_type: String) -> Dictionary:
 		"is_twin_barrel": bool(cfg.get("is_twin_barrel", true)),
 		"pre_fire_ignite": bool(cfg.get("pre_fire_ignite", false)),
 		"fire_anim_max_dur": float(cfg.get("fire_anim_max_dur", 0.34)),
+		"recoil_px": float(cfg.get("recoil_px", 2.8)),
 		"rank_thresholds": cfg.get("rank_thresholds", [0, 3, 7, 12]),
 	}
 	_anim_sheets_cache[tower_type] = info

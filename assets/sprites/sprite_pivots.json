@@ -473,6 +473,24 @@
 		"turret_path": "res://assets/sprites/towers/blaster_turret_sheet.png",
 		"turret_vframes": 4
 	},
+	"tower_anim:laser": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/laser_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.34,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.445,
+		"pivot_x": 0.258,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 0.5,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/laser_turret_sheet.png",
+		"turret_vframes": 4
+	},
 	"tower_anim:mortar": {
 		"base_hframes": 4,
 		"base_path": "res://assets/sprites/towers/mortar_base_sheet.png",
