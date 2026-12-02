@@ -2201,6 +2201,7 @@ func _refresh_wave_intel_card() -> void:
 
 	var is_port: bool = (_current_layout_mode == "portrait")
 	var is_wide: bool = (_current_layout_mode == "landscape_wide")
+	var rift_tier: int = Balance.get_rift_surge_tier(target_w)
 	var border_col := Color(0.34, 0.80, 1.0)
 	var title_col := Color(0.55, 0.96, 1.0)
 	var heading_prefix: String = "UP NEXT: WAVE %d" % target_w if in_combat else "NEXT: WAVE %d" % target_w
@@ -2210,8 +2211,12 @@ func _refresh_wave_intel_card() -> void:
 		title_col = Color(1.0, 0.60, 1.0)
 	elif exam_title != "":
 		heading_prefix = "* %s: %s" % [heading_prefix, exam_title]
-		border_col = Color(1.0, 0.56, 0.24)
-		title_col = Color(1.0, 0.78, 0.36)
+		border_col = Color(1.0, 0.34, 0.80) if rift_tier > 0 else Color(1.0, 0.56, 0.24)
+		title_col = Color(1.0, 0.68, 0.94) if rift_tier > 0 else Color(1.0, 0.78, 0.36)
+	elif rift_tier > 0:
+		heading_prefix = ("W%d • * RIFT SURGE T%d" % [target_w, rift_tier]) if not is_port else ("NEXT: WAVE %d — * RIFT SURGE T%d" % [target_w, rift_tier])
+		border_col = Color(1.0, 0.32, 0.82)
+		title_col = Color(1.0, 0.70, 0.96)
 	elif is_boss_wave:
 		heading_prefix += "  —  * BOSS WAVE!"
 		border_col = Color(1.0, 0.46, 0.28)
@@ -2285,9 +2290,27 @@ func _refresh_wave_intel_card() -> void:
 
 		var sub_l := Label.new()
 		var leak_tag: String = (" • -%dL" % leak_c) if leak_c > 1 else ""
-		sub_l.text = "%d HP • %s%s" % [ehp, str(badge["tag"]), leak_tag]
+		if rift_tier > 0:
+			var rp: Dictionary = Balance.get_endless_mutation_profile(utype, target_w)
+			var r_bits: PackedStringArray = []
+			if float(rp["dr_pct"]) >= 0.10:
+				r_bits.append("%d%%DR" % int(round(float(rp["dr_pct"]) * 100.0)))
+			if float(rp["speed_mult"]) >= 1.25:
+				r_bits.append("%.2fxSPD" % float(rp["speed_mult"]))
+			if float(rp["regen_add"]) > 0.004:
+				r_bits.append("+%.1f%%REG" % (float(rp["regen_add"]) * 100.0))
+			if float(rp["shield_reduction_add"]) > 0.01:
+				r_bits.append("-%d%%SHD" % int(round((0.35 + float(rp["shield_reduction_add"])) * 100.0)))
+			if float(rp["reveal_dur_mult"]) < 0.95:
+				r_bits.append("FAST-CLK")
+			if int(rp["extra_split_rushers"]) > 0:
+				r_bits.append("+%dBROOD" % int(rp["extra_split_rushers"]))
+			var r_str: String = " ".join(r_bits) if not r_bits.is_empty() else str(rp["short_tag"])
+			sub_l.text = "%d HP • %s%s" % [ehp, r_str, leak_tag]
+		else:
+			sub_l.text = "%d HP • %s%s" % [ehp, str(badge["tag"]), leak_tag]
 		sub_l.add_theme_font_size_override("font_size", sub_fs)
-		sub_l.add_theme_color_override("font_color", tcol)
+		sub_l.add_theme_color_override("font_color", Color(1.0, 0.68, 0.96) if rift_tier > 0 else tcol)
 		tvb.add_child(sub_l)
 
 		wave_intel_roster_box.add_child(chip)
@@ -2306,13 +2329,16 @@ func _refresh_wave_intel_card() -> void:
 	wave_intel_tip_label.add_theme_font_size_override("font_size", 18 if is_port else (12 if is_wide else 11))
 	wave_intel_tip_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.98) if is_cloak_wave else Color(0.92, 0.97, 1.0))
 
-	if muts.is_empty():
+	if muts.is_empty() and rift_tier <= 0:
 		wave_intel_mut_label.visible = false
 	else:
 		var m_parts: PackedStringArray = []
+		if rift_tier > 0:
+			m_parts.append("RIFT SURGE T%d (All stats surged: Blitzers/Rushers HYPER-SPD, Brutes/Bosses Heavy DR, Menders/Colossi +Regen — Shred & Freeze cut DR!)" % rift_tier)
 		for item in muts:
 			m_parts.append("%s x%d (%s)" % [str(item["label"]), int(item["stacks"]), str(item["effect"])])
 		wave_intel_mut_label.text = "[!] Active Mutations: " + " | ".join(m_parts)
+		wave_intel_mut_label.visible = true
 		wave_intel_mut_label.add_theme_font_size_override("font_size", 16 if is_port else 11)
 		wave_intel_mut_label.visible = true
 	if wave_intel_body_scroll != null:
@@ -3777,9 +3803,11 @@ func _refresh_selection_panel() -> void:
 				var buff_line: String = ""
 				if _selected_tower.aura_source_count > 0:
 					buff_line = "\n[+] RELAY: %s" % _selected_tower.get_aura_buffs_summary()
-				tower_status_label.text = "Active | Dmg %d | Kills %d%s%s%s" % [
+				var slow_part: String = (" | Slowed %d" % _selected_tower.total_enemies_slowed) if (_selected_tower.total_enemies_slowed > 0 or _selected_tower.spawner_creates_bubble()) else ""
+				tower_status_label.text = "Active | Dmg %d | Kills %d%s%s%s%s" % [
 					int(round(_selected_tower.total_damage_dealt)),
 					_selected_tower.total_kills,
+					slow_part,
 					status_badge,
 					camo_badge,
 					buff_line,
@@ -4075,6 +4103,15 @@ func _refresh_refinery_button() -> void:
 		refinery_button.disabled = true
 		refinery_button.modulate = Color(1.0, 0.88, 0.4)
 		return
+	var owned_refs: int = int(GameState.mission.economy.get("refineries_owned", 0))
+	var r_tier: int = GameState.get_refinery_tier()
+	var r_rate: float = GameState.get_refinery_rate_per_sec()
+	var t_tag: String = (" [T%d]" % r_tier) if r_tier > 1 else ""
+	if owned_refs >= Balance.REFINERY_MAX_OWNED:
+		refinery_button.text = "MAX REFINERIES (%d/%d)\n+$%.2f/sec%s" % [owned_refs, Balance.REFINERY_MAX_OWNED, r_rate * float(owned_refs), t_tag]
+		refinery_button.disabled = true
+		refinery_button.modulate = Color(0.55, 0.96, 0.82)
+		return
 	var cost: int = economy_ref.get_next_refinery_cost()
 	if GameState.is_base_locked():
 		refinery_button.text = "Refinery ($%d) [BASE LOCKED]" % cost
@@ -4082,9 +4119,6 @@ func _refresh_refinery_button() -> void:
 		refinery_button.modulate = Color(0.7, 0.7, 0.7)
 		return
 	var affordable: bool = GameState.mission.economy["money"] >= cost and not GameState.mission.is_over
-	var r_tier: int = GameState.get_refinery_tier()
-	var r_rate: float = GameState.get_refinery_rate_per_sec()
-	var t_tag: String = (" [T%d]" % r_tier) if r_tier > 1 else ""
 	var r_time_tag: String = (", %.0fs" % Balance.REFINERY_BUILD_TIME) if GameState.uses_construction_timers() else ""
 	refinery_button.text = "Build Refinery ($%d%s)\n+$%.2f/sec%s" % [cost, r_time_tag, r_rate, t_tag]
 	refinery_button.disabled = not affordable
@@ -4293,7 +4327,9 @@ func _on_event_logged(message: String) -> void:
 	if _event_feed.size() > 5:
 		_event_feed.resize(5)
 	event_feed_label.text = "Events: " + "  |  ".join(_event_feed)
-	if message.contains("Combined into") or message.contains("COMBINED:") or message.contains("MERGED:"):
+	if message.begins_with("* ALIEN RIFT SURGE"):
+		show_chrono_comms("rift_surge", true)
+	elif message.contains("Combined into") or message.contains("COMBINED:") or message.contains("MERGED:"):
 		trigger_guide_beat("first_combine")
 		show_chrono_comms("combine", true)
 	elif message.begins_with("* APEX T5"):
@@ -4627,7 +4663,14 @@ func _refresh_enemy_inspector() -> void:
 		else:
 			statuses.append("Regen +%.1f%%/s" % (_inspected_enemy.regen_pct_per_sec * 100.0))
 	if _inspected_enemy.is_shielded_by_conduit():
-		statuses.append("Aegis -35% Dmg")
+		statuses.append("Aegis -%d%% Dmg" % int(round(_inspected_enemy._cached_conduit_reduction * 100.0)))
+	if _inspected_enemy.rift_mutation_tier > 0:
+		var r_desc: PackedStringArray = ["RIFT T%d (%s)" % [_inspected_enemy.rift_mutation_tier, _inspected_enemy.rift_mutation_title]]
+		if _inspected_enemy.rift_dr_pct >= 0.05:
+			r_desc.append("%d%% DR" % int(round(_inspected_enemy.rift_dr_pct * 100.0)))
+		if _inspected_enemy.rift_speed_mult >= 1.08:
+			r_desc.append("%.2fx Spd" % _inspected_enemy.rift_speed_mult)
+		statuses.append(" ".join(r_desc))
 	if _inspected_enemy.damage_mark_timer > 0.0 and _inspected_enemy.damage_mark_pct > 0.0:
 		statuses.append("Marked +%d%%" % int(round(_inspected_enemy.damage_mark_pct * 100.0)))
 	if _inspected_enemy.splash_mark_timer > 0.0 and _inspected_enemy.splash_mark_pct > 0.0:
@@ -5288,7 +5331,9 @@ func _on_wave_state_changed(new_state: int) -> void:
 			_comms_last_wave_banter = w_now
 			var prev_d: Dictionary = wave_manager_ref.get_preview_data(w_now)
 			var cnts: Dictionary = prev_d.get("counts", {})
-			if cnts.has("stalker") and w_now == 11:
+			if Balance.get_rift_surge_tier(w_now) > 0 and (w_now == Balance.ENDLESS_RIFT_START_WAVE or (w_now % 5) == 0):
+				show_chrono_comms("rift_surge", true)
+			elif cnts.has("stalker") and w_now == 11:
 				show_chrono_comms("cloak_wave", true)
 			elif str(prev_d.get("exam_title", "")) != "":
 				show_chrono_comms("exam_wave", true)

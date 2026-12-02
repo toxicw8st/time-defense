@@ -210,16 +210,16 @@ const EXAM_WAVES: Dictionary = {
 	},
 	45: {
 		"wave": 45,
-		"exam_title": "EXAM: OMEGA SOVEREIGN SIEGE",
-		"note": "FINAL EXAM W45: Omega Sovereign Siege — Ultimate Apex Overdrive Test",
+		"exam_title": "EXAM: OMEGA SOVEREIGN SIEGE (RIFT SURGE T2)",
+		"note": "FINAL EXAM W45: Omega Sovereign Siege — Mutated Hyper-Blitzers, Titanium Brutes & Apex Colossi",
 		"target_s_dollars": 11498,
 		"tracks": [
-			{"type": "conduit", "count": 18, "interval": 3.20, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
-			{"type": "stalker", "count": 34, "interval": 1.35, "group_size": 0, "group_delay": 0.0, "start_delay": 0.8},
-			{"type": "mender", "count": 28, "interval": 1.75, "group_size": 0, "group_delay": 0.0, "start_delay": 1.4},
-			{"type": "carrier", "count": 16, "interval": 3.20, "group_size": 0, "group_delay": 0.0, "start_delay": 2.2},
-			{"type": "juggernaut", "count": 26, "interval": 2.20, "group_size": 0, "group_delay": 0.0, "start_delay": 3.0},
-			{"type": "colossus", "count": 82, "interval": 0.95, "group_size": 0, "group_delay": 0.0, "start_delay": 4.0},
+			{"type": "conduit", "count": 12, "interval": 4.20, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "stalker", "count": 24, "interval": 1.85, "group_size": 0, "group_delay": 0.0, "start_delay": 0.8},
+			{"type": "mender", "count": 20, "interval": 2.20, "group_size": 0, "group_delay": 0.0, "start_delay": 1.4},
+			{"type": "carrier", "count": 12, "interval": 3.80, "group_size": 0, "group_delay": 0.0, "start_delay": 2.2},
+			{"type": "juggernaut", "count": 22, "interval": 2.40, "group_size": 0, "group_delay": 0.0, "start_delay": 3.0},
+			{"type": "colossus", "count": 46, "interval": 1.35, "group_size": 0, "group_delay": 0.0, "start_delay": 4.0},
 		],
 	},
 }
@@ -289,8 +289,23 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 	remaining_s = maxi(0, remaining_s - rusher_count * 2)
 	crawler_count = maxi(0, remaining_s)
 
+	# Endless Rift Overdrive (W41+): cap raw unit counts & tighten spawn span so waves stay punchy (55-86s sim)
+	# while compounding species-specific Rift Mutations (Hyper-Speed Blitzers, Titanium DR Brutes, Apex Colossi) drive difficulty!
+	var is_endless_rift: bool = (w >= Balance.ENDLESS_RIFT_START_WAVE)
+	if is_endless_rift:
+		colossus_count = mini(colossus_count, 40 if is_boss_wave else 30)
+		jugg_count = mini(jugg_count, 44 if is_boss_wave else 32)
+		carrier_count = mini(carrier_count, 12)
+		conduit_count = mini(conduit_count, 10)
+		mender_count = mini(mender_count, 22)
+		stalker_count = mini(stalker_count, 24)
+		blitzer_count = mini(blitzer_count, 36)
+		brute_count = mini(brute_count, 32)
+		rusher_count = mini(rusher_count, 48)
+		crawler_count = mini(crawler_count, 42)
+
 	# Steady, tighter continuous spawn stream so late-game bosses compress into real siege pressure
-	var spawn_span: float = clampf(34.0 + float(w - 10) * 1.15, 36.0, 82.0)
+	var spawn_span: float = clampf(54.0 + float(w - 40) * 1.4, 54.0, 86.0) if is_endless_rift else clampf(34.0 + float(w - 10) * 1.15, 36.0, 82.0)
 	var tracks: Array[Dictionary] = []
 
 	if crawler_count > 0:
@@ -315,7 +330,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "stalker",
 			"count": stalker_count,
-			"interval": clampf(spawn_span / float(maxi(1, stalker_count)), 1.60, 5.50),
+			"interval": clampf(spawn_span / float(maxi(1, stalker_count)), 1.40 if is_endless_rift else 1.60, 4.20 if is_endless_rift else 5.50),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 1.8,
@@ -324,7 +339,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "mender",
 			"count": mender_count,
-			"interval": clampf(spawn_span / float(maxi(1, mender_count)), 2.00, 6.20),
+			"interval": clampf(spawn_span / float(maxi(1, mender_count)), 1.60 if is_endless_rift else 2.00, 4.80 if is_endless_rift else 6.20),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 2.2,
@@ -333,7 +348,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "brute",
 			"count": brute_count,
-			"interval": clampf(spawn_span / float(maxi(1, brute_count)), 2.20, 7.50),
+			"interval": clampf(spawn_span / float(maxi(1, brute_count)), 1.25 if is_endless_rift else 2.20, 4.20 if is_endless_rift else 7.50),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 2.5,
@@ -342,7 +357,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "blitzer",
 			"count": blitzer_count,
-			"interval": clampf(spawn_span / float(maxi(1, blitzer_count)), 2.80, 9.00),
+			"interval": clampf(spawn_span / float(maxi(1, blitzer_count)), 1.05 if is_endless_rift else 2.80, 3.80 if is_endless_rift else 9.00),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 3.5,
@@ -351,7 +366,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "conduit",
 			"count": conduit_count,
-			"interval": clampf(spawn_span / float(maxi(1, conduit_count)), 4.50, 12.00),
+			"interval": clampf(spawn_span / float(maxi(1, conduit_count)), 3.20 if is_endless_rift else 4.50, 9.00 if is_endless_rift else 12.00),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 4.2,
@@ -360,7 +375,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "carrier",
 			"count": carrier_count,
-			"interval": clampf(spawn_span / float(maxi(1, carrier_count)), 5.00, 12.50),
+			"interval": clampf(spawn_span / float(maxi(1, carrier_count)), 3.20 if is_endless_rift else 5.00, 9.50 if is_endless_rift else 12.50),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 5.0,
@@ -369,7 +384,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "juggernaut",
 			"count": jugg_count,
-			"interval": clampf(spawn_span / float(maxi(1, jugg_count)), 4.00, 14.00),
+			"interval": clampf(spawn_span / float(maxi(1, jugg_count)), 1.35 if is_endless_rift else 4.00, 4.20 if is_endless_rift else 14.00),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 6.0,
@@ -378,15 +393,16 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "colossus",
 			"count": colossus_count,
-			"interval": clampf(spawn_span / float(maxi(1, colossus_count)), 6.50, 15.00),
+			"interval": clampf(spawn_span / float(maxi(1, colossus_count)), 1.55 if is_endless_rift else 6.50, 4.60 if is_endless_rift else 15.00),
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 7.5,
 		})
 
+	var surge_tag: String = (" [RIFT SURGE T%d]" % Balance.get_rift_surge_tier(w)) if is_endless_rift else ""
 	return {
 		"wave": w,
-		"note": "%sWave %d (s$%d)" % ["BOSS " if is_boss_wave else "", w, budget_s],
+		"note": "%sWave %d (s$%d)%s" % ["BOSS " if is_boss_wave else "", w, budget_s, surge_tag],
 		"target_s_dollars": budget_s,
 		"tracks": tracks,
 	}

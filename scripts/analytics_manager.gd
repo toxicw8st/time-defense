@@ -97,8 +97,9 @@ func _process(delta: float) -> void:
 	if GameState.is_speed_paused:
 		return
 	if GameState.is_wave_active:
-		# Record true frame-time sample during active waves (ignore >500ms alt-tab/background pauses)
-		if not perf_sampling_paused and wall_ms >= 0.05 and wall_ms <= 500.0 and DisplayServer.get_name() != "headless":
+		# Record true foreground frame-time samples during active waves (ignore unfocused/minimized OS throttling & >500ms pauses!)
+		var win_focused: bool = (get_window() == null or get_window().has_focus())
+		if not perf_sampling_paused and win_focused and wall_ms >= 0.05 and wall_ms <= 500.0 and DisplayServer.get_name() != "headless":
 			var e_cnt: int = -1
 			var p_cnt: int = -1
 			_perf_entity_sample_tick += 1

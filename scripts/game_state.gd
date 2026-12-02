@@ -644,12 +644,13 @@ func get_effective_enemy_speed(enemy_type: String) -> float:
 	return base_speed * get_enemy_speed_multiplier()
 
 
-## FIXED base HP per unit type — NEVER increases with wave_num! Only mutations scale HP.
-func get_enemy_wave_hp(enemy_type: String, _wave_num: int = 1) -> int:
+## Fixed base HP per unit type for Waves 1-40; Wave 41+ Endless applies Alien Rift species-specific mutations!
+func get_enemy_wave_hp(enemy_type: String, wave_num: int = 1) -> int:
 	var key: String = normalize_enemy_type(enemy_type)
 	var cfg: Dictionary = Balance.ENEMIES[key]
 	var base_hp: float = float(cfg["base_hp"])
-	var scaled: float = base_hp * get_enemy_hp_multiplier()
+	var rift_prof: Dictionary = Balance.get_endless_mutation_profile(key, wave_num)
+	var scaled: float = base_hp * get_enemy_hp_multiplier() * float(rift_prof.get("hp_mult", 1.0))
 	return int(round(scaled))
 
 

@@ -103,6 +103,8 @@ func can_build_refinery() -> bool:
 		return false
 	if GameState.is_base_locked():
 		return false
+	if int(GameState.mission.economy.get("refineries_owned", 0)) >= Balance.REFINERY_MAX_OWNED:
+		return false
 	return GameState.mission.economy["money"] >= get_next_refinery_cost()
 
 

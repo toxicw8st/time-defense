@@ -50,6 +50,11 @@ func enter_endless_build_phase() -> void:
 	state = State.BUILD
 	GameState.is_wave_active = false
 	_auto_wave_countdown = 0.0
+	var r_tier: int = Balance.get_rift_surge_tier(GameState.mission.wave_number)
+	if r_tier > 0:
+		if map_ref != null and map_ref.has_method("trigger_rift_surge_effect"):
+			map_ref.trigger_rift_surge_effect(r_tier, GameState.mission.wave_number)
+		GameState.event_logged.emit("* ALIEN RIFT SURGE T%d! Blitzers/Rushers gain Hyper-Speed, Brutes/Bosses gain Armor DR, all species mutated!" % r_tier)
 	state_changed.emit(state)
 
 
@@ -295,7 +300,13 @@ func _complete_current_wave() -> void:
 			GameState.end_mission("won", "SECTOR MILESTONE CLEARED! Survived all %d waves — tap Continue Endless to push your Best Wave!" % max_waves_limit)
 		return
 
+	var prev_tier: int = Balance.get_rift_surge_tier(wave_num)
 	GameState.mission.wave_number = wave_num + 1
+	var next_tier: int = Balance.get_rift_surge_tier(GameState.mission.wave_number)
+	if next_tier > prev_tier and next_tier > 0:
+		if map_ref != null and map_ref.has_method("trigger_rift_surge_effect"):
+			map_ref.trigger_rift_surge_effect(next_tier, GameState.mission.wave_number)
+		GameState.event_logged.emit("* ALIEN RIFT SURGE T%d (Wave %d)! Alien species mutations escalated!" % [next_tier, GameState.mission.wave_number])
 	state = State.BUILD
 	state_changed.emit(state)
 

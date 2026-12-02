@@ -118,6 +118,12 @@ const BANTER: Dictionary = {
 		{"speaker": "os", "text": "Chrono-Ability upgraded. Safety margins reduced to thrilling levels."},
 		{"speaker": "vex", "text": "Bigger, faster, more irresponsible time bending! That's the Chrono Command way."},
 	],
+	"rift_surge": [
+		{"speaker": "krag", "text": "YOU BROKE MY BLOCKADE?! FINE! Cranking the Rift Reactor to 400% — enjoy HYPER-MUTATED Blitzers & Titanium Brutes!"},
+		{"speaker": "os", "text": "WARNING: Alien Rift Surge detected! Every species is mutating harder in its core specialty — speed, armor DR, regen & shields!"},
+		{"speaker": "vex", "text": "Uh-oh — the Alien Rift just went Overdrive! Blitzers are on rocket fuel and Brutes grew titanium plating. Use Freeze & Shred!"},
+		{"speaker": "krag", "text": "RIFT MUTATION TIER UP! My Rushers are breaking the sound barrier and my Colossi won't stay dead!"},
+	],
 	"citadel_s1": [
 		{"speaker": "vex", "text": "Wait — our Citadel had hidden pulse cannons the whole time?! Why didn't anyone read page 400?!"},
 		{"speaker": "os", "text": "Fortified Citadel online. Twin defense cannons deployed and hull patched."},

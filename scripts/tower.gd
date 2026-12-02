@@ -43,6 +43,8 @@ var _ramp_stacks: int = 0
 var _opened_enemy_ids: Dictionary = {}
 var total_damage_dealt: float = 0.0
 var total_kills: int = 0
+var total_enemies_slowed: int = 0
+var _slowed_enemy_ids: Dictionary = {}
 var _blind_cloak_bark_cd: float = 0.0
 var _recoil_spring: float = 0.0
 var _recoil_vel: float = 0.0
@@ -293,6 +295,15 @@ func record_damage(amount: float, killed: bool = false) -> void:
 		total_kills += 1
 	if AnalyticsManager != null and (amount > 0.0 or killed):
 		AnalyticsManager.record_tower_combat(tower_type, amount, killed)
+
+
+func record_slow_applied(enemy_id: int) -> void:
+	if _slowed_enemy_ids.has(enemy_id):
+		return
+	if _slowed_enemy_ids.size() > 600:
+		_slowed_enemy_ids.clear()
+	_slowed_enemy_ids[enemy_id] = true
+	total_enemies_slowed += 1
 
 
 func get_total_upgrade_ranks() -> int:

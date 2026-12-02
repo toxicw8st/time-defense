@@ -57,7 +57,19 @@ var _slag_nova_source_ref: WeakRef = null
 var _shiny_ping_cd: float = 0.0
 var _hit_squish_timer: float = 0.0
 var _cached_conduit_shielded: bool = false
+var _cached_conduit_reduction: float = 0.35
 var _conduit_cache_frame: int = -1
+
+# v3.3.3 Wave 41+ Alien Rift Overdrive species-specific mutation stats (zero effect on W1-40!)
+var rift_mutation_tier: int = 0
+var rift_mutation_title: String = ""
+var rift_mutation_tag: String = ""
+var rift_dr_pct: float = 0.0
+var rift_slow_resist: float = 0.0
+var rift_stun_resist_mult: float = 1.0
+var rift_reveal_dur_mult: float = 1.0
+var rift_extra_split_rushers: int = 0
+var rift_speed_mult: float = 1.0
 
 # v3.2 Command Relay combat marks & bounty hooks
 var damage_mark_pct: float = 0.0
@@ -107,8 +119,23 @@ func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node
 
 	swift_stacks_at_spawn = GameState.mission.mutations.get("swift_stacks", 0)
 	var diff_spd: float = float(GameState.get_difficulty_cfg().get("speed_mult", 1.0))
-	speed_multiplier_at_spawn = pow(1.0 + Balance.TIME_POWERS["haste"]["speed_bonus_per_stack"], swift_stacks_at_spawn) * diff_spd
-	max_hp = float(cfg["base_hp"]) * GameState.get_enemy_hp_multiplier()
+	var rift_prof: Dictionary = Balance.get_endless_mutation_profile(enemy_type, spawn_wave)
+	rift_mutation_tier = int(rift_prof["tier"])
+	rift_mutation_title = str(rift_prof["title"])
+	rift_mutation_tag = str(rift_prof["short_tag"])
+	rift_dr_pct = float(rift_prof["dr_pct"])
+	rift_slow_resist = float(rift_prof["slow_resist_add"])
+	rift_stun_resist_mult = float(rift_prof["stun_resist_mult"])
+	rift_reveal_dur_mult = float(rift_prof["reveal_dur_mult"])
+	rift_extra_split_rushers = int(rift_prof["extra_split_rushers"])
+	rift_speed_mult = float(rift_prof["speed_mult"])
+	if rift_mutation_tier > 0:
+		regen_pct_per_sec += float(rift_prof["regen_add"])
+		if shield_aura_radius > 0.0:
+			shield_aura_radius += float(rift_prof["shield_radius_add"])
+			shield_aura_reduction = minf(0.60, shield_aura_reduction + float(rift_prof["shield_reduction_add"]))
+	speed_multiplier_at_spawn = pow(1.0 + Balance.TIME_POWERS["haste"]["speed_bonus_per_stack"], swift_stacks_at_spawn) * diff_spd * rift_speed_mult
+	max_hp = float(cfg["base_hp"]) * GameState.get_enemy_hp_multiplier() * float(rift_prof["hp_mult"])
 	hp = max_hp
 	distance_along_path = 0.0
 	is_dead_or_leaked = false
@@ -195,7 +222,7 @@ func _sync_body_sprite() -> void:
 	var ang: float = last_tangent.angle()
 	var fwd: Vector2 = last_tangent
 	var side := Vector2(-fwd.y, fwd.x)
-	var mod_col := Color.WHITE
+	var mod_col := Color(1.16, 0.84, 1.18, 1.0) if rift_mutation_tier > 0 else Color.WHITE
 	if GameState.is_enemies_frozen:
 		mod_col = Color(0.58, 0.92, 1.0, 1.0)
 	elif enemy_type == "mender" and (regen_suppressed_timer > 0.0 or decay_ticks_remaining > 0 or armor_shred_stacks > 0):
@@ -290,7 +317,8 @@ func is_effectively_cloaked() -> bool:
 func reveal_cloak(duration: float = 4.5) -> void:
 	if not is_cloaked_type or is_dead_or_leaked:
 		return
-	revealed_timer = maxf(revealed_timer, duration)
+	var eff_dur: float = maxf(0.8, duration * rift_reveal_dur_mult)
+	revealed_timer = maxf(revealed_timer, eff_dur)
 	queue_redraw()
 
 
@@ -304,7 +332,7 @@ func apply_stun(duration: float) -> void:
 	if is_dead_or_leaked or duration <= 0.0:
 		return
 	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
-	var eff_dur: float = duration * (0.45 if is_boss else 1.0)
+	var eff_dur: float = duration * (0.45 if is_boss else 1.0) * rift_stun_resist_mult
 	stun_remaining = maxf(stun_remaining, eff_dur)
 	queue_redraw()
 
@@ -336,17 +364,17 @@ func is_shielded_by_conduit() -> bool:
 	if _conduit_cache_frame >= 0 and (cur_f - _conduit_cache_frame) <= 8:
 		return _cached_conduit_shielded
 	if map_ref.has_method("get_live_conduits"):
+		var max_red: float = 0.0
 		for c_unit in map_ref.get_live_conduits():
 			if c_unit == self or not is_instance_valid(c_unit) or not c_unit.is_alive():
 				continue
 			var r: float = c_unit.shield_aura_radius
 			if r > 0.0 and position.distance_squared_to(c_unit.position) <= r * r:
-				_cached_conduit_shielded = true
-				_conduit_cache_frame = cur_f
-				return true
-		_cached_conduit_shielded = false
+				max_red = maxf(max_red, c_unit.shield_aura_reduction)
+		_cached_conduit_shielded = max_red > 0.0
+		_cached_conduit_reduction = max_red if max_red > 0.0 else 0.35
 		_conduit_cache_frame = cur_f
-		return false
+		return _cached_conduit_shielded
 	if not map_ref.has_method("get_active_enemies"):
 		return false
 	for other in map_ref.get_active_enemies():
@@ -372,17 +400,21 @@ func apply_time_hit(raw_slow_pct: float, slow_dur: float, raw_decay_flat: float,
 	reveal_cloak(4.5)
 	if raw_decay_flat > 0.0:
 		suppress_regen(2.8)
-	# Bosses (Juggernaut & Colossus) and Mutated aliens each halve slow effectiveness!
+	# Bosses (Juggernaut & Colossus), Mutated aliens, and Rift-Surged sprinters resist slows!
 	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
 	var slow_resist: float = 1.0
 	if is_boss:
 		slow_resist *= 0.5
 	if armour_tags.has("Mutated"):
 		slow_resist *= 0.5
+	if rift_slow_resist > 0.0:
+		slow_resist *= (1.0 - rift_slow_resist)
 	var eff_slow: float = raw_slow_pct * slow_resist
 	if slow_remaining <= 0.0 or eff_slow >= slow_pct:
 		slow_pct = eff_slow
 	slow_remaining = maxf(slow_remaining, slow_dur)
+	if eff_slow > 0.01 and source_tower != null and is_instance_valid(source_tower) and source_tower.has_method("record_slow_applied"):
+		source_tower.record_slow_applied(enemy_id)
 
 	# Flat Time Decay DoT refreshes 3s / 3-tick timer on re-hit; NEVER stacks
 	if raw_decay_flat > 0.0:
@@ -413,16 +445,20 @@ func apply_bubble_aura(raw_slow_pct: float, slow_linger: float, raw_decay_flat: 
 		slow_resist *= 0.5
 	if armour_tags.has("Mutated"):
 		slow_resist *= 0.5
+	if rift_slow_resist > 0.0:
+		slow_resist *= (1.0 - rift_slow_resist)
 	var eff_slow: float = raw_slow_pct * slow_resist
 	if slow_remaining <= 0.0 or eff_slow >= slow_pct:
 		slow_pct = eff_slow
 	slow_remaining = maxf(slow_remaining, slow_linger)
+	if eff_slow > 0.01 and source_tower != null and is_instance_valid(source_tower) and source_tower.has_method("record_slow_applied"):
+		source_tower.record_slow_applied(enemy_id)
 
 	if raw_decay_flat > 0.0:
 		if decay_ticks_remaining <= 0:
 			decay_base_pct = raw_decay_flat
 			decay_ticks_remaining = ticks
-			decay_tick_timer = 1.0
+			decay_tick_timer = 0.35 # Fast first tick on bubble entry so Chrono Slow / slow+slow registers immediate impact!
 			if source_tower != null:
 				_decay_source_ref = weakref(source_tower)
 		else:
@@ -674,9 +710,22 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		dmg *= (1.0 + damage_mark_pct)
 	if is_splash and splash_mark_timer > 0.0 and splash_mark_pct > 0.0:
 		dmg *= (1.0 + splash_mark_pct)
-	# Aegis Conduit Shield Aura (-35% dmg taken unless attacker has Apex or Relay shield-strip!)
+	# Wave 41+ Alien Rift Surge Damage Resistance (heaviest on Brutes/Juggernauts/Colossi;
+	# counterplayable via Armor Shred [-5% DR/stack], Time Freeze [halves DR], & Relay Armor Pen!)
+	if rift_dr_pct > 0.0:
+		var eff_dr: float = rift_dr_pct
+		if armor_shred_stacks > 0:
+			eff_dr = maxf(0.0, eff_dr - 0.05 * float(armor_shred_stacks))
+		if armor_pen_pct > 0.0:
+			eff_dr *= maxf(0.25, 1.0 - armor_pen_pct)
+		if GameState.is_enemies_frozen:
+			eff_dr *= 0.5
+		if eff_dr > 0.001:
+			dmg *= (1.0 - clampf(eff_dr, 0.0, 0.65))
+	# Aegis Conduit Shield Aura (-35% base, up to -55% in Endless Rift Overdrive unless attacker has shield-strip!)
 	if not ignores_aura and is_shielded_by_conduit():
-		dmg *= (1.0 - 0.35)
+		var sh_red: float = clampf(_cached_conduit_reduction, 0.10, 0.60)
+		dmg *= (1.0 - sh_red)
 	if GameState.is_enemies_frozen:
 		var brittle_bonus: float = GameState.get_freeze_brittle_bonus()
 		if brittle_bonus > 0.0:

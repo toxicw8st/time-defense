@@ -8,7 +8,7 @@ extends RefCounted
 ## s$ and b$ are strictly separate numbers.
 
 # --- Viewport & Map ---
-const BALANCE_VERSION: String = "v3.3.2-audio-perf-sync"
+const BALANCE_VERSION: String = "v3.3.3-rift-surge-endless"
 const DEV_TOOLS_ENABLED: bool = false # Set true locally to expose Dbg panel & raw JSON/CSV exports (anonymous telemetry always runs)
 const CAMPAIGN_LOCK_ENFORCED: bool = false # Campaign progression hook (ready to flip on once Campaign pacing is finalized)
 const DEFAULT_GAME_SPEED: float = 3.0 # Old 3x is now the crisp 1x default; options: 0.5x (1.5), 1x (3.0), 1.5x (4.5)
@@ -1181,8 +1181,8 @@ const COMBO_EVOLUTIONS: Dictionary = {
 			"name": "Titan-Reaper Autocannon",
 			"cost": 5400,
 			"build_time": 8.0,
-			"desc": "APEX: +115% dmg, +55% fire rate, 2 heavy ricochets (70%), pierces Shield Auras & shreds armor!",
-			"mods": {"dmg_mult": 2.15, "rate_mult": 1.55, "ricochet_count": 2, "ricochet_ratio": 0.70, "bonus_shred_stacks": 2, "strip_shield_aura": true},
+			"desc": "APEX: +80% dmg, +38% fire rate, 2 heavy ricochets (50%), pierces Shield Auras & shreds armor!",
+			"mods": {"dmg_mult": 1.80, "rate_mult": 1.38, "ricochet_count": 2, "ricochet_ratio": 0.50, "bonus_shred_stacks": 2, "strip_shield_aura": true},
 		},
 	},
 	"mortar+laser": {
@@ -1648,6 +1648,159 @@ const REFINERY_BASE_COST: float = 200.0
 const REFINERY_COST_GROWTH: float = 1.80
 const REFINERY_COST_ROUND_TO: int = 5
 const REFINERY_BUILD_TIME: float = 8.0
+const REFINERY_MAX_OWNED: int = 8 # Matches all 8 industrial bays in the Refinery Annex
+
+# --- Wave 41+ Alien Rift Overdrive: Species-Specific Endless Mutation Surge ---
+# Waves 1-40 remain 100% unchanged! Starting at Wave 41, the Alien Rift mutates into Overdrive:
+# every alien gets an overall stat bump PLUS a signature specialization in the category that defines it!
+const ENDLESS_RIFT_START_WAVE: int = 41
+const ENDLESS_SPECIES_MUTATIONS: Dictionary = {
+	"blitzer": {
+		"title": "Hyper-Velocity Surge",
+		"short_tag": "HYPER-SPD",
+		"hp_init": 1.18, "hp_rate": 0.085,
+		"spd_init": 1.14, "spd_per_wave": 0.048, "spd_cap": 2.35,
+		"dr_init": 0.03, "dr_per_wave": 0.008, "dr_cap": 0.20,
+		"slow_resist_add": 0.20,
+	},
+	"rusher": {
+		"title": "Adrenal Sprint",
+		"short_tag": "ADRENAL-SPD",
+		"hp_init": 1.20, "hp_rate": 0.090,
+		"spd_init": 1.12, "spd_per_wave": 0.044, "spd_cap": 2.25,
+		"dr_init": 0.02, "dr_per_wave": 0.007, "dr_cap": 0.18,
+		"slow_resist_add": 0.20,
+	},
+	"brute": {
+		"title": "Titanium Carapace",
+		"short_tag": "TITAN-DR",
+		"hp_init": 1.40, "hp_rate": 0.135,
+		"spd_init": 1.04, "spd_per_wave": 0.015, "spd_cap": 1.48,
+		"dr_init": 0.14, "dr_per_wave": 0.018, "dr_cap": 0.48,
+	},
+	"juggernaut": {
+		"title": "Chrome Dreadnought",
+		"short_tag": "ARMOR-DR",
+		"hp_init": 1.32, "hp_rate": 0.125,
+		"spd_init": 1.05, "spd_per_wave": 0.016, "spd_cap": 1.52,
+		"dr_init": 0.12, "dr_per_wave": 0.016, "dr_cap": 0.44,
+		"slow_resist_add": 0.15, "stun_resist_mult": 0.70,
+	},
+	"colossus": {
+		"title": "Apex Bio-Titan",
+		"short_tag": "BIO-REGEN+DR",
+		"hp_init": 1.35, "hp_rate": 0.130,
+		"spd_init": 1.04, "spd_per_wave": 0.015, "spd_cap": 1.45,
+		"dr_init": 0.10, "dr_per_wave": 0.014, "dr_cap": 0.38,
+		"regen_init": 0.008, "regen_per_wave": 0.0022, "regen_cap": 0.045,
+		"stun_resist_mult": 0.70,
+	},
+	"mender": {
+		"title": "Hyper-Cellular Regen",
+		"short_tag": "HYPER-REGEN",
+		"hp_init": 1.25, "hp_rate": 0.110,
+		"spd_init": 1.05, "spd_per_wave": 0.018, "spd_cap": 1.55,
+		"dr_init": 0.04, "dr_per_wave": 0.009, "dr_cap": 0.24,
+		"regen_init": 0.015, "regen_per_wave": 0.0040, "regen_cap": 0.090,
+	},
+	"stalker": {
+		"title": "Phantom Phase",
+		"short_tag": "FAST-CLOAK",
+		"hp_init": 1.20, "hp_rate": 0.095,
+		"spd_init": 1.10, "spd_per_wave": 0.036, "spd_cap": 2.05,
+		"dr_init": 0.03, "dr_per_wave": 0.008, "dr_cap": 0.20,
+		"reveal_dur_init": 0.85, "reveal_dur_decay": 0.025, "reveal_dur_min": 0.35,
+	},
+	"conduit": {
+		"title": "Overcharged Aegis",
+		"short_tag": "MEGA-SHIELD",
+		"hp_init": 1.30, "hp_rate": 0.115,
+		"spd_init": 1.05, "spd_per_wave": 0.016, "spd_cap": 1.50,
+		"dr_init": 0.06, "dr_per_wave": 0.010, "dr_cap": 0.28,
+		"shield_red_init": 0.04, "shield_red_per_wave": 0.009, "shield_red_cap": 0.20,
+		"shield_rad_init": 8.0, "shield_rad_per_wave": 2.0, "shield_rad_cap": 42.0,
+	},
+	"carrier": {
+		"title": "Matriarch Hive",
+		"short_tag": "EXTRA-BROOD",
+		"hp_init": 1.32, "hp_rate": 0.120,
+		"spd_init": 1.04, "spd_per_wave": 0.015, "spd_cap": 1.45,
+		"dr_init": 0.10, "dr_per_wave": 0.013, "dr_cap": 0.36,
+	},
+	"crawler": {
+		"title": "Swarm Hardening",
+		"short_tag": "ALL-SURGE",
+		"hp_init": 1.25, "hp_rate": 0.105,
+		"spd_init": 1.07, "spd_per_wave": 0.024, "spd_cap": 1.85,
+		"dr_init": 0.06, "dr_per_wave": 0.010, "dr_cap": 0.26,
+	},
+}
+
+
+static func get_rift_surge_tier(wave_number: int) -> int:
+	if wave_number < ENDLESS_RIFT_START_WAVE:
+		return 0
+	if wave_number < 45:
+		return 1
+	return 2 + int((wave_number - 45) / 5)
+
+
+static func get_endless_mutation_profile(enemy_type: String, wave_number: int) -> Dictionary:
+	if wave_number < ENDLESS_RIFT_START_WAVE:
+		return {
+			"active": false,
+			"tier": 0,
+			"title": "",
+			"short_tag": "",
+			"hp_mult": 1.0,
+			"speed_mult": 1.0,
+			"dr_pct": 0.0,
+			"slow_resist_add": 0.0,
+			"stun_resist_mult": 1.0,
+			"regen_add": 0.0,
+			"reveal_dur_mult": 1.0,
+			"shield_reduction_add": 0.0,
+			"shield_radius_add": 0.0,
+			"extra_split_rushers": 0,
+		}
+	var n: int = maxi(1, wave_number - (ENDLESS_RIFT_START_WAVE - 1)) # W41 -> 1, W45 -> 5, W50 -> 10, W60 -> 20
+	var tier: int = get_rift_surge_tier(wave_number)
+	var spec: Dictionary = ENDLESS_SPECIES_MUTATIONS.get(enemy_type, ENDLESS_SPECIES_MUTATIONS["crawler"])
+	var hp_mult: float = float(spec["hp_init"]) * pow(1.0 + float(spec["hp_rate"]), float(n - 1))
+	var spd_mult: float = minf(float(spec["spd_cap"]), float(spec["spd_init"]) + float(spec["spd_per_wave"]) * float(n - 1))
+	var dr_pct: float = minf(float(spec["dr_cap"]), float(spec["dr_init"]) + float(spec["dr_per_wave"]) * float(n - 1))
+	var slow_res: float = float(spec.get("slow_resist_add", 0.0))
+	if slow_res > 0.0:
+		slow_res = minf(0.45, slow_res + 0.01 * float(n - 1))
+	var stun_mult: float = float(spec.get("stun_resist_mult", 1.0))
+	var regen_add: float = 0.0
+	if spec.has("regen_init"):
+		regen_add = minf(float(spec["regen_cap"]), float(spec["regen_init"]) + float(spec["regen_per_wave"]) * float(n - 1))
+	var rev_mult: float = 1.0
+	if spec.has("reveal_dur_init"):
+		rev_mult = maxf(float(spec["reveal_dur_min"]), float(spec["reveal_dur_init"]) - float(spec["reveal_dur_decay"]) * float(n - 1))
+	var sh_red: float = 0.0
+	var sh_rad: float = 0.0
+	if spec.has("shield_red_init"):
+		sh_red = minf(float(spec["shield_red_cap"]), float(spec["shield_red_init"]) + float(spec["shield_red_per_wave"]) * float(n - 1))
+		sh_rad = minf(float(spec["shield_rad_cap"]), float(spec["shield_rad_init"]) + float(spec["shield_rad_per_wave"]) * float(n - 1))
+	var extra_brood: int = mini(4, 1 + int((n - 1) / 5)) if enemy_type == "carrier" else 0
+	return {
+		"active": true,
+		"tier": tier,
+		"title": str(spec["title"]),
+		"short_tag": str(spec["short_tag"]),
+		"hp_mult": hp_mult,
+		"speed_mult": spd_mult,
+		"dr_pct": dr_pct,
+		"slow_resist_add": slow_res,
+		"stun_resist_mult": stun_mult,
+		"regen_add": regen_add,
+		"reveal_dur_mult": rev_mult,
+		"shield_reduction_add": sh_red,
+		"shield_radius_add": sh_rad,
+		"extra_split_rushers": extra_brood,
+	}
 
 ## BTD5 Banana Farm / Bank Tech Ladder (Tier 1 default preserves exact W1-10 tests!)
 const REFINERY_MAX_TIER: int = 4

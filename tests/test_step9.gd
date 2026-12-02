@@ -178,6 +178,46 @@ func _ready() -> void:
 	_check(GameState.mission.wave_number == 43, "After clearing Endless W41-42, wave_number must advance to 43 (got %d)" % GameState.mission.wave_number)
 
 	# =========================================================================
+	# PHASE 3b: VERIFY WAVE 41+ ALIEN RIFT SURGE SPECIES MUTATIONS, PACING & CAP
+	# =========================================================================
+	var p40: Dictionary = Balance.get_endless_mutation_profile("blitzer", 40)
+	_check(not bool(p40["active"]) and int(p40["tier"]) == 0 and is_equal_approx(float(p40["hp_mult"]), 1.0),
+		"Wave 40 must NEVER trigger Endless Rift Surge mutations")
+	var p50_blz: Dictionary = Balance.get_endless_mutation_profile("blitzer", 50)
+	var p50_rsh: Dictionary = Balance.get_endless_mutation_profile("rusher", 50)
+	var p50_brt: Dictionary = Balance.get_endless_mutation_profile("brute", 50)
+	var p50_mnd: Dictionary = Balance.get_endless_mutation_profile("mender", 50)
+	var p50_cnd: Dictionary = Balance.get_endless_mutation_profile("conduit", 50)
+	var p50_stk: Dictionary = Balance.get_endless_mutation_profile("stalker", 50)
+	_check(bool(p50_blz["active"]) and int(p50_blz["tier"]) == 3, "Wave 50 must activate Rift Surge Tier 3")
+	_check(float(p50_blz["speed_mult"]) > float(p50_brt["speed_mult"]) + 0.30, "Blitzers must specialize in Hyper-Speed over Brutes in Endless")
+	_check(float(p50_rsh["speed_mult"]) > float(p50_brt["speed_mult"]) + 0.25, "Rushers must specialize in Adrenal Speed over Brutes in Endless")
+	_check(float(p50_brt["dr_pct"]) >= 0.25 and float(p50_brt["hp_mult"]) > float(p50_blz["hp_mult"]), "Brutes must specialize in heavy HP + Armor DR over Blitzers")
+	_check(float(p50_mnd["regen_add"]) >= 0.04, "Bio-Menders must gain amplified regeneration in Endless")
+	_check(float(p50_cnd["shield_reduction_add"]) >= 0.10 and float(p50_cnd["shield_radius_add"]) >= 20.0, "Aegis Conduits must gain stronger/wider Shield Auras in Endless")
+	_check(float(p50_stk["reveal_dur_mult"]) <= 0.70, "Phase Stalkers must re-cloak faster in Endless")
+	# Verify live combat Rift DR + Armor Shred counterplay on a spawned Wave 50 Brute
+	var mut_brute: EnemyUnit = map.spawn_enemy("brute", 50)
+	_check(mut_brute.rift_mutation_tier == 3 and mut_brute.rift_dr_pct >= 0.25, "Spawned Wave 50 Brute must carry Rift Surge T3 Armor DR")
+	var raw_hit: float = mut_brute.take_damage(100.0, "", null)
+	mut_brute.apply_armor_shred(3, 5.0)
+	mut_brute.apply_armor_shred(3, 5.0)
+	mut_brute.apply_armor_shred(3, 5.0)
+	var shredded_hit: float = mut_brute.take_damage(100.0, "", null)
+	_check(raw_hit < 80.0 and shredded_hit > raw_hit * 1.25, "Rift DR must cut raw damage (%.1f) and Armor Shred must pierce it (%.1f)" % [raw_hit, shredded_hit])
+	map.clear_all_enemies()
+	# Verify Endless Wave 61 spawn span stays punchy (<= 110s sim instead of 2,160s slog!)
+	var w61_sched: Array[Dictionary] = WavesData.build_spawn_schedule(61)
+	var w61_span: float = float(w61_sched[w61_sched.size() - 1]["time"]) if not w61_sched.is_empty() else 9999.0
+	_check(w61_span <= 110.0, "Endless Wave 61 spawn span must stay punchy <= 110s sim (got %.1fs)" % w61_span)
+	# Verify Refinery cap (REFINERY_MAX_OWNED = 8)
+	var saved_refs: int = int(GameState.mission.economy.get("refineries_owned", 0))
+	GameState.mission.economy["refineries_owned"] = Balance.REFINERY_MAX_OWNED
+	GameState.mission.economy["money"] = 999999
+	_check(not econ.can_build_refinery(), "EconomyManager must enforce REFINERY_MAX_OWNED=%d cap" % Balance.REFINERY_MAX_OWNED)
+	GameState.mission.economy["refineries_owned"] = saved_refs
+
+	# =========================================================================
 	# PHASE 4: AUDIO, TIME_SCALE, DIVERSITY & FPS TELEMETRY ASSERTIONS
 	# =========================================================================
 	_check(is_equal_approx(_min_engine_time_scale, 1.0) and is_equal_approx(Engine.time_scale, 1.0),
@@ -468,7 +508,7 @@ func _capture_real_wave_perf_burst(wave_num: int, map: GameMap, frame_count: int
 		peak_p = maxi(peak_p, pc)
 		dc_sum += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		_min_engine_time_scale = minf(_min_engine_time_scale, Engine.time_scale)
-		if AnalyticsManager != null and DisplayServer.get_name() == "headless":
+		if AnalyticsManager != null and (DisplayServer.get_name() == "headless" or (get_window() != null and not get_window().has_focus())):
 			AnalyticsManager.record_frame_sample_ms(fms, ec, pc)
 	if AnalyticsManager != null:
 		AnalyticsManager.perf_sampling_paused = true

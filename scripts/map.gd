@@ -799,6 +799,16 @@ func trigger_hit_stop(duration: float = 0.045, _slow_scale: float = 0.12) -> voi
 	GameState.trigger_sim_hit_stop(duration)
 
 
+func trigger_rift_surge_effect(tier: int, wave_num: int) -> void:
+	trigger_screen_shake(0.38, 4.6)
+	spawn_apex_shockwave(active_enemy_base_pos, Color(1.0, 0.24, 0.72), 185.0, 0.85)
+	spawn_apex_shockwave(active_enemy_base_pos, Color(0.68, 0.24, 1.0), 125.0, 0.60)
+	spawn_floater(active_enemy_base_pos + Vector2(-38.0, -56.0), "RIFT SURGE T%d! (W%d MUTATED)" % [tier, wave_num], Color(1.0, 0.42, 0.86))
+	if SfxManager != null:
+		SfxManager.play("power")
+	queue_redraw()
+
+
 func trigger_hive_beam_effect(dmg: int = Balance.BASE_ATTACK_TEST_DAMAGE_OVERRIDE) -> void:
 	hive_beam_timer = 0.85
 	trigger_screen_shake(0.32, 4.5)
@@ -2033,14 +2043,16 @@ func _on_unit_died(enemy: EnemyUnit) -> void:
 		payout_money = maxi(payout_money + 1, int(round(float(payout_money) * (1.0 + enemy.last_killer_bounty_bonus))))
 	GameState.award_kill_earnings(enemy.enemy_type, payout_money, enemy.research_on_kill, enemy.global_position, is_replay)
 
-	# Brood Carrier nested splitter (BTD5 MOAB-style death burst!)
+	# Brood Carrier nested splitter (BTD5 MOAB-style death burst; Endless Matriarchs drop extra Rushers!)
 	if enemy.enemy_type == "carrier" and enemy_path != null and enemy_path.curve != null:
-		var children: Array = Balance.ENEMIES["carrier"].get("split_children", [])
+		var children: Array = Balance.ENEMIES["carrier"].get("split_children", []).duplicate()
+		for _ex in range(enemy.rift_extra_split_rushers):
+			children.append("rusher")
 		for ci in range(children.size()):
 			var offset_d: float = (float(ci) - float(children.size() - 1) * 0.5) * 8.5
 			spawn_enemy_at_distance(str(children[ci]), enemy.spawn_wave, enemy.distance_along_path + offset_d, 0.5)
 		spawn_apex_shockwave(enemy.position, Color(1.0, 0.58, 0.22), 54.0, 0.38)
-		spawn_floater(enemy.position + Vector2(-34.0, -24.0), "BROOD SPLIT!", Color(1.0, 0.62, 0.25))
+		spawn_floater(enemy.position + Vector2(-34.0, -24.0), "BROOD SPLIT!" if enemy.rift_extra_split_rushers <= 0 else "MUTANT SPLIT!", Color(1.0, 0.62, 0.25))
 
 	# Tier-5 Apex Slag Nova death detonation (when marked by Solaris / Helios / Slag-Nova Crucible)
 	if enemy._slag_nova_dmg > 0.0:
@@ -2456,6 +2468,7 @@ func _draw_battlefield_fx_overlay() -> void:
 	# =========================================================================
 	var frozen_now: bool = GameState.is_enemies_frozen
 	var haste_now: bool = GameState.is_haste_active
+	var ultra_swarm: bool = enemies.size() >= 40
 	for e in enemies:
 		if not is_instance_valid(e) or not e.is_alive():
 			continue
@@ -2464,29 +2477,30 @@ func _draw_battlefield_fx_overlay() -> void:
 		if e.enemy_type == "conduit":
 			var dome_r: float = e.shield_aura_radius if e.shield_aura_radius > 0.0 else 95.0
 			ov.draw_circle(ep, dome_r, Color(0.32, 0.88, 1.0, 0.06))
-			ov.draw_arc(ep, dome_r, 0.0, TAU, 22, Color(0.98, 0.84, 0.34, 0.42), 1.8)
-		elif e.regen_pct_per_sec > 0.0 and e.hp < e.max_hp and e.regen_suppressed_timer <= 0.0 and e.decay_ticks_remaining <= 0 and e.armor_shred_stacks <= 0 and not frozen_now:
+			ov.draw_arc(ep, dome_r, 0.0, TAU, 18 if ultra_swarm else 22, Color(0.98, 0.84, 0.34, 0.42), 1.8)
+		elif not ultra_swarm and e.regen_pct_per_sec > 0.0 and e.hp < e.max_hp and e.regen_suppressed_timer <= 0.0 and e.decay_ticks_remaining <= 0 and e.armor_shred_stacks <= 0 and not frozen_now:
 			var hp_wave: float = fmod(e.anim_time * 1.6, 1.0)
 			var base_r: float = maxf(10.0, r * 0.72)
 			ov.draw_arc(ep, lerpf(base_r, base_r + 16.0, hp_wave), 0.0, TAU, 14, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.82), 2.0)
 		if e.enemy_type == "stalker" and not e.is_effectively_cloaked():
-			ov.draw_arc(ep, 15.0, 0.0, TAU, 14, Color(0.35, 0.98, 1.0, 0.92), 1.8)
-		if e.is_shielded_by_conduit():
-			ov.draw_arc(ep, r + 3.0, 0.0, TAU, 12, Color(1.0, 0.88, 0.38, 0.78), 1.5)
-		if e.armor_shred_stacks > 0:
-			ov.draw_arc(ep, r + 2.4, 0.0, TAU, 12, Color(1.0, 0.45, 0.22, 0.75), 1.6)
-		if e.damage_mark_timer > 0.0 or e.splash_mark_timer > 0.0:
-			var m_col := Color(1.0, 0.34, 0.86, 0.92) if e.damage_mark_timer > 0.0 else Color(1.0, 0.72, 0.24, 0.90)
-			var mr: float = r + 5.5
-			ov.draw_arc(ep, mr, 0.0, TAU, 12, m_col, 1.8)
-		if e.slow_remaining > 0.0 or e.decay_ticks_remaining > 0:
-			var time_col := Color(0.82, 0.45, 1.0, 0.90) if e.decay_ticks_remaining > 0 else Color(0.35, 0.92, 1.0, 0.85)
-			ov.draw_arc(ep, r + 4.2, e.anim_time * 3.0, e.anim_time * 3.0 + PI * 1.4, 12, time_col, 2.0)
+			ov.draw_arc(ep, 15.0, 0.0, TAU, 12 if ultra_swarm else 14, Color(0.35, 0.98, 1.0, 0.92), 1.8)
+		if not ultra_swarm:
+			if e.is_shielded_by_conduit():
+				ov.draw_arc(ep, r + 3.0, 0.0, TAU, 12, Color(1.0, 0.88, 0.38, 0.78), 1.5)
+			if e.armor_shred_stacks > 0:
+				ov.draw_arc(ep, r + 2.4, 0.0, TAU, 12, Color(1.0, 0.45, 0.22, 0.75), 1.6)
+			if e.damage_mark_timer > 0.0 or e.splash_mark_timer > 0.0:
+				var m_col := Color(1.0, 0.34, 0.86, 0.92) if e.damage_mark_timer > 0.0 else Color(1.0, 0.72, 0.24, 0.90)
+				var mr: float = r + 5.5
+				ov.draw_arc(ep, mr, 0.0, TAU, 12, m_col, 1.8)
+			if e.slow_remaining > 0.0 or e.decay_ticks_remaining > 0:
+				var time_col := Color(0.82, 0.45, 1.0, 0.90) if e.decay_ticks_remaining > 0 else Color(0.35, 0.92, 1.0, 0.85)
+				ov.draw_arc(ep, r + 4.2, e.anim_time * 3.0, e.anim_time * 3.0 + PI * 1.4, 12, time_col, 2.0)
+			if e.stun_remaining > 0.0:
+				ov.draw_arc(ep, r + 5.0, e.anim_time * 7.0, e.anim_time * 7.0 + PI, 10, Color(1.0, 0.94, 0.32), 2.0)
 		if frozen_now:
 			ov.draw_line(ep + Vector2(-r, -r), ep + Vector2(r, r), Color(0.75, 0.96, 1.0, 0.72), 1.5)
 			ov.draw_line(ep + Vector2(-r, r), ep + Vector2(r, -r), Color(0.75, 0.96, 1.0, 0.72), 1.5)
-		if e.stun_remaining > 0.0:
-			ov.draw_arc(ep, r + 5.0, e.anim_time * 7.0, e.anim_time * 7.0 + PI, 10, Color(1.0, 0.94, 0.32), 2.0)
 		if e.is_inspected:
 			var ip: float = 0.65 + 0.35 * sin(visual_time * 8.0)
 			ov.draw_arc(ep, r + 7.5, 0.0, TAU, 16, Color(0.45, 0.96, 1.0, ip), 2.2)
@@ -2548,15 +2562,16 @@ func _draw_battlefield_fx_overlay() -> void:
 			else:
 				ov.draw_circle(tip_pos, 6.4 * mf_a + 1.8, Color(acc.r, acc.g, acc.b, mf_a * 0.88))
 				ov.draw_circle(tip_pos, 3.0 * mf_a + 0.8, Color(1.0, 0.98, 0.86, mf_a))
-		for c in t._shell_casings:
-			var ca: float = clampf(float(c["t"]) / maxf(0.01, float(c["max_t"])), 0.0, 1.0)
-			var cp: Vector2 = tp + (c["pos"] as Vector2)
-			if bool(c["smoke"]):
-				ov.draw_circle(cp, 3.0 + (1.0 - ca) * 4.5, Color(0.82, 0.86, 0.88, ca * 0.45))
-			else:
-				var cr: float = float(c["rot"])
-				var dv := Vector2(cos(cr), sin(cr)) * 2.5
-				ov.draw_line(cp - dv, cp + dv, Color(1.0, 0.86, 0.36, ca), 1.8)
+		if not ultra_swarm:
+			for c in t._shell_casings:
+				var ca: float = clampf(float(c["t"]) / maxf(0.01, float(c["max_t"])), 0.0, 1.0)
+				var cp: Vector2 = tp + (c["pos"] as Vector2)
+				if bool(c["smoke"]):
+					ov.draw_circle(cp, 3.0 + (1.0 - ca) * 4.5, Color(0.82, 0.86, 0.88, ca * 0.45))
+				else:
+					var cr: float = float(c["rot"])
+					var dv := Vector2(cos(cr), sin(cr)) * 2.5
+					ov.draw_line(cp - dv, cp + dv, Color(1.0, 0.86, 0.36, ca), 1.8)
 
 	# =========================================================================
 	# PASS 3: DYNAMIC CONSTRUCTION TIMERS ONLY (0 draw_string calls during combat!)
@@ -3019,12 +3034,28 @@ func _draw_enemy_base(font: Font) -> void:
 			var ep: Vector2 = eb_pos + Vector2(cos(ea), sin(ea)) * 15.5
 			draw_circle(ep, 2.6, Color(1.0, 0.85, 0.32, hive_pulse))
 
-	# Swirling Rift Halo + Alien Rift Banner (v3.0: Invasion Portal, no Hive Destroyer HP bar!)
-	draw_arc(eb_pos, 34.5, visual_time * 1.3, visual_time * 1.3 + PI * 1.5, 32, Color(0.95, 0.32, 0.56, 0.78), 2.2)
-	var h_box_w: float = 68.0
-	draw_rect(Rect2(eb_pos + Vector2(-h_box_w * 0.5, -49.0), Vector2(h_box_w, 14.0)), Color(0.08, 0.05, 0.10, 0.90))
-	draw_rect(Rect2(eb_pos + Vector2(-h_box_w * 0.5, -49.0), Vector2(h_box_w, 14.0)), Color(0.95, 0.34, 0.54), false, 1.0)
-	draw_string(font, eb_pos + Vector2(-h_box_w * 0.5 + 5.0, -38.0), "ALIEN RIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.74, 0.86))
+	# Swirling Rift Halo + Alien Rift Banner (v3.3.3: Mutates into Overdrive Rift Surge on Wave 41+!)
+	var cur_w_eb: int = GameState.mission.wave_number if GameState.mission != null else 1
+	var rift_tier: int = Balance.get_rift_surge_tier(cur_w_eb)
+	if rift_tier > 0:
+		var r_pulse: float = 0.65 + 0.35 * sin(visual_time * 6.5)
+		draw_circle(eb_pos, 46.0 + 3.0 * r_pulse, Color(0.88, 0.16, 0.72, 0.14 * r_pulse))
+		draw_arc(eb_pos, 42.0, visual_time * 2.2, visual_time * 2.2 + PI * 1.6, 28, Color(1.0, 0.30, 0.82, 0.90), 2.8)
+		draw_arc(eb_pos, 35.5, -visual_time * 2.8, -visual_time * 2.8 + PI * 1.5, 24, Color(0.72, 0.34, 1.0, 0.88), 2.4)
+		for arc_i in range(4):
+			var aa: float = float(arc_i) * PI * 0.5 + visual_time * 1.5
+			_draw_lightning_bolt(eb_pos, eb_pos + Vector2(cos(aa), sin(aa)) * 42.0, Color(1.0, 0.38, 0.86, 0.82), 1.8, float(arc_i) * 1.7)
+		var rs_lbl: String = "RIFT SURGE T%d" % rift_tier
+		var rs_w: float = 86.0
+		draw_rect(Rect2(eb_pos + Vector2(-rs_w * 0.5, -51.0), Vector2(rs_w, 15.0)), Color(0.14, 0.03, 0.14, 0.94))
+		draw_rect(Rect2(eb_pos + Vector2(-rs_w * 0.5, -51.0), Vector2(rs_w, 15.0)), Color(1.0, 0.34, 0.84), false, 1.4)
+		draw_string(font, eb_pos + Vector2(-rs_w * 0.5 + 5.0, -39.5), rs_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.78, 0.96))
+	else:
+		draw_arc(eb_pos, 34.5, visual_time * 1.3, visual_time * 1.3 + PI * 1.5, 32, Color(0.95, 0.32, 0.56, 0.78), 2.2)
+		var h_box_w: float = 68.0
+		draw_rect(Rect2(eb_pos + Vector2(-h_box_w * 0.5, -49.0), Vector2(h_box_w, 14.0)), Color(0.08, 0.05, 0.10, 0.90))
+		draw_rect(Rect2(eb_pos + Vector2(-h_box_w * 0.5, -49.0), Vector2(h_box_w, 14.0)), Color(0.95, 0.34, 0.54), false, 1.0)
+		draw_string(font, eb_pos + Vector2(-h_box_w * 0.5 + 5.0, -38.0), "ALIEN RIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.74, 0.86))
 
 
 func _draw_player_base(font: Font) -> void:
