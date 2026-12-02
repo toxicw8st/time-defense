@@ -391,7 +391,11 @@ func get_current_move_speed() -> float:
 	if GameState.is_enemies_frozen or stun_remaining > 0.0:
 		return 0.0
 	var slow_mult: float = (1.0 - slow_pct) if slow_remaining > 0.0 else 1.0
-	return base_speed * speed_multiplier_at_spawn * slow_mult
+	var raw_spd: float = base_speed * speed_multiplier_at_spawn
+	# Hard absolute Endless speed ceiling so even maxed Nightmare Verdant-9 Blitzers never rush the map in 0.5s!
+	if rift_mutation_tier > 0:
+		raw_spd = minf(raw_spd, Balance.MAX_ENDLESS_ENEMY_SPEED_PX)
+	return raw_spd * slow_mult
 
 
 func apply_time_hit(raw_slow_pct: float, slow_dur: float, raw_decay_flat: float, ticks: int = 3, source_tower: Node = null) -> void:

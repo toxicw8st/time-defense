@@ -210,7 +210,7 @@ const EXAM_WAVES: Dictionary = {
 	},
 	45: {
 		"wave": 45,
-		"exam_title": "EXAM: OMEGA SOVEREIGN SIEGE (RIFT SURGE T2)",
+		"exam_title": "EXAM: OMEGA SOVEREIGN SIEGE",
 		"note": "FINAL EXAM W45: Omega Sovereign Siege — Mutated Hyper-Blitzers, Titanium Brutes & Apex Colossi",
 		"target_s_dollars": 11498,
 		"tracks": [

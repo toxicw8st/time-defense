@@ -5331,7 +5331,7 @@ func _on_wave_state_changed(new_state: int) -> void:
 			_comms_last_wave_banter = w_now
 			var prev_d: Dictionary = wave_manager_ref.get_preview_data(w_now)
 			var cnts: Dictionary = prev_d.get("counts", {})
-			if Balance.get_rift_surge_tier(w_now) > 0 and (w_now == Balance.ENDLESS_RIFT_START_WAVE or (w_now % 5) == 0):
+			if Balance.get_rift_surge_tier(w_now) > 0 and ((w_now - Balance.ENDLESS_RIFT_START_WAVE) % Balance.ENDLESS_RIFT_SURGE_INTERVAL) == 0:
 				show_chrono_comms("rift_surge", true)
 			elif cnts.has("stalker") and w_now == 11:
 				show_chrono_comms("cloak_wave", true)

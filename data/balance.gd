@@ -1650,10 +1650,15 @@ const REFINERY_COST_ROUND_TO: int = 5
 const REFINERY_BUILD_TIME: float = 8.0
 const REFINERY_MAX_OWNED: int = 8 # Matches all 8 industrial bays in the Refinery Annex
 
-# --- Wave 41+ Alien Rift Overdrive: Species-Specific Endless Mutation Surge ---
-# Waves 1-40 remain 100% unchanged! Starting at Wave 41, the Alien Rift mutates into Overdrive:
-# every alien gets an overall stat bump PLUS a signature specialization in the category that defines it!
+# --- Wave 41+ Alien Rift Overdrive: Infinite 10-Wave Species-Specific Mutation Surges ---
+# Waves 1-40 remain 100% unchanged! Starting at Wave 41 and surging again every 10 waves forever
+# (W41 T1 -> W51 T2 -> W61 T3 -> W71 T4 -> W81 T5...), the Alien Rift undergoes a major mutation surge:
+# - Every non-HP stat hits a strict TOTAL MAXIMUM (so Blitzers never rush the map in half a second!).
+# - HP scales without cap + takes a +35% surge jump on every 10-wave Tier so Endless is ultimately unbeatable!
 const ENDLESS_RIFT_START_WAVE: int = 41
+const ENDLESS_RIFT_SURGE_INTERVAL: int = 10 # New major Rift Surge Tier every 10 waves forever (W41, W51, W61, W71...)
+const ENDLESS_RIFT_TIER_HP_JUMP: float = 1.35 # Extra +35% HP spike each time a new 10-wave Surge Tier erupts
+const MAX_ENDLESS_ENEMY_SPEED_PX: float = 105.0 # Hard global ceiling (~18s sim / ~4.0s real @ 1.5x across 1891px map)
 const ENDLESS_SPECIES_MUTATIONS: Dictionary = {
 	"blitzer": {
 		"title": "Hyper-Velocity Surge",
@@ -1740,9 +1745,8 @@ const ENDLESS_SPECIES_MUTATIONS: Dictionary = {
 static func get_rift_surge_tier(wave_number: int) -> int:
 	if wave_number < ENDLESS_RIFT_START_WAVE:
 		return 0
-	if wave_number < 45:
-		return 1
-	return 2 + int((wave_number - 45) / 5)
+	# Infinite 10-wave major Rift Surges: T1 @ W41, T2 @ W51, T3 @ W61, T4 @ W71, T5 @ W81...
+	return 1 + int((wave_number - ENDLESS_RIFT_START_WAVE) / ENDLESS_RIFT_SURGE_INTERVAL)
 
 
 static func get_endless_mutation_profile(enemy_type: String, wave_number: int) -> Dictionary:
@@ -1763,10 +1767,12 @@ static func get_endless_mutation_profile(enemy_type: String, wave_number: int) -
 			"shield_radius_add": 0.0,
 			"extra_split_rushers": 0,
 		}
-	var n: int = maxi(1, wave_number - (ENDLESS_RIFT_START_WAVE - 1)) # W41 -> 1, W45 -> 5, W50 -> 10, W60 -> 20
+	var n: int = maxi(1, wave_number - (ENDLESS_RIFT_START_WAVE - 1)) # W41 -> 1, W51 -> 11, W61 -> 21...
 	var tier: int = get_rift_surge_tier(wave_number)
 	var spec: Dictionary = ENDLESS_SPECIES_MUTATIONS.get(enemy_type, ENDLESS_SPECIES_MUTATIONS["crawler"])
-	var hp_mult: float = float(spec["hp_init"]) * pow(1.0 + float(spec["hp_rate"]), float(n - 1))
+	# Uncapped exponential HP + dramatic 1.35x jump on each 10-wave Rift Surge Tier -> truly unbeatable eventually!
+	var tier_hp_surge: float = pow(ENDLESS_RIFT_TIER_HP_JUMP, float(maxi(0, tier - 1)))
+	var hp_mult: float = float(spec["hp_init"]) * pow(1.0 + float(spec["hp_rate"]), float(n - 1)) * tier_hp_surge
 	var spd_mult: float = minf(float(spec["spd_cap"]), float(spec["spd_init"]) + float(spec["spd_per_wave"]) * float(n - 1))
 	var dr_pct: float = minf(float(spec["dr_cap"]), float(spec["dr_init"]) + float(spec["dr_per_wave"]) * float(n - 1))
 	var slow_res: float = float(spec.get("slow_resist_add", 0.0))
@@ -1784,7 +1790,7 @@ static func get_endless_mutation_profile(enemy_type: String, wave_number: int) -
 	if spec.has("shield_red_init"):
 		sh_red = minf(float(spec["shield_red_cap"]), float(spec["shield_red_init"]) + float(spec["shield_red_per_wave"]) * float(n - 1))
 		sh_rad = minf(float(spec["shield_rad_cap"]), float(spec["shield_rad_init"]) + float(spec["shield_rad_per_wave"]) * float(n - 1))
-	var extra_brood: int = mini(4, 1 + int((n - 1) / 5)) if enemy_type == "carrier" else 0
+	var extra_brood: int = mini(4, tier) if enemy_type == "carrier" else 0
 	return {
 		"active": true,
 		"tier": tier,
