@@ -771,7 +771,7 @@ func _sync_turret_sprite() -> void:
 		_base_sprite.scale = _turret_base_scale
 		_base_sprite.modulate = Color.WHITE
 
-		# Select frame column along firing -> recoil/eject -> idle cadence
+		# Select frame column along pre-fire ignite -> firing -> recoil/eject -> idle cadence
 		var anim_col: int = 0
 		if _fire_anim_timer > 0.0 and _fire_anim_duration > 0.001:
 			var progress: float = 1.0 - clampf(_fire_anim_timer / _fire_anim_duration, 0.0, 1.0)
@@ -781,10 +781,17 @@ func _sync_turret_sprite() -> void:
 				else:
 					anim_col = 2 if _last_shot_top else 4
 			else:
-				if progress < 0.45:
+				if progress < 0.38:
 					anim_col = mini(2, _turret_sprite.hframes - 1)
 				else:
 					anim_col = mini(3, _turret_sprite.hframes - 1)
+		elif bool(_anim_cfg.get("pre_fire_ignite", false)) and _turret_sprite.hframes >= 4:
+			# Show Col 1 (Chamber Ignite / Charge) right before discharging while tracking an active target!
+			var ignite_win: float = minf(0.48, 0.28 / maxf(0.15, get_effective_fire_rate()))
+			if fire_cooldown > 0.0 and fire_cooldown <= ignite_win and GameState.is_wave_active:
+				var pt_obj: Object = _preview_target_ref.get_ref() if _preview_target_ref != null else null
+				if pt_obj is EnemyUnit and (pt_obj as EnemyUnit).is_alive():
+					anim_col = 1
 		_turret_sprite.frame_coords = Vector2i(clampi(anim_col, 0, _turret_sprite.hframes - 1), tur_row)
 
 		var recoil_t: float = maxf(0.0, _recoil_spring) * 2.8
@@ -1047,8 +1054,9 @@ func _fire_at(target: EnemyUnit) -> void:
 	_last_shot_top = (_shot_counter % 2 == 1)
 	if not _anim_cfg.is_empty():
 		# Sync animated Fire -> Recoil/Eject window cleanly to effective fire rate
-		var shot_period: float = 1.0 / maxf(0.35, get_effective_fire_rate())
-		_fire_anim_duration = clampf(shot_period * 0.56, 0.14, 0.34)
+		var shot_period: float = 1.0 / maxf(0.18, get_effective_fire_rate())
+		var max_dur: float = float(_anim_cfg.get("fire_anim_max_dur", 0.34))
+		_fire_anim_duration = clampf(shot_period * 0.56, 0.14, max_dur)
 		_fire_anim_timer = _fire_anim_duration
 	# Spawn tactile procedural shell casing/smoke ONLY on non-animated single-layer sprites
 	# (animated sprite sheets already draw crisp painted shell eject & muzzle flashes!)
