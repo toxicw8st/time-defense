@@ -52,11 +52,16 @@ var _idle_home_angle: float = -PI * 0.5
 var _shell_casings: Array[Dictionary] = []
 
 # v3.3.1 High-FPS sprite & targeting caches (zero per-frame queue_redraw & zero-alloc targeting!)
+var _base_sprite: Sprite2D = null
 var _turret_sprite: Sprite2D = null
 var _turret_sprite_type: String = ""
 var _turret_base_scale: Vector2 = Vector2.ONE
 var _turret_bp_scale: Vector2 = Vector2.ONE
 var _turret_is_radial: bool = false
+var _anim_cfg: Dictionary = {}
+var _fire_anim_timer: float = 0.0
+var _fire_anim_duration: float = 0.28
+var _last_shot_top: bool = true
 var _preview_target_ref: WeakRef = null
 var _preview_retarget_cd: float = 0.0
 var _redraw_fx_accum: float = 0.0
@@ -658,7 +663,19 @@ func _get_upgrade_display_name(stat_key: String) -> String:
 	return stat_key.capitalize()
 
 
+func has_animated_sprite_sheet() -> bool:
+	return not _anim_cfg.is_empty()
+
+
 func _ensure_turret_sprite() -> void:
+	if _base_sprite == null:
+		_base_sprite = Sprite2D.new()
+		_base_sprite.name = "BaseSprite"
+		_base_sprite.centered = false
+		_base_sprite.show_behind_parent = true
+		_base_sprite.z_index = -1
+		_base_sprite.visible = false
+		add_child(_base_sprite)
 	if _turret_sprite == null:
 		_turret_sprite = Sprite2D.new()
 		_turret_sprite.name = "TurretSprite"
@@ -667,24 +684,63 @@ func _ensure_turret_sprite() -> void:
 		add_child(_turret_sprite)
 	if _turret_sprite_type != tower_type:
 		_turret_sprite_type = tower_type
-		var tex: Texture2D = SpriteLibrary.get_tower_texture(tower_type)
-		_turret_sprite.texture = tex
-		if tex != null:
-			var meta: Dictionary = SpriteLibrary.get_tower_meta(tower_type)
+		_anim_cfg = SpriteLibrary.get_tower_anim_sheets(tower_type)
+		if not _anim_cfg.is_empty():
+			var base_tex: Texture2D = _anim_cfg["base_tex"]
+			var tur_tex: Texture2D = _anim_cfg["turret_tex"]
+			var cell_w: float = maxf(1.0, float(_anim_cfg["cell_w"]))
+			var cell_h: float = maxf(1.0, float(_anim_cfg["cell_h"]))
+			var piv_x: float = float(_anim_cfg["pivot_x"])
+			var piv_y: float = float(_anim_cfg["pivot_y"])
+			var ped_ratio: float = clampf(float(_anim_cfg["pedestal_ratio"]), 0.45, 1.0)
 			var is_combo: bool = Balance.is_combo_tower(tower_type)
-			var draw_size: Vector2 = SpriteLibrary.compute_tower_draw_size(tex, meta, 49.0 if is_combo else 43.0, 86.0 if is_combo else 74.0)
-			var bp_size: Vector2 = SpriteLibrary.compute_tower_draw_size(tex, meta, 34.0, 56.0)
-			var tw: float = maxf(1.0, float(tex.get_width()))
-			var th: float = maxf(1.0, float(tex.get_height()))
-			var piv_x: float = float(meta.get("pivot_x", 0.5))
-			var piv_y: float = float(meta.get("pivot_y", 0.5))
-			_turret_sprite.offset = Vector2(-tw * piv_x, -th * piv_y)
-			_turret_base_scale = Vector2(draw_size.x / tw, draw_size.y / th)
-			_turret_bp_scale = Vector2(bp_size.x / tw, bp_size.y / th)
-			_turret_is_radial = bool(meta.get("radial", false))
+			var ped_px: float = 49.0 if is_combo else 43.0
+			var cell_draw_px: float = ped_px / ped_ratio
+			var bp_cell_px: float = 34.0 / ped_ratio
+			var off := Vector2(-cell_w * piv_x, -cell_h * piv_y)
+
+			_base_sprite.texture = base_tex
+			_base_sprite.hframes = int(_anim_cfg["base_hframes"])
+			_base_sprite.vframes = int(_anim_cfg["base_vframes"])
+			_base_sprite.frame_coords = Vector2i.ZERO
+			_base_sprite.offset = off
+			_base_sprite.position = Vector2.ZERO
+			_base_sprite.rotation = 0.0
+			_base_sprite.visible = true
+
+			_turret_sprite.texture = tur_tex
+			_turret_sprite.hframes = int(_anim_cfg["turret_hframes"])
+			_turret_sprite.vframes = int(_anim_cfg["turret_vframes"])
+			_turret_sprite.frame_coords = Vector2i.ZERO
+			_turret_sprite.offset = off
+			_turret_base_scale = Vector2(cell_draw_px / cell_w, cell_draw_px / cell_h)
+			_turret_bp_scale = Vector2(bp_cell_px / cell_w, bp_cell_px / cell_h)
+			_turret_is_radial = false
 			_turret_sprite.visible = true
 		else:
-			_turret_sprite.visible = false
+			_base_sprite.texture = null
+			_base_sprite.visible = false
+			var tex: Texture2D = SpriteLibrary.get_tower_texture(tower_type)
+			_turret_sprite.texture = tex
+			_turret_sprite.hframes = 1
+			_turret_sprite.vframes = 1
+			_turret_sprite.frame = 0
+			if tex != null:
+				var meta: Dictionary = SpriteLibrary.get_tower_meta(tower_type)
+				var is_combo: bool = Balance.is_combo_tower(tower_type)
+				var draw_size: Vector2 = SpriteLibrary.compute_tower_draw_size(tex, meta, 49.0 if is_combo else 43.0, 86.0 if is_combo else 74.0)
+				var bp_size: Vector2 = SpriteLibrary.compute_tower_draw_size(tex, meta, 34.0, 56.0)
+				var tw: float = maxf(1.0, float(tex.get_width()))
+				var th: float = maxf(1.0, float(tex.get_height()))
+				var piv_x: float = float(meta.get("pivot_x", 0.5))
+				var piv_y: float = float(meta.get("pivot_y", 0.5))
+				_turret_sprite.offset = Vector2(-tw * piv_x, -th * piv_y)
+				_turret_base_scale = Vector2(draw_size.x / tw, draw_size.y / th)
+				_turret_bp_scale = Vector2(bp_size.x / tw, bp_size.y / th)
+				_turret_is_radial = bool(meta.get("radial", false))
+				_turret_sprite.visible = true
+			else:
+				_turret_sprite.visible = false
 		queue_redraw()
 
 
@@ -692,6 +748,57 @@ func _sync_turret_sprite() -> void:
 	_ensure_turret_sprite()
 	if _turret_sprite == null or not _turret_sprite.visible:
 		return
+	var using_two_layer: bool = (not _anim_cfg.is_empty() and _base_sprite != null and _base_sprite.visible)
+	if using_two_layer:
+		var tier_row: int = SpriteLibrary.compute_tier_row(levels, apex_tier, _anim_cfg.get("rank_thresholds", [0, 3, 7, 12]))
+		var base_col: int = clampi(tier_row, 0, maxi(0, _base_sprite.hframes - 1))
+		var tur_row: int = clampi(tier_row, 0, maxi(0, _turret_sprite.vframes - 1))
+		_base_sprite.frame_coords = Vector2i(base_col, 0)
+		_base_sprite.position = Vector2.ZERO
+		_base_sprite.rotation = 0.0 # Stationary octagonal base NEVER rotates!
+
+		if current_job != null:
+			var bp_tint := Color(0.45, 0.90, 1.0, 0.42)
+			_base_sprite.scale = _turret_bp_scale
+			_base_sprite.modulate = bp_tint
+			_turret_sprite.frame_coords = Vector2i(0, tur_row)
+			_turret_sprite.position = Vector2.ZERO
+			_turret_sprite.rotation = aim_angle
+			_turret_sprite.scale = _turret_bp_scale
+			_turret_sprite.modulate = bp_tint
+			return
+
+		_base_sprite.scale = _turret_base_scale
+		_base_sprite.modulate = Color.WHITE
+
+		# Select frame column along firing -> recoil/eject -> idle cadence
+		var anim_col: int = 0
+		if _fire_anim_timer > 0.0 and _fire_anim_duration > 0.001:
+			var progress: float = 1.0 - clampf(_fire_anim_timer / _fire_anim_duration, 0.0, 1.0)
+			if bool(_anim_cfg.get("is_twin_barrel", true)) and _turret_sprite.hframes >= 5:
+				if progress < 0.40:
+					anim_col = 1 if _last_shot_top else 3
+				else:
+					anim_col = 2 if _last_shot_top else 4
+			else:
+				if progress < 0.45:
+					anim_col = mini(2, _turret_sprite.hframes - 1)
+				else:
+					anim_col = mini(3, _turret_sprite.hframes - 1)
+		_turret_sprite.frame_coords = Vector2i(clampi(anim_col, 0, _turret_sprite.hframes - 1), tur_row)
+
+		var recoil_t: float = maxf(0.0, _recoil_spring) * 2.8
+		var fwd_t := Vector2(cos(aim_angle), sin(aim_angle))
+		_turret_sprite.position = -fwd_t * recoil_t
+		_turret_sprite.rotation = aim_angle
+		_turret_sprite.scale = _turret_base_scale
+		if muzzle_flash_timer > 0.0:
+			var fb_t: float = clampf(muzzle_flash_timer / 0.14, 0.0, 1.0) * 0.16
+			_turret_sprite.modulate = Color(1.0 + fb_t, 1.0 + fb_t, 1.0 + fb_t * 0.8, 1.0)
+		else:
+			_turret_sprite.modulate = Color.WHITE
+		return
+
 	if current_job != null:
 		_turret_sprite.position = Vector2.ZERO
 		_turret_sprite.rotation = aim_angle
@@ -722,6 +829,8 @@ func _process(delta: float) -> void:
 	anim_time += delta
 	if muzzle_flash_timer > 0.0:
 		muzzle_flash_timer = maxf(0.0, muzzle_flash_timer - delta)
+	if _fire_anim_timer > 0.0:
+		_fire_anim_timer = maxf(0.0, _fire_anim_timer - GameState.get_sim_delta(delta))
 	if _blind_cloak_bark_cd > 0.0:
 		_blind_cloak_bark_cd = maxf(0.0, _blind_cloak_bark_cd - delta)
 	# Elastic recoil spring-damper (snaps back on fire, bounces cleanly back to 0)
@@ -935,8 +1044,15 @@ func _fire_at(target: EnemyUnit) -> void:
 	_recoil_spring = 1.0
 	_recoil_vel = 2.8
 	_shot_counter += 1
-	# Spawn tactile brass shell casing or mortar smoke puff on firing!
-	if _shell_casings.size() < 8 and (tower_type.contains("blaster") or tower_type.contains("annihilator") or tower_type.contains("mortar")):
+	_last_shot_top = (_shot_counter % 2 == 1)
+	if not _anim_cfg.is_empty():
+		# Sync animated Fire -> Recoil/Eject window cleanly to effective fire rate
+		var shot_period: float = 1.0 / maxf(0.35, get_effective_fire_rate())
+		_fire_anim_duration = clampf(shot_period * 0.56, 0.14, 0.34)
+		_fire_anim_timer = _fire_anim_duration
+	# Spawn tactile procedural shell casing/smoke ONLY on non-animated single-layer sprites
+	# (animated sprite sheets already draw crisp painted shell eject & muzzle flashes!)
+	if _anim_cfg.is_empty() and _shell_casings.size() < 8 and (tower_type.contains("blaster") or tower_type.contains("annihilator") or tower_type.contains("mortar")):
 		var fwd_e: Vector2 = Vector2.RIGHT.rotated(aim_angle)
 		var side_e: Vector2 = Vector2(-fwd_e.y, fwd_e.x) * (1.0 if (_shot_counter % 2 == 0) else -1.0)
 		var is_smoke: bool = tower_type.contains("mortar")

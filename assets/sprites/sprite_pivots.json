@@ -457,5 +457,20 @@
 		"pivot_y": 0.5,
 		"radial": true,
 		"w": 184
+	},
+	"tower_anim:blaster": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/blaster_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"is_twin_barrel": true,
+		"pedestal_ratio": 0.734,
+		"pivot_x": 0.398,
+		"pivot_y": 0.5,
+		"rank_thresholds": [0, 3, 7, 12],
+		"turret_hframes": 5,
+		"turret_path": "res://assets/sprites/towers/blaster_turret_sheet.png",
+		"turret_vframes": 4
 	}
 }

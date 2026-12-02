@@ -2552,7 +2552,7 @@ func _draw_battlefield_fx_overlay() -> void:
 		if t.aura_source_count > 0:
 			var b_col := Color(1.0, 0.88, 0.38, 0.82) if (t.aura_adaptive_mib or t.aura_discount_pct > 0.0) else Color(0.35, 1.0, 0.90, 0.82)
 			ov.draw_arc(tp, 18.4, visual_time * 1.4, visual_time * 1.4 + PI * 0.65, 10, b_col, 1.6)
-		if t.muzzle_flash_timer > 0.0:
+		if t.muzzle_flash_timer > 0.0 and not t.has_animated_sprite_sheet():
 			var mf_a: float = clampf(t.muzzle_flash_timer / 0.14, 0.0, 1.0)
 			var fwd := Vector2(cos(t.aim_angle), sin(t.aim_angle))
 			var tip_pos: Vector2 = tp + fwd * 18.0

@@ -9,6 +9,7 @@ const ROOT: String = "res://assets/sprites/"
 const META_PATH: String = "res://assets/sprites/sprite_pivots.json"
 
 static var _textures: Dictionary = {}
+static var _anim_sheets_cache: Dictionary = {}
 static var _icon_cache: Dictionary = {}
 static var _meta: Dictionary = {}
 static var _meta_loaded: bool = false
@@ -56,6 +57,58 @@ static func get_tower_meta(tower_type: String) -> Dictionary:
 	if _meta.has(k):
 		return _meta[k]
 	return {"pivot_x": 0.5, "pivot_y": 0.5, "base_h_ratio": 1.0, "radial": false}
+
+
+## Returns two-layer animated sprite-sheet info (stationary base sheet + rotating turret sheet)
+## when a tower has `<key>_base_sheet.png` and `<key>_turret_sheet.png` registered/present.
+## Returns an empty Dictionary if the tower uses the standard single-sprite renderer.
+static func get_tower_anim_sheets(tower_type: String) -> Dictionary:
+	if _anim_sheets_cache.has(tower_type):
+		return _anim_sheets_cache[tower_type]
+	_ensure_meta()
+	var file_key: String = tower_type.replace("+", "_")
+	var meta_key: String = "tower_anim:" + tower_type
+	var cfg: Dictionary = _meta.get(meta_key, {}) if _meta.has(meta_key) else {}
+	var base_path: String = str(cfg.get("base_path", ROOT + "towers/" + file_key + "_base_sheet.png"))
+	var turret_path: String = str(cfg.get("turret_path", ROOT + "towers/" + file_key + "_turret_sheet.png"))
+	if not (ResourceLoader.exists(base_path) or FileAccess.file_exists(base_path)):
+		_anim_sheets_cache[tower_type] = {}
+		return {}
+	if not (ResourceLoader.exists(turret_path) or FileAccess.file_exists(turret_path)):
+		_anim_sheets_cache[tower_type] = {}
+		return {}
+	var base_tex: Texture2D = _load_tex(base_path)
+	var turret_tex: Texture2D = _load_tex(turret_path)
+	if base_tex == null or turret_tex == null:
+		_anim_sheets_cache[tower_type] = {}
+		return {}
+	var info: Dictionary = {
+		"base_tex": base_tex,
+		"turret_tex": turret_tex,
+		"base_hframes": int(cfg.get("base_hframes", 4)),
+		"base_vframes": int(cfg.get("base_vframes", 1)),
+		"turret_hframes": int(cfg.get("turret_hframes", 5)),
+		"turret_vframes": int(cfg.get("turret_vframes", 4)),
+		"cell_w": int(cfg.get("cell_w", 256)),
+		"cell_h": int(cfg.get("cell_h", 256)),
+		"pivot_x": float(cfg.get("pivot_x", 0.398)),
+		"pivot_y": float(cfg.get("pivot_y", 0.5)),
+		"pedestal_ratio": float(cfg.get("pedestal_ratio", 0.734)),
+		"is_twin_barrel": bool(cfg.get("is_twin_barrel", true)),
+		"rank_thresholds": cfg.get("rank_thresholds", [0, 3, 7, 12]),
+	}
+	_anim_sheets_cache[tower_type] = info
+	return info
+
+
+## Maps a tower's total upgrade ranks (+ apex tier bonus) to upgrade visual row 0..3 (Mk-I .. Mk-IV).
+static func compute_tier_row(levels: Dictionary, apex_tier: int = 0, thresholds: Array = [0, 3, 7, 12]) -> int:
+	var total_ranks: int = int(levels.get("damage", 0)) + int(levels.get("range", 0)) + int(levels.get("fire_rate", 0)) + apex_tier * 5
+	var row: int = 0
+	for i in range(thresholds.size()):
+		if total_ranks >= int(thresholds[i]):
+			row = i
+	return clampi(row, 0, maxi(0, thresholds.size() - 1))
 
 
 static func get_enemy_texture(enemy_type: String) -> Texture2D:
