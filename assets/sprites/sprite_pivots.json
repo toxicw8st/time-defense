@@ -529,6 +529,25 @@
 		"turret_path": "res://assets/sprites/towers/laser_turret_sheet.png",
 		"turret_vframes": 4
 	},
+	"tower_anim:laser+laser": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/laser_laser_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.34,
+		"is_radial": false,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.5,
+		"pivot_x": 0.281,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 0.5,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/laser_laser_turret_sheet.png",
+		"turret_vframes": 4
+	},
 	"tower_anim:mortar": {
 		"base_hframes": 4,
 		"base_path": "res://assets/sprites/towers/mortar_base_sheet.png",
@@ -544,6 +563,25 @@
 		"rank_thresholds": [0, 3, 7, 12],
 		"turret_hframes": 4,
 		"turret_path": "res://assets/sprites/towers/mortar_turret_sheet.png",
+		"turret_vframes": 4
+	},
+	"tower_anim:mortar+mortar": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/mortar_mortar_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.6,
+		"is_radial": false,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.578,
+		"pivot_x": 0.336,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 3.6,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/mortar_mortar_turret_sheet.png",
 		"turret_vframes": 4
 	},
 	"tower_anim:railgun": {
@@ -601,6 +639,25 @@
 		"recoil_px": 0.0,
 		"turret_hframes": 4,
 		"turret_path": "res://assets/sprites/towers/slow_turret_sheet.png",
+		"turret_vframes": 4
+	},
+	"tower_anim:slow+slow": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/slow_slow_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.46,
+		"is_radial": true,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.734,
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 0.0,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/slow_slow_turret_sheet.png",
 		"turret_vframes": 4
 	}
 }

@@ -242,7 +242,7 @@ func _ready() -> void:
 		_check(SfxManager.get_cue_play_count("boss_kill") > 0, "Boss kill SFX must fire during playthrough")
 
 	# Verify all two-layer animated towers keep BaseSprite at z_index=0 before TurretSprite (never occluded under StaticBackdropLayer!)
-	for tk in ["blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay", "blaster+blaster"]:
+	for tk in ["blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay", "blaster+blaster", "mortar+mortar", "laser+laser", "slow+slow"]:
 		var fk: String = tk.replace("+", "_")
 		var anim_cfg: Dictionary = SpriteLibrary.get_tower_anim_sheets(tk)
 		_check(not anim_cfg.is_empty(), "Two-layer animated sheet config missing for %s" % tk)
