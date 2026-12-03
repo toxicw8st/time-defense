@@ -794,6 +794,17 @@ func _sync_turret_sprite() -> void:
 					anim_col = mini(2, _turret_sprite.hframes - 1)
 				else:
 					anim_col = mini(3, _turret_sprite.hframes - 1)
+		elif is_pure_support_tower() and _turret_sprite.hframes >= 4:
+			# Passive Command Relay hubs rhythmically cycle Idle -> Sync Charge -> Broadcast Pulse -> Harmonic Ripple!
+			var relay_phase: float = fmod(anim_time + float(tower_id) * 0.47, 2.8) / 2.8
+			if relay_phase < 0.34:
+				anim_col = 0
+			elif relay_phase < 0.52:
+				anim_col = 1
+			elif relay_phase < 0.74:
+				anim_col = 2
+			else:
+				anim_col = 3
 		elif bool(_anim_cfg.get("pre_fire_ignite", false)) and _turret_sprite.hframes >= 4:
 			# Show Col 1 (Chamber Ignite / Charge) right before discharging while tracking an active target!
 			var ignite_win: float = minf(0.48, 0.28 / maxf(0.15, get_effective_fire_rate()))
