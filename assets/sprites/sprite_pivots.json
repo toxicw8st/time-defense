@@ -568,6 +568,25 @@
 		"turret_path": "res://assets/sprites/towers/blaster_mortar_turret_sheet.png",
 		"turret_vframes": 4
 	},
+	"tower_anim:blaster+railgun": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/blaster_railgun_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.36,
+		"is_radial": false,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.422,
+		"pivot_x": 0.242,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 2.0,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/blaster_railgun_turret_sheet.png",
+		"turret_vframes": 4
+	},
 	"tower_anim:blaster+slow": {
 		"base_hframes": 4,
 		"base_path": "res://assets/sprites/towers/blaster_slow_base_sheet.png",
