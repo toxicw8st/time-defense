@@ -15,9 +15,9 @@ const SFX_BUS_NAME: StringName = &"SFX"
 const MUSIC_DUCK_BUS_NAME: StringName = &"MusicDuck"
 const MUSIC_BUS_NAME: StringName = &"Music"
 const MUSIC_STEM_PATHS: Array[String] = [
-	"res://assets/audio/bgm_retro_techno_base.wav",
-	"res://assets/audio/bgm_retro_techno_combat.wav",
-	"res://assets/audio/bgm_retro_techno_boss.wav",
+	"res://assets/audio/bgm_retro_techno_base.ogg",
+	"res://assets/audio/bgm_retro_techno_combat.ogg",
+	"res://assets/audio/bgm_retro_techno_boss.ogg",
 ]
 
 const CUE_VOICES: Dictionary = {
@@ -379,7 +379,11 @@ func _build_adaptive_music() -> void:
 	for p in MUSIC_STEM_PATHS:
 		if ResourceLoader.exists(p):
 			var st: AudioStream = ResourceLoader.load(p)
-			if st is AudioStreamWAV:
+			if st is AudioStreamOggVorbis:
+				var ogg_st: AudioStreamOggVorbis = st as AudioStreamOggVorbis
+				ogg_st.loop = true
+				loaded_stems.append(ogg_st)
+			elif st is AudioStreamWAV:
 				var wav_st: AudioStreamWAV = st as AudioStreamWAV
 				if wav_st.loop_mode == AudioStreamWAV.LOOP_DISABLED:
 					wav_st.loop_mode = AudioStreamWAV.LOOP_FORWARD
