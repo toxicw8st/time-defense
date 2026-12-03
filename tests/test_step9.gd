@@ -259,6 +259,8 @@ func _ready() -> void:
 		_check(vt._turret_sprite != null and vt._turret_sprite.z_index == 0, "%s TurretSprite z_index must be 0" % tk)
 		_check(vt._base_sprite.get_index() < vt._turret_sprite.get_index(), "%s BaseSprite must precede TurretSprite in tree order" % tk)
 		_check(is_equal_approx(vt._base_sprite.rotation, 0.0), "%s BaseSprite must stay stationary at rotation 0" % tk)
+		if ["blaster", "blaster+blaster", "annihilator+annihilator", "blaster+mortar", "blaster+slow"].has(tk):
+			_check(bool(anim_cfg.get("is_twin_barrel", false)) and vt._turret_sprite.hframes == 5, "%s must use 5-col alternating twin-barrel animation" % tk)
 		vt.queue_free()
 
 	var agg: Dictionary = AnalyticsManager.compute_aggregate_summary(false)

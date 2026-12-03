@@ -1205,6 +1205,12 @@ func _fire_at(target: EnemyUnit) -> void:
 			"anti_regen": apex_anti_regen,
 		}
 
+	var shot_origin: Vector2 = position
+	if bool(_anim_cfg.get("is_twin_barrel", false)):
+		var fwd_s: Vector2 = Vector2.RIGHT.rotated(aim_angle)
+		var side_s: Vector2 = Vector2(-fwd_s.y, fwd_s.x) * (-1.0 if _last_shot_top else 1.0)
+		shot_origin = position + fwd_s * 16.0 + side_s * 6.5
+
 	var splash_r: float = float(cfg.get("splash_radius", 0.0)) * get_apex_mod_float("splash_mult", 1.0) * (1.0 + aura_splash_bonus)
 	if splash_r > 0.0:
 		# Mortar & mortar-hybrid shell delivery
@@ -1213,7 +1219,7 @@ func _fire_at(target: EnemyUnit) -> void:
 		if map_ref != null:
 			var shell: ProjectileEffect = map_ref.spawn_projectile()
 			shell.setup_mortar_shell(
-				position,
+				shot_origin,
 				target.position,
 				float(cfg.get("projectile_flight_time", 0.48)),
 				dmg,
@@ -1322,7 +1328,7 @@ func _fire_at(target: EnemyUnit) -> void:
 			t_col = Color(1.0, 0.92, 0.42)
 		elif apex_tier >= 2:
 			t_col = t_col.lerp(Color(0.62, 0.98, 1.0), 0.35)
-		tracer.setup_tracer(position, beam_end, t_col, beam_width, beam_dur)
+		tracer.setup_tracer(shot_origin, beam_end, t_col, beam_width, beam_dur)
 
 		if creates_bubble:
 			var bubble: ProjectileEffect = map_ref.spawn_projectile()
