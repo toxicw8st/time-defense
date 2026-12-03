@@ -240,6 +240,15 @@ func _ready() -> void:
 		_check(SfxManager.get_cue_play_count("railgun") > 0, "Railgun/Annihilator SFX must fire during playthrough")
 		_check(SfxManager.get_cue_play_count("kill") > 0, "Kill SFX must fire during playthrough")
 		_check(SfxManager.get_cue_play_count("boss_kill") > 0, "Boss kill SFX must fire during playthrough")
+		var mus_bus_idx: int = AudioServer.get_bus_index(&"Music")
+		var duck_bus_idx: int = AudioServer.get_bus_index(&"MusicDuck")
+		_check(mus_bus_idx != -1 and duck_bus_idx != -1, "Music and MusicDuck buses must exist")
+		_check(AudioServer.get_bus_send(mus_bus_idx) == &"MusicDuck", "Music bus must route through MusicDuck")
+		_check(AudioServer.get_bus_send(duck_bus_idx) == &"Master", "MusicDuck bus must route to Master")
+		for stem_path in SfxManager.MUSIC_STEM_PATHS:
+			_check(FileAccess.file_exists(stem_path + ".import"), "Missing .import for adaptive music stem %s" % stem_path)
+			var st_wav := ResourceLoader.load(stem_path) as AudioStreamWAV
+			_check(st_wav != null and st_wav.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Music stem %s must import as LOOP_FORWARD AudioStreamWAV" % stem_path)
 
 	# Verify all two-layer animated towers keep BaseSprite at z_index=0 before TurretSprite (never occluded under StaticBackdropLayer!)
 	for tk in ["blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay", "blaster+blaster", "mortar+mortar", "laser+laser", "slow+slow", "railgun+railgun", "annihilator+annihilator", "relay+relay", "blaster+mortar", "blaster+laser", "blaster+slow", "blaster+railgun"]:

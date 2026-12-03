@@ -1,15 +1,24 @@
 extends Node
 
-## Lightweight procedural sci-fi SFX + Adaptive 2-Layer Synth Music (zero external audio files).
-## Routes through dedicated Master <- SFX / Music buses with a -1 dBTP Master limiter and
-## squared perceptual 0..1 volume sliders. Uses AudioStreamSynchronized so ambient & combat stems
-## stay sample-locked across Web PWA, Android APK, and Desktop.
+## Lightweight procedural sci-fi SFX + 3-Layer Adaptive Upbeat Retro Techno Soundtrack.
+## Routes through dedicated Master <- SFX and Master <- MusicDuck <- Music buses with a -1 dBTP
+## Master safety limiter, non-pumping Boss/Power ducking on MusicDuck, and squared perceptual
+## 0..1 volume sliders. Uses AudioStreamSynchronized so Prep/Base, Combat, and Boss Overdrive
+## stereo stems stay 100% sample-locked across Web PWA, Android APK, and Desktop.
 
 const SAMPLE_RATE: int = 22050
 const MUSIC_SAMPLE_RATE: int = 11025
+const MUSIC_BPM: float = 133.3333333
+const MUSIC_SECONDS_PER_BEAT: float = 0.45
 const POOL_SIZE: int = 12
 const SFX_BUS_NAME: StringName = &"SFX"
+const MUSIC_DUCK_BUS_NAME: StringName = &"MusicDuck"
 const MUSIC_BUS_NAME: StringName = &"Music"
+const MUSIC_STEM_PATHS: Array[String] = [
+	"res://assets/audio/bgm_retro_techno_base.wav",
+	"res://assets/audio/bgm_retro_techno_combat.wav",
+	"res://assets/audio/bgm_retro_techno_boss.wav",
+]
 
 const CUE_VOICES: Dictionary = {
 	"blaster": 3,
@@ -59,6 +68,7 @@ var sfx_played_total: int = 0
 var _music_player: AudioStreamPlayer = null
 var _music_sync: AudioStreamSynchronized = null
 var _music_tween: Tween = null
+var _music_duck_tween: Tween = null
 
 
 func _ready() -> void:
@@ -124,6 +134,14 @@ func get_cue_play_count(sfx_name: String) -> int:
 
 
 func _exit_tree() -> void:
+	if _music_tween != null and _music_tween.is_valid():
+		_music_tween.kill()
+	if _music_duck_tween != null and _music_duck_tween.is_valid():
+		_music_duck_tween.kill()
+	if _music_player != null:
+		_music_player.stop()
+		_music_player.stream = null
+	_music_sync = null
 	if GameState != null:
 		if GameState.wave_started.is_connected(_on_wave_started):
 			GameState.wave_started.disconnect(_on_wave_started)
@@ -147,12 +165,15 @@ func _ensure_audio_buses() -> void:
 		lim.ceiling_db = -0.6
 		lim.threshold_db = -1.8
 		AudioServer.add_bus_effect(0, lim)
-	for bname in [SFX_BUS_NAME, MUSIC_BUS_NAME]:
+	for bname in [SFX_BUS_NAME, MUSIC_DUCK_BUS_NAME, MUSIC_BUS_NAME]:
 		if AudioServer.get_bus_index(bname) == -1:
 			var idx: int = AudioServer.bus_count
 			AudioServer.add_bus(idx)
 			AudioServer.set_bus_name(idx, bname)
-			AudioServer.set_bus_send(idx, &"Master")
+			AudioServer.set_bus_send(idx, MUSIC_DUCK_BUS_NAME if bname == MUSIC_BUS_NAME else &"Master")
+	var mus_idx: int = AudioServer.get_bus_index(MUSIC_BUS_NAME)
+	if mus_idx != -1 and AudioServer.get_bus_index(MUSIC_DUCK_BUS_NAME) != -1:
+		AudioServer.set_bus_send(mus_idx, MUSIC_DUCK_BUS_NAME)
 
 
 func _apply_bus_gains() -> void:
@@ -198,28 +219,84 @@ func set_muted(is_muted: bool) -> void:
 				p.stop()
 
 
+func _target_stem_volumes_db(level: int, stem_count: int) -> Array[float]:
+	if stem_count >= 3:
+		# Mastered stems sit around -17 LUFS summed; -5..-6 dB trim puts 100% slider right at ~-23 LUFS
+		# underneath weapon SFX so blasters, railguns, and explosions always cut cleanly through the groove!
+		if level <= 0:
+			return [-4.5, -60.0, -60.0]
+		if level == 1:
+			return [-5.5, -5.0, -60.0]
+		return [-6.0, -5.0, -5.5]
+	var pad_db: float = -15.0 if level < 2 else -13.5
+	var pulse_db: float = -60.0 if level == 0 else (-16.0 if level == 1 else -13.5)
+	return [pad_db, pulse_db]
+
+
 func set_music_intensity(level: int) -> void:
+	var prev_intensity: int = music_intensity
 	music_intensity = clampi(level, 0, 2)
 	if _is_headless or _music_sync == null:
 		return
-	# Sit music bed cleanly underneath gun SFX so weapons always ring clearly even at 100% music slider
-	var target_pad_db: float = -15.0 if music_intensity < 2 else -13.5
-	var target_pulse_db: float = -60.0 if music_intensity == 0 else (-16.0 if music_intensity == 1 else -13.5)
+	var sc: int = _music_sync.stream_count
+	var targets: Array[float] = _target_stem_volumes_db(music_intensity, sc)
+	var fade_sec: float = 0.65 if music_intensity > prev_intensity else 1.10
 	if _music_tween != null and _music_tween.is_valid():
 		_music_tween.kill()
 	_music_tween = create_tween()
 	_music_tween.set_ignore_time_scale(true)
 	_music_tween.set_parallel(true)
-	var cur_pad: float = _music_sync.get_sync_stream_volume(0)
-	var cur_pulse: float = _music_sync.get_sync_stream_volume(1)
-	_music_tween.tween_method(func(v: float) -> void:
-		if _music_sync != null:
-			_music_sync.set_sync_stream_volume(0, v)
-	, cur_pad, target_pad_db, 0.75)
-	_music_tween.tween_method(func(v: float) -> void:
-		if _music_sync != null:
-			_music_sync.set_sync_stream_volume(1, v)
-	, cur_pulse, target_pulse_db, 0.75)
+	for si in range(mini(sc, targets.size())):
+		var cur_db: float = _music_sync.get_sync_stream_volume(si)
+		var tgt_db: float = targets[si]
+		var idx_copy: int = si
+		_music_tween.tween_method(func(v: float) -> void:
+			if _music_sync != null and idx_copy < _music_sync.stream_count:
+				_music_sync.set_sync_stream_volume(idx_copy, v)
+		, cur_db, tgt_db, fade_sec)
+
+
+## Non-pumping music duck on dedicated MusicDuck bus (never overwrites the player's Music slider!).
+func duck_music(dip_db: float = -4.5, hold_sec: float = 0.15, release_sec: float = 0.42) -> void:
+	if _is_headless:
+		return
+	var duck_idx: int = AudioServer.get_bus_index(MUSIC_DUCK_BUS_NAME)
+	if duck_idx == -1:
+		return
+	var from_db: float = AudioServer.get_bus_volume_db(duck_idx)
+	var clamped_dip: float = clampf(dip_db, -18.0, 0.0)
+	if _music_duck_tween != null and _music_duck_tween.is_valid():
+		_music_duck_tween.kill()
+	_music_duck_tween = create_tween()
+	_music_duck_tween.set_ignore_time_scale(true)
+	_music_duck_tween.tween_method(func(db: float) -> void:
+		AudioServer.set_bus_volume_db(duck_idx, db)
+	, from_db, clamped_dip, 0.035)
+	_music_duck_tween.tween_interval(maxf(0.02, hold_sec))
+	_music_duck_tween.tween_method(func(db: float) -> void:
+		AudioServer.set_bus_volume_db(duck_idx, db)
+	, clamped_dip, 0.0, maxf(0.25, release_sec))
+
+
+## Musical clock helpers (playback position + mix delta - output latency) for beat-synced visuals/events.
+func get_music_song_time() -> float:
+	if _music_player == null or not _music_player.playing:
+		return -1.0
+	return _music_player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+
+
+func get_music_beat() -> int:
+	var t: float = get_music_song_time()
+	if t < 0.0:
+		return -1
+	return floori(t / MUSIC_SECONDS_PER_BEAT)
+
+
+func get_time_until_next_beat() -> float:
+	var t: float = get_music_song_time()
+	if t < 0.0:
+		return -t
+	return MUSIC_SECONDS_PER_BEAT - fposmod(t, MUSIC_SECONDS_PER_BEAT)
 
 
 func _on_wave_started(wave_num: int) -> void:
@@ -274,6 +351,10 @@ func play(sfx_name: String, pitch_jitter: float = 0.06, vol_offset_db: float = 0
 	player.volume_db = master_volume_db + vol_offset_db
 	player.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
 	player.play()
+	if sfx_name == "boss_kill":
+		duck_music(-5.0, 0.18, 0.44)
+	elif sfx_name == "power":
+		duck_music(-4.0, 0.14, 0.38)
 
 
 func _build_all_clips() -> void:
@@ -294,7 +375,47 @@ func _build_all_clips() -> void:
 func _build_adaptive_music() -> void:
 	if _music_player != null:
 		return
-	# 8.0s seamless loop at 120 BPM (4 bars in D Dorian: Dm7 | Dm7 | Bbmaj7 | C6)
+	var loaded_stems: Array[AudioStream] = []
+	for p in MUSIC_STEM_PATHS:
+		if ResourceLoader.exists(p):
+			var st: AudioStream = ResourceLoader.load(p)
+			if st is AudioStreamWAV:
+				var wav_st: AudioStreamWAV = st as AudioStreamWAV
+				if wav_st.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+					wav_st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				loaded_stems.append(wav_st)
+			elif st != null:
+				loaded_stems.append(st)
+
+	_music_sync = AudioStreamSynchronized.new()
+	if loaded_stems.size() == MUSIC_STEM_PATHS.size():
+		_music_sync.stream_count = loaded_stems.size()
+		var init_vols: Array[float] = _target_stem_volumes_db(music_intensity, loaded_stems.size())
+		for i in range(loaded_stems.size()):
+			_music_sync.set_sync_stream(i, loaded_stems[i])
+			_music_sync.set_sync_stream_volume(i, init_vols[i])
+	else:
+		# Fallback procedural loop only if external retro techno stems are missing
+		var fallback: Array[AudioStreamWAV] = _build_fallback_music_stems()
+		_music_sync.stream_count = 2
+		var init_fb: Array[float] = _target_stem_volumes_db(music_intensity, 2)
+		_music_sync.set_sync_stream(0, fallback[0])
+		_music_sync.set_sync_stream(1, fallback[1])
+		_music_sync.set_sync_stream_volume(0, init_fb[0])
+		_music_sync.set_sync_stream_volume(1, init_fb[1])
+
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "AdaptiveMusicPlayer"
+	_music_player.bus = MUSIC_BUS_NAME
+	_music_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	_music_player.stream = _music_sync
+	add_child(_music_player)
+	if not muted and music_volume_linear > 0.001:
+		_music_player.play()
+
+
+func _build_fallback_music_stems() -> Array[AudioStreamWAV]:
+	# 8.0s fallback loop at 120 BPM (only used if assets/audio/bgm_retro_techno_*.wav are missing)
 	var dur: float = 8.0
 	var sr: float = float(MUSIC_SAMPLE_RATE)
 	var n: int = int(dur * sr)
@@ -358,23 +479,7 @@ func _build_adaptive_music() -> void:
 
 	var pad_wav: AudioStreamWAV = _pack_pcm(pad_buf, true, MUSIC_SAMPLE_RATE)
 	var pulse_wav: AudioStreamWAV = _pack_pcm(pulse_buf, true, MUSIC_SAMPLE_RATE)
-	_music_sync = AudioStreamSynchronized.new()
-	_music_sync.stream_count = 2
-	_music_sync.set_sync_stream(0, pad_wav)
-	_music_sync.set_sync_stream(1, pulse_wav)
-	var cur_pad_db: float = -15.0 if music_intensity < 2 else -13.5
-	var cur_pulse_db: float = -60.0 if music_intensity == 0 else (-16.0 if music_intensity == 1 else -13.5)
-	_music_sync.set_sync_stream_volume(0, cur_pad_db)
-	_music_sync.set_sync_stream_volume(1, cur_pulse_db)
-
-	_music_player = AudioStreamPlayer.new()
-	_music_player.name = "AdaptiveMusicPlayer"
-	_music_player.bus = MUSIC_BUS_NAME
-	_music_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
-	_music_player.stream = _music_sync
-	add_child(_music_player)
-	if not muted and music_volume_linear > 0.001:
-		_music_player.play()
+	return [pad_wav, pulse_wav]
 
 
 func _pack_pcm(samples: PackedFloat32Array, loop_forward: bool = false, rate: int = SAMPLE_RATE) -> AudioStreamWAV:
