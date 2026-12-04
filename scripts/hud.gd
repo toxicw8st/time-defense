@@ -189,6 +189,13 @@ var _comms_timer: float = 0.0
 var _comms_cooldown: float = 0.0
 var _comms_last_wave_banter: int = -1
 var citadel_overlay: PanelContainer = null
+var citadel_panel_box: VBoxContainer = null
+var citadel_panel_header: Label = null
+var citadel_panel_status: Label = null
+var citadel_panel_ability_btns: Dictionary = {}
+var citadel_panel_ascend_btn: Button = null
+var citadel_panel_close_btn: Button = null
+var _citadel_selected: bool = false
 var citadel_ability_cards: Dictionary = {}
 var citadel_status_label: Label = null
 var citadel_next_label: Label = null
@@ -2603,6 +2610,151 @@ func _build_citadel_overlay_ui() -> void:
 	UIIcons.apply_right_button_theme(citadel_ascend_button, Color(1.0, 0.84, 0.28), true)
 	body.add_child(citadel_ascend_button)
 
+	# Inline Citadel Inspector inside the RightPanel (matches tower upgrade flow when clicking the Citadel on map!)
+	if tower_panel_box != null and tower_panel_box.get_parent() != null and citadel_panel_box == null:
+		citadel_panel_box = VBoxContainer.new()
+		citadel_panel_box.name = "CitadelPanelBox"
+		citadel_panel_box.visible = false
+		citadel_panel_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		citadel_panel_box.add_theme_constant_override("separation", 6)
+		tower_panel_box.get_parent().add_child(citadel_panel_box)
+
+		citadel_panel_header = Label.new()
+		citadel_panel_header.text = "Chrono-Citadel"
+		citadel_panel_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		citadel_panel_header.add_theme_font_size_override("font_size", 13)
+		citadel_panel_header.add_theme_color_override("font_color", Color(1.0, 0.90, 0.48))
+		citadel_panel_box.add_child(citadel_panel_header)
+
+		citadel_panel_status = Label.new()
+		citadel_panel_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		citadel_panel_status.add_theme_font_size_override("font_size", 11)
+		citadel_panel_status.add_theme_color_override("font_color", Color(0.76, 0.90, 0.98))
+		citadel_panel_box.add_child(citadel_panel_status)
+
+		var time_hdr := Label.new()
+		time_hdr.text = "TIME ABILITY UPGRADES"
+		time_hdr.add_theme_font_size_override("font_size", 10)
+		time_hdr.add_theme_color_override("font_color", Color(0.55, 0.86, 1.0))
+		citadel_panel_box.add_child(time_hdr)
+
+		for ak in ["pause", "haste", "rewind"]:
+			var ab_btn := Button.new()
+			ab_btn.name = "CitadelInlineAbility_" + ak
+			ab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ab_btn.custom_minimum_size = Vector2(0.0, 42.0)
+			ab_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			ab_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ab_btn.add_theme_font_size_override("font_size", 11)
+			var ak_copy: String = ak
+			ab_btn.pressed.connect(func() -> void:
+				if time_powers_ref != null and time_powers_ref.upgrade_ability(ak_copy):
+					_refresh_all()
+			)
+			var acc: Color = Color(0.45, 0.86, 1.0) if ak == "pause" else (Color(0.38, 0.96, 0.72) if ak == "haste" else Color(0.84, 0.56, 1.0))
+			var ic_kind: String = "slow" if ak == "pause" else ("fire_rate" if ak == "haste" else "manipulator")
+			_init_styled_button(ab_btn, UIIcons.create_icon(ic_kind), acc)
+			citadel_panel_box.add_child(ab_btn)
+			citadel_panel_ability_btns[ak] = ab_btn
+
+		citadel_panel_ascend_btn = Button.new()
+		citadel_panel_ascend_btn.name = "CitadelInlineAscendButton"
+		citadel_panel_ascend_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		citadel_panel_ascend_btn.custom_minimum_size = Vector2(0.0, 46.0)
+		citadel_panel_ascend_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		citadel_panel_ascend_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		citadel_panel_ascend_btn.add_theme_font_size_override("font_size", 11)
+		citadel_panel_ascend_btn.pressed.connect(_on_citadel_inline_ascend_pressed)
+		_init_styled_button(citadel_panel_ascend_btn, UIIcons.create_icon("hive_breaker"), Color(1.0, 0.84, 0.28))
+		citadel_panel_box.add_child(citadel_panel_ascend_btn)
+
+		citadel_panel_close_btn = Button.new()
+		citadel_panel_close_btn.name = "CitadelInlineBackButton"
+		citadel_panel_close_btn.text = "Back to Towers"
+		citadel_panel_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		citadel_panel_close_btn.custom_minimum_size = Vector2(0.0, 34.0)
+		citadel_panel_close_btn.add_theme_font_size_override("font_size", 11)
+		citadel_panel_close_btn.pressed.connect(func() -> void:
+			if map_ref != null:
+				map_ref.clear_selection()
+			else:
+				_on_selection_cleared()
+		)
+		UIIcons.apply_right_button_theme(citadel_panel_close_btn, Color(0.45, 0.62, 0.82))
+		citadel_panel_box.add_child(citadel_panel_close_btn)
+
+
+func _on_citadel_selected() -> void:
+	_citadel_selected = true
+	_selected_tower = null
+	_selected_pad_idx = -1
+	_hovered_button = null
+	_tapped_info_button = null
+	_sell_confirm_armed = false
+	if _right_scroll != null:
+		_right_scroll.scroll_vertical = 0
+	_refresh_selection_panel()
+	_refresh_hover_info()
+
+
+func _on_citadel_inline_ascend_pressed() -> void:
+	if base_attack_ref == null:
+		return
+	var nxt_stage: int = base_attack_ref.get_next_citadel_stage()
+	if nxt_stage < 0:
+		return
+	var scfg: Dictionary = Balance.CITADEL_STAGES[nxt_stage]
+	if bool(scfg.get("supports_sacrifice", false)):
+		open_citadel_overlay()
+		return
+	if base_attack_ref.ascend_citadel([], false):
+		_refresh_all()
+
+
+func _refresh_citadel_inline_panel(money: int) -> void:
+	if citadel_panel_box == null:
+		return
+	var m := GameState.mission
+	var stage: int = m.citadel_stage
+	var stage_name: String = "Stage 0: Base Citadel" if stage == 0 else ("Stage %d: %s" % [stage, str(Balance.CITADEL_STAGES[stage]["name"])])
+	citadel_panel_header.text = "Chrono-Citadel (%s)" % stage_name
+	citadel_panel_status.text = "Lives: %d/%d  |  Upgrade time powers or fortify your Citadel." % [m.lives, Balance.PLAYER_STARTING_LIVES]
+	for ak in ["pause", "haste", "rewind"]:
+		var btn: Button = citadel_panel_ability_btns.get(ak, null)
+		if btn == null:
+			continue
+		var ab: Dictionary = Balance.TIME_ABILITIES[ak]
+		var cur_t: int = GameState.get_ability_level(ak)
+		if cur_t >= Balance.TIME_ABILITY_MAX_TIER:
+			var cur_cfg: Dictionary = Balance.get_time_ability_tier_cfg(ak, cur_t)
+			btn.text = "%s [MAX T5]" % str(ab["name"])
+			btn.disabled = true
+			btn.modulate = Color(0.60, 0.96, 0.78)
+			_set_button_description(btn, "%s MAX: %s" % [str(cur_cfg["title"]), str(cur_cfg["desc"])])
+		else:
+			var nxt_cfg: Dictionary = Balance.get_time_ability_tier_cfg(ak, cur_t + 1)
+			var ucost: int = int(nxt_cfg["upgrade_cost"])
+			var can_u: bool = time_powers_ref != null and time_powers_ref.can_upgrade_ability(ak)
+			btn.text = "%s T%d->T%d ($%d)" % [str(ab["name"]), cur_t, cur_t + 1, ucost]
+			btn.disabled = not can_u
+			btn.modulate = Color(0.70, 1.0, 0.86) if can_u else Color(0.95, 0.72, 0.72)
+			_set_button_description(btn, "%s ($%d): %s" % [str(nxt_cfg["title"]), ucost, str(nxt_cfg["desc"])])
+	var nxt_stage: int = base_attack_ref.get_next_citadel_stage() if base_attack_ref != null else -1
+	if nxt_stage < 0:
+		citadel_panel_ascend_btn.text = "Citadel Stage 3 MAX"
+		citadel_panel_ascend_btn.disabled = true
+		citadel_panel_ascend_btn.modulate = Color(1.0, 0.90, 0.42)
+		_set_button_description(citadel_panel_ascend_btn, "True Chrono-Singularity is online.")
+	else:
+		var scfg: Dictionary = Balance.CITADEL_STAGES[nxt_stage]
+		var scost: int = int(scfg["cost"])
+		var can_asc: bool = base_attack_ref != null and base_attack_ref.can_ascend_citadel()
+		var sac_hint: String = " (Options...)" if bool(scfg.get("supports_sacrifice", false)) else ""
+		citadel_panel_ascend_btn.text = "Stage %d: %s ($%d)%s" % [nxt_stage, str(scfg["name"]), scost, sac_hint]
+		citadel_panel_ascend_btn.disabled = (not can_asc) and (not bool(scfg.get("supports_sacrifice", false)))
+		citadel_panel_ascend_btn.modulate = Color(1.0, 0.92, 0.44) if can_asc else Color(0.96, 0.72, 0.68)
+		_set_button_description(citadel_panel_ascend_btn, "Stage %d ($%d): %s" % [nxt_stage, scost, str(scfg["desc"])])
+
 
 func open_citadel_overlay() -> void:
 	if citadel_overlay == null:
@@ -3160,7 +3312,7 @@ func set_references(
 		map_ref.tower_selected.connect(_on_tower_selected)
 		map_ref.selection_cleared.connect(_on_selection_cleared)
 		map_ref.enemy_inspected.connect(_on_enemy_inspected)
-		map_ref.citadel_clicked.connect(open_citadel_overlay)
+		map_ref.citadel_clicked.connect(_on_citadel_selected)
 	if wave_manager_ref != null:
 		wave_manager_ref.wave_summary_updated.connect(_on_wave_summary_updated)
 		wave_manager_ref.state_changed.connect(_on_wave_state_changed)
@@ -3749,6 +3901,17 @@ func _refresh_preview_panel() -> void:
 
 func _refresh_selection_panel() -> void:
 	var money: int = GameState.mission.economy["money"]
+	if _citadel_selected and citadel_panel_box != null:
+		build_menu_box.visible = false
+		tower_panel_box.visible = false
+		citadel_panel_box.visible = true
+		if combine_partner_box != null:
+			combine_partner_box.visible = false
+			_last_combine_list_sig = ""
+		_refresh_citadel_inline_panel(money)
+		return
+	if citadel_panel_box != null:
+		citadel_panel_box.visible = false
 	if _selected_tower != null and is_instance_valid(_selected_tower):
 		build_menu_box.visible = false
 		tower_panel_box.visible = true
@@ -3843,46 +4006,32 @@ func _refresh_selection_panel() -> void:
 
 		if combine_button != null:
 			var is_already_combo: bool = Balance.is_combo_tower(_selected_tower.tower_type)
-			combine_button.visible = true
 			if not is_already_combo:
 				var is_picking: bool = (map_ref != null and map_ref.combine_source_tower == _selected_tower)
 				if is_picking:
 					map_ref.refresh_combine_partner_badges()
 				var best_q: Dictionary = map_ref.get_best_combine_quote_for(_selected_tower) if map_ref != null else {}
-				var has_rank_partner: bool = (not best_q.is_empty() and bool(best_q.get("meets_ranks", false)))
-				var rks: int = _selected_tower.get_total_upgrade_ranks()
+				var can_fuse_ready: bool = (not best_q.is_empty() and bool(best_q.get("meets_ranks", false)) and bool(best_q.get("can_afford", false)))
+				# Hide Fuse button until the selected tower actually meets requirements to fuse with a partner!
+				combine_button.visible = is_picking or can_fuse_ready
 				if is_picking:
-					if has_rank_partner:
+					if not best_q.is_empty() and bool(best_q.get("meets_ranks", false)):
 						var min_c: int = int(best_q["total_cost"])
-						combine_button.text = ("Cancel ($%d+)" % min_c) if compact_2col else ("Tap Tagged Tower ($%d+) — Cancel" % min_c)
-						_set_button_description(combine_button, "Green = ready now | Red = need more $. Cheapest: %s = $%d ($%d merge + $%d sync)." % [
-							str(best_q["combo_name"]), min_c, int(best_q["base_fee"]), int(best_q["xfer_fee"])
-						])
+						combine_button.text = ("Cancel ($%d+)" % min_c) if compact_2col else ("Tap Tagged Tower ($%d+) - Cancel" % min_c)
+						_set_button_description(combine_button, "Green = ready now. Cheapest merge: %s ($%d)." % [str(best_q["combo_name"]), min_c])
 					else:
-						combine_button.text = "Cancel Merge" if compact_2col else "Click Partner Tower (Tap Cancel)"
-						_set_button_description(combine_button, "Need 3+ combined upgrade ranks across 2 base towers, or tap Cancel.")
+						combine_button.text = "Cancel Fuse"
+						_set_button_description(combine_button, "Select a partner tower to fuse, or tap Cancel.")
 					combine_button.disabled = false
 					combine_button.modulate = Color(1.0, 0.90, 0.35)
-				else:
-					if has_rank_partner:
-						var min_cost: int = int(best_q["total_cost"])
-						var can_aff: bool = bool(best_q["can_afford"])
-						combine_button.text = (("Fuse ($%d+)" % min_cost) if can_aff else ("Fuse ($%d!)" % min_cost)) if compact_2col else ("Combine (from $%d)..." % min_cost)
-						combine_button.modulate = Color(0.55, 1.0, 0.72) if can_aff else Color(1.0, 0.80, 0.52)
-						_set_button_description(combine_button, "Cheapest fuse: %s = $%d ($%d merge + $%d upgrade sync). Tap to see exact $ on every partner!" % [
-							str(best_q["combo_name"]), min_cost, int(best_q["base_fee"]), int(best_q["xfer_fee"])
-						])
-					elif not GameState.is_sandbox_mode and rks < Balance.COMBINE_MIN_TOTAL_RANKS:
-						var best_sum: int = int(best_q.get("combined_ranks", rks))
-						combine_button.text = ("Fuse (%d/3 rk)" % best_sum) if compact_2col else ("Combine (Ranks %d/3)..." % best_sum)
-						combine_button.modulate = Color(0.95, 0.82, 0.58)
-						_set_button_description(combine_button, "Upgrade base towers to 3+ combined ranks (%d/3) before fusing (or drag from shop at 3+ ranks)." % best_sum)
-					else:
-						combine_button.text = "Combine..." if compact_2col else "Combine w/ Another Tower..."
-						combine_button.modulate = Color.WHITE
-						_set_button_description(combine_button, "Build another base tower to fuse on-map, or drag any tower from the shop onto this tower!")
+				elif can_fuse_ready:
+					var min_cost: int = int(best_q["total_cost"])
+					combine_button.text = ("Fuse ($%d+)" % min_cost) if compact_2col else ("Fuse (from $%d)..." % min_cost)
+					combine_button.modulate = Color(0.55, 1.0, 0.72)
 					combine_button.disabled = not _selected_tower.can_combine()
+					_set_button_description(combine_button, "Ready to fuse! Cheapest: %s ($%d). Tap to pick your partner tower." % [str(best_q["combo_name"]), min_cost])
 			else:
+				combine_button.visible = true
 				# Tier-4 Milestone Perk -> Tier-5 APEX OVERDRIVE slot!
 				if _selected_tower.apex_tier >= 2:
 					var t5_done: Dictionary = Balance.get_combo_evolution_cfg(_selected_tower.tower_type, 2)
@@ -3890,6 +4039,12 @@ func _refresh_selection_panel() -> void:
 					combine_button.disabled = true
 					combine_button.modulate = Color(0.45, 0.98, 1.0)
 					_set_button_description(combine_button, "* %s: %s" % [str(t5_done.get("name", "APEX")), str(t5_done.get("desc", ""))])
+				elif _selected_tower.is_apex_blocked_by_map_limit():
+					var t5_lim: Dictionary = _selected_tower.get_next_apex_cfg()
+					combine_button.text = "APEX LIMIT (1/1)"
+					combine_button.disabled = true
+					combine_button.modulate = Color(0.82, 0.72, 0.52)
+					_set_button_description(combine_button, "Only 1 %s Apex (%s) is allowed on the map at a time." % [str(cfg["name"]), str(t5_lim.get("name", "Apex"))])
 				else:
 					var next_tier: int = _selected_tower.apex_tier + 1
 					var next_evo: Dictionary = _selected_tower.get_next_apex_cfg()
@@ -3905,18 +4060,21 @@ func _refresh_selection_panel() -> void:
 					combine_button.disabled = not can_evo
 					_set_button_description(combine_button, "%s ($%d): %s" % [evo_name, evo_cost, str(next_evo.get("desc", ""))])
 
+		var is_undo: bool = _selected_tower.can_undo_placement()
 		var refund: int = _selected_tower.get_sell_refund()
 		sell_button.disabled = GameState.mission.is_over
-		_set_button_description(sell_button, "Refund $%d (50%% of $%d spent) and free placement slot." % [
-			refund,
-			_selected_tower.total_spent,
-		])
-		if _sell_confirm_armed:
-			sell_button.text = ("CONFIRM +$%d" % refund) if compact_2col else ("CONFIRM SELL (+$%d)" % refund)
-			sell_button.modulate = Color(1.0, 0.55, 0.45)
+		if is_undo:
+			_set_button_description(sell_button, "Undo placement for a full $%d refund while still in this build phase." % refund)
+			sell_button.text = ("Undo +$%d" % refund) if compact_2col else ("Undo Placement (+$%d)" % refund)
+			sell_button.modulate = Color(0.55, 0.98, 0.84)
 		else:
-			sell_button.text = ("Sell +$%d" % refund) if compact_2col else ("Sell Tower (+$%d)" % refund)
-			sell_button.modulate = Color.WHITE
+			_set_button_description(sell_button, "Sell tower for $%d and free this pad." % refund)
+			if _sell_confirm_armed:
+				sell_button.text = ("CONFIRM +$%d" % refund) if compact_2col else ("CONFIRM SELL (+$%d)" % refund)
+				sell_button.modulate = Color(1.0, 0.55, 0.45)
+			else:
+				sell_button.text = ("Sell +$%d" % refund) if compact_2col else ("Sell Tower (+$%d)" % refund)
+				sell_button.modulate = Color.WHITE
 		_refresh_combine_partner_list()
 	elif _selected_pad_idx >= 0 or (map_ref != null and map_ref.selected_drop_pos.x >= 0.0):
 		if combine_partner_box != null:
@@ -4390,6 +4548,11 @@ func _upgrade_selected(stat_key: String) -> void:
 func _on_sell_pressed() -> void:
 	if _selected_tower == null or not is_instance_valid(_selected_tower):
 		return
+	if _selected_tower.can_undo_placement():
+		_sell_confirm_armed = false
+		if map_ref != null:
+			map_ref.sell_tower(_selected_tower)
+		return
 	if not _sell_confirm_armed:
 		_sell_confirm_armed = true
 		_refresh_selection_panel()
@@ -4700,6 +4863,7 @@ func _refresh_enemy_inspector() -> void:
 
 
 func _on_pad_selected(pad_idx: int) -> void:
+	_citadel_selected = false
 	_selected_pad_idx = pad_idx
 	_selected_tower = null
 	_hovered_button = null
@@ -4710,6 +4874,7 @@ func _on_pad_selected(pad_idx: int) -> void:
 
 
 func _on_tower_selected(tower: TowerUnit) -> void:
+	_citadel_selected = false
 	_selected_tower = tower
 	_selected_pad_idx = tower.pad_index
 	_hovered_button = null
@@ -5306,6 +5471,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 
 
 func _on_selection_cleared() -> void:
+	_citadel_selected = false
 	_selected_pad_idx = -1
 	_selected_tower = null
 	_tapped_info_button = null
@@ -5688,6 +5854,7 @@ func _on_mission_reset() -> void:
 	_comms_last_wave_banter = -1
 	_selected_pad_idx = -1
 	_selected_tower = null
+	_citadel_selected = false
 	_inspected_enemy = null
 	_hovered_button = null
 	_tapped_info_button = null

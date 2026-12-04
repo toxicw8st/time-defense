@@ -177,7 +177,7 @@ const TOWERS: Dictionary = {
 		"build_time": 8.0,
 		"damage": 140.0, # Heavy direct Time rail-slug impact damage + flat Time Decay DoT
 		"fire_rate": 0.20, # 1 shot every 5 seconds
-		"range": 310.0, # 2.7x Slow tower range (within 2.5-3x)
+		"range": 230.0, # 2.0x Slow tower range (strong sector sniper without covering entire map)
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
@@ -349,7 +349,7 @@ const TOWERS: Dictionary = {
 		"build_time": 10.5,
 		"damage": 210.0,
 		"fire_rate": 0.20,
-		"range": 380.0,
+		"range": 265.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
@@ -375,7 +375,7 @@ const TOWERS: Dictionary = {
 		"build_time": 8.5,
 		"damage": 88.0,
 		"fire_rate": 0.68,
-		"range": 190.0,
+		"range": 175.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
@@ -472,7 +472,7 @@ const TOWERS: Dictionary = {
 		"build_time": 8.0,
 		"damage": 78.0,
 		"fire_rate": 0.42,
-		"range": 260.0,
+		"range": 215.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
@@ -574,7 +574,7 @@ const TOWERS: Dictionary = {
 		"build_time": 10.0,
 		"damage": 135.0,
 		"fire_rate": 0.27,
-		"range": 285.0,
+		"range": 230.0,
 		"min_range": 0.0,
 		"splash_radius": 84.0,
 		"splash_edge_ratio": 0.58,
@@ -658,7 +658,7 @@ const TOWERS: Dictionary = {
 		"build_time": 8.5,
 		"damage": 50.0,
 		"fire_rate": 0.46,
-		"range": 290.0,
+		"range": 235.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
@@ -710,7 +710,7 @@ const TOWERS: Dictionary = {
 		"build_time": 8.5,
 		"damage": 105.0,
 		"fire_rate": 0.22,
-		"range": 330.0,
+		"range": 245.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
@@ -769,7 +769,7 @@ const TOWERS: Dictionary = {
 		"build_time": 9.5,
 		"damage": 85.0,
 		"fire_rate": 0.34,
-		"range": 275.0,
+		"range": 235.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
 		"splash_edge_ratio": 1.0,
@@ -941,7 +941,7 @@ const TOWERS: Dictionary = {
 		"build_time": 9.0,
 		"damage": 115.0,
 		"fire_rate": 0.28,
-		"range": 310.0,
+		"range": 240.0,
 		"aura_radius": 175.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
@@ -997,8 +997,9 @@ const TOWER_RANGE_EXTRA_RATIOS: Array[float] = [0.15, 0.25, 0.40, 0.55, 0.70]
 const TOWER_UPGRADE_BUILD_TIMES: Array[float] = [3.0, 4.0, 5.0, 6.0, 7.0]
 const TOWER_DAMAGE_TOTAL_BONUSES: Array[float] = [0.0, 0.30, 0.68, 1.15, 1.70, 2.35] # Up to 3.35x damage at Lv5
 const TOWER_DAMAGE_PER_LEVEL: float = 0.25 # Legacy fallback constant
-const TOWER_RANGE_TOTAL_BONUSES: Array[float] = [0.0, 0.25, 0.60, 1.00, 1.30, 1.60] # Lv1 +25%, Lv2 +60%, Lv3 +100% (2x), Lv4 +130%, Lv5 +160%
+const TOWER_RANGE_TOTAL_BONUSES: Array[float] = [0.0, 0.25, 0.55, 0.90, 1.10, 1.25] # Snappy Lv1-3 for short-range towers, capped late-game so ranges don't exceed map
 const TOWER_RANGE_PER_LEVEL: float = 0.25 # Legacy fallback constant
+const MAX_TOWER_EFFECTIVE_RANGE: float = 340.0 # Hard cap so no sniper/relay stack covers more than the whole battlefield
 const TOWER_FIRE_RATE_TOTAL_BONUSES: Array[float] = [0.0, 0.18, 0.38, 0.62, 0.90, 1.20] # Up to 2.20x fire rate at Lv5
 const TOWER_FIRE_RATE_PER_LEVEL: float = 0.15
 const TOWER_SELL_REFUND_RATIO: float = 0.5 # LOCKED 50% refund
@@ -1644,7 +1645,7 @@ const DIFFICULTY_PRESETS: Dictionary = {
 const REFINERY_RATE_PER_SEC: float = 0.25
 const REFINERY_TICK_INTERVAL: float = 4.0
 const REFINERY_INCOME_PER_TICK: int = 1 # $1 per 4.0s = $0.25/sec
-const REFINERY_BASE_COST: float = 200.0
+const REFINERY_BASE_COST: float = 250.0 # Too expensive for Wave 1 ($200 start) so new players invest in towers first
 const REFINERY_COST_GROWTH: float = 1.80
 const REFINERY_COST_ROUND_TO: int = 5
 const REFINERY_BUILD_TIME: float = 8.0
@@ -1916,7 +1917,7 @@ const TIME_ABILITIES: Dictionary = {
 		"short_effect": "Freeze all aliens; turrets keep firing",
 		"tiers": {
 			1: {"upgrade_cost": 0, "title": "Stasis Lock", "duration": 6.0, "brittle_pct": 0.0, "cd_mult": 1.0, "reveals_cloaked": false, "shatter_pct": 0.0, "desc": "Freeze all aliens 6s while turrets fire."},
-			2: {"upgrade_cost": 220, "title": "Cryo Optics", "duration": 7.5, "brittle_pct": 0.0, "cd_mult": 1.0, "reveals_cloaked": true, "shatter_pct": 0.0, "desc": "7.5s freeze + exposes ALL Cloaked aliens!"},
+			2: {"upgrade_cost": 280, "title": "Cryo Optics", "duration": 7.5, "brittle_pct": 0.0, "cd_mult": 1.0, "reveals_cloaked": true, "shatter_pct": 0.0, "desc": "7.5s freeze and exposes all Cloaked aliens."},
 			3: {"upgrade_cost": 480, "title": "Brittle Lattice", "duration": 8.0, "brittle_pct": 0.20, "cd_mult": 1.0, "reveals_cloaked": true, "shatter_pct": 0.0, "desc": "8s freeze + frozen aliens take +20% damage!"},
 			4: {"upgrade_cost": 950, "title": "Zero-Kelvin Field", "duration": 9.5, "brittle_pct": 0.30, "cd_mult": 0.85, "reveals_cloaked": true, "shatter_pct": 0.0, "desc": "9.5s freeze, +30% brittle dmg, -15% cooldown."},
 			5: {"upgrade_cost": 2200, "title": "Absolute Zero", "duration": 12.0, "brittle_pct": 0.40, "cd_mult": 0.80, "reveals_cloaked": true, "shatter_pct": 0.15, "desc": "12s freeze, +40% dmg, shatters non-bosses <15% HP!"},
@@ -1928,8 +1929,8 @@ const TIME_ABILITIES: Dictionary = {
 		"cooldown": 40.0,
 		"short_effect": "Supercharge all tower fire & build speed",
 		"tiers": {
-			1: {"upgrade_cost": 0, "title": "Turbo Feed", "duration": 16.0, "speed_bonus": 0.50, "build_mult": 1.50, "crit_bonus": 0.0, "cd_mult": 1.0, "instant_builds": false, "desc": "+50% tower fire & build speed for 16s."},
-			2: {"upgrade_cost": 200, "title": "Twin Capacitors", "duration": 18.0, "speed_bonus": 0.65, "build_mult": 1.75, "crit_bonus": 0.0, "cd_mult": 1.0, "instant_builds": false, "desc": "+65% fire speed & +75% build speed for 18s."},
+			1: {"upgrade_cost": 0, "title": "Turbo Feed", "duration": 16.0, "speed_bonus": 0.50, "build_mult": 1.50, "crit_bonus": 0.0, "cd_mult": 1.0, "instant_builds": false, "desc": "Boosts tower fire and build speed for 16s."},
+			2: {"upgrade_cost": 260, "title": "Twin Capacitors", "duration": 18.0, "speed_bonus": 0.65, "build_mult": 1.75, "crit_bonus": 0.0, "cd_mult": 1.0, "instant_builds": false, "desc": "Stronger fire and build speed boost for 18s."},
 			3: {"upgrade_cost": 450, "title": "Overcharged Slugs", "duration": 20.0, "speed_bonus": 0.80, "build_mult": 2.00, "crit_bonus": 0.15, "cd_mult": 1.0, "instant_builds": false, "desc": "+80% fire speed & +15% bonus damage for 20s."},
 			4: {"upgrade_cost": 900, "title": "Chrono-Dynamo", "duration": 22.0, "speed_bonus": 1.00, "build_mult": 2.25, "crit_bonus": 0.20, "cd_mult": 0.85, "instant_builds": false, "desc": "+100% fire speed, +20% dmg, -15% cooldown."},
 			5: {"upgrade_cost": 2000, "title": "Hyper-Dilation", "duration": 26.0, "speed_bonus": 1.25, "build_mult": 3.00, "crit_bonus": 0.30, "cd_mult": 0.80, "instant_builds": true, "desc": "+125% speed, +30% dmg & instantly finishes active builds!"},
@@ -1941,8 +1942,8 @@ const TIME_ABILITIES: Dictionary = {
 		"cooldown": 55.0,
 		"short_effect": "Yank ALL aliens backward along path!",
 		"tiers": {
-			1: {"upgrade_cost": 0, "title": "Slipstream Yank", "pushback_pct": 0.18, "paradox_dmg_pct": 0.0, "strip_buffs": false, "stun_sec": 0.0, "cd_mult": 1.0, "desc": "Yanks all active aliens 18% backward along the track!"},
-			2: {"upgrade_cost": 260, "title": "Disruption Pull", "pushback_pct": 0.24, "paradox_dmg_pct": 0.0, "strip_buffs": true, "stun_sec": 0.0, "cd_mult": 1.0, "desc": "24% path pushback + strips Bio-Mender regen & shields!"},
+			1: {"upgrade_cost": 0, "title": "Slipstream Yank", "pushback_pct": 0.18, "paradox_dmg_pct": 0.0, "strip_buffs": false, "stun_sec": 0.0, "cd_mult": 1.0, "desc": "Pulls all active aliens backward along the track."},
+			2: {"upgrade_cost": 320, "title": "Disruption Pull", "pushback_pct": 0.24, "paradox_dmg_pct": 0.0, "strip_buffs": true, "stun_sec": 0.0, "cd_mult": 1.0, "desc": "Longer pushback that strips Bio-Mender regen and shields."},
 			3: {"upgrade_cost": 550, "title": "Paradox Whiplash", "pushback_pct": 0.30, "paradox_dmg_pct": 0.12, "strip_buffs": true, "stun_sec": 0.0, "cd_mult": 1.0, "desc": "30% pushback + deals 12% current HP Paradox damage!"},
 			4: {"upgrade_cost": 1100, "title": "Temporal Snap", "pushback_pct": 0.38, "paradox_dmg_pct": 0.15, "strip_buffs": true, "stun_sec": 2.0, "cd_mult": 0.88, "desc": "38% pushback, 15% HP dmg + 2s landing stun!"},
 			5: {"upgrade_cost": 2600, "title": "Chrono-Snapback", "pushback_pct": 0.48, "paradox_dmg_pct": 0.22, "strip_buffs": true, "stun_sec": 3.0, "cd_mult": 0.80, "desc": "48% pushback, 22% HP dmg + 3s stun & buff strip!"},
@@ -2064,7 +2065,7 @@ const SURGE_ATTACK_SPEED_FACTOR: float = 1.0
 # --- Manipulator Upgrades (legacy constants retained for compatibility) ---
 const MANIPULATOR_MAX_LEVEL: int = 5
 const MANIPULATOR_UPGRADES: Dictionary = {
-	2: {"cost": 150, "build_time": 10.0, "benefit_text": "All power cooldowns -15%", "cooldown_multiplier": 0.85},
+	2: {"cost": 260, "build_time": 10.0, "benefit_text": "Faster power cooldowns", "cooldown_multiplier": 0.85},
 	3: {"cost": 250, "build_time": 15.0, "benefit_text": "Extended ability durations", "pause_duration": 10.0, "haste_duration": 36.0},
 	4: {"cost": 400, "build_time": 20.0, "benefit_text": "Enhanced Chrono Core", "surge_window": 1140.0, "surge_wave_span": 6},
 	5: {"cost": 600, "build_time": 25.0, "benefit_text": "Citadel Overdrive", "base_attack_charge_multiplier": 0.80},

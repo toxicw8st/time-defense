@@ -98,7 +98,7 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 
 	# Verify Chrono Slow ($100, 115px) vs Rail Gun ($375, 310px = 2.7x range)
 	assert(int(Balance.TOWERS["slow"]["cost"]) == 100 and is_equal_approx(float(Balance.TOWERS["slow"]["range"]), 115.0))
-	assert(int(Balance.TOWERS["railgun"]["cost"]) == 375 and is_equal_approx(float(Balance.TOWERS["railgun"]["range"]), 310.0))
+	assert(int(Balance.TOWERS["railgun"]["cost"]) == 375 and is_equal_approx(float(Balance.TOWERS["railgun"]["range"]), 230.0))
 
 	# Verify rigid RightPanel (340x480) and HoverInfoPanel (44px) never resize on hover
 	var base_right_size: Vector2 = hud.right_panel.size
@@ -1664,7 +1664,7 @@ func _test_j_v2_btd5_evolution() -> void:
 
 	# 3k) Verify v2.4 Hard difficulty tuning, Range Lv2+ Camo Optics, Next Wave Intel Card, & Zoom/Vex Telemetry
 	assert(is_equal_approx(float(Balance.DIFFICULTY_PRESETS["hard"]["hp_mult"]), 1.22) and is_equal_approx(float(Balance.DIFFICULTY_PRESETS["hard"]["speed_mult"]), 1.08) and is_equal_approx(float(Balance.DIFFICULTY_PRESETS["hard"]["bounty_mult"]), 0.92), "Hard difficulty must be softened to +22% HP / +8% spd / -8% bounty")
-	assert(int(Balance.REFINERY_BASE_COST) == 200 and int(Balance.REFINERY_TIERS[2]["cost"]) == 400, "Refinery T1 ($200) and T2 ($400) economy tuning must match v2.4")
+	assert(int(Balance.REFINERY_BASE_COST) == 250 and int(Balance.REFINERY_TIERS[2]["cost"]) == 400, "Refinery T1 ($200) and T2 ($400) economy tuning must match v2.4")
 
 	# Range button Camo labeling (Lv0 -> Camo@L2, Lv1 -> +CAMO!, Lv2 -> [CAMO]) & +25% Camo Optics bonus dmg
 	var camo_b: TowerUnit = map.build_tower_on_pad(0, "blaster")

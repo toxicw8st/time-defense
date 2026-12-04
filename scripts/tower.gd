@@ -23,6 +23,8 @@ var levels: Dictionary = {
 	"fire_rate": 0,
 }
 var apex_tier: int = 0 # 0 = Standard/Combo, 1 = Tier-4 Milestone Perk, 2 = Tier-5 APEX OVERDRIVE
+var placed_wave: int = 1
+var placed_during_build_phase: bool = false
 
 var current_job: ConstructionJob = null
 var is_built: bool = false
@@ -347,10 +349,20 @@ func get_next_apex_cfg() -> Dictionary:
 	return Balance.get_combo_evolution_cfg(tower_type, apex_tier + 1)
 
 
+func is_apex_blocked_by_map_limit() -> bool:
+	if not Balance.is_combo_tower(tower_type) or apex_tier != 1:
+		return false
+	if map_ref != null and map_ref.has_method("has_other_apex_of_type"):
+		return map_ref.has_other_apex_of_type(tower_type, self)
+	return false
+
+
 func can_evolve_apex() -> bool:
 	if not is_built or current_job != null or GameState.mission.is_over:
 		return false
 	if not Balance.is_combo_tower(tower_type) or apex_tier >= 2:
+		return false
+	if is_apex_blocked_by_map_limit():
 		return false
 	var next_cfg: Dictionary = get_next_apex_cfg()
 	if next_cfg.is_empty():
@@ -443,6 +455,8 @@ func setup(p_id: int, p_type: String, p_pad_index: int, p_pos: Vector2, p_map: G
 	target_mode = str(cfg.get("targeting", "first"))
 	levels = {"damage": 0, "range": 0, "fire_rate": 0}
 	apex_tier = 0
+	placed_wave = GameState.mission.wave_number
+	placed_during_build_phase = not GameState.is_wave_active
 	is_built = false
 	fire_cooldown = 0.0
 	_shot_counter = 0
@@ -482,6 +496,7 @@ func transform_to_combo(
 		"fire_rate": clampi(int(merged_levels.get("fire_rate", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
 	}
 	apex_tier = 0
+	placed_during_build_phase = false
 	fire_cooldown = 0.0
 	_shot_counter = 0
 	_ramp_target_id = -1
@@ -584,14 +599,29 @@ func get_effective_range() -> float:
 	var rng_lvl: int = clampi(int(levels["range"]), 0, Balance.TOWER_RANGE_TOTAL_BONUSES.size() - 1)
 	var upg_mult: float = 1.0 + Balance.TOWER_RANGE_TOTAL_BONUSES[rng_lvl]
 	var a_rng_mult: float = 1.0 if is_pure_support_tower() else (1.0 + aura_range_bonus)
-	return base * upg_mult * GameState.get_tower_range_research_multiplier() * GameState.get_level_tower_range_multiplier() * get_apex_mod_float("range_mult", 1.0) * a_rng_mult
+	var raw_rng: float = base * upg_mult * GameState.get_tower_range_research_multiplier() * GameState.get_level_tower_range_multiplier() * get_apex_mod_float("range_mult", 1.0) * a_rng_mult
+	return minf(raw_rng, Balance.MAX_TOWER_EFFECTIVE_RANGE)
 
 
 func get_min_range() -> float:
 	return float(Balance.TOWERS[tower_type].get("min_range", 0.0))
 
 
+func can_undo_placement() -> bool:
+	if GameState.mission.is_over:
+		return false
+	if not placed_during_build_phase or GameState.is_wave_active:
+		return false
+	if GameState.mission.wave_number != placed_wave:
+		return false
+	if total_damage_dealt > 0.0 or Balance.is_combo_tower(tower_type):
+		return false
+	return true
+
+
 func get_sell_refund() -> int:
+	if can_undo_placement():
+		return total_spent
 	return int(floor(float(total_spent) * Balance.TOWER_SELL_REFUND_RATIO))
 
 

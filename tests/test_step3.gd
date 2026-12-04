@@ -96,7 +96,7 @@ func _ready() -> void:
 	assert(laser1 != null and blaster1 != null and laser1.is_built and blaster1.is_built)
 	assert(laser1.target_mode == "first" and blaster1.target_mode == "first")
 
-	# Verify Range upgrade costs ($75 / $160 / $320) and total range progression (+25% / +60% / +100%)
+	# Verify Range upgrade costs ($75 / $160 / $320) and total range progression (+25% / +55% / +90%)
 	assert(Balance.get_tower_upgrade_cost("range", 0) == 75)
 	assert(Balance.get_tower_upgrade_cost("range", 1) == 160)
 	assert(Balance.get_tower_upgrade_cost("range", 2) == 320)
@@ -105,9 +105,9 @@ func _ready() -> void:
 	laser1.levels["range"] = 1
 	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 1.25))
 	laser1.levels["range"] = 2
-	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 1.60))
+	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 1.55))
 	laser1.levels["range"] = 3
-	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 2.00))
+	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 1.90))
 	laser1.levels["range"] = 0
 
 	assert(wm1.start_wave())

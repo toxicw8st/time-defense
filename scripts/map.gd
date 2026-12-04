@@ -99,6 +99,7 @@ var selected_pad_index: int = -1
 var selected_zone_index: int = -1
 var selected_drop_pos: Vector2 = Vector2(-1.0, -1.0)
 var selected_tower: TowerUnit = null
+var selected_citadel: bool = false
 var preview_tower_type: String = ""
 var pending_build_type: String = ""
 var pad_occupancy: Array[TowerUnit] = []
@@ -1247,11 +1248,11 @@ func _on_map_gui_input(event: InputEvent) -> void:
 			return
 		inspect_enemy(null)
 
-		# 2c) Check if clicking the Player Citadel Base to open Chrono-Citadel Ascension & Time Abilities!
-		if local_pos.distance_to(active_player_base_pos) <= 44.0:
+		# 2c) Check if clicking the Player Citadel Base to inspect Citadel & Time Ability upgrades!
+		if local_pos.distance_to(active_player_base_pos) <= 46.0:
 			pending_build_type = ""
 			inspect_enemy(null)
-			citadel_clicked.emit()
+			select_citadel()
 			map_click_area.accept_event()
 			return
 
@@ -1283,7 +1284,22 @@ func _on_map_gui_input(event: InputEvent) -> void:
 		map_click_area.accept_event()
 
 
+func select_citadel() -> void:
+	if selected_tower != null and is_instance_valid(selected_tower):
+		selected_tower.is_selected = false
+		selected_tower.queue_redraw()
+	selected_tower = null
+	selected_pad_index = -1
+	selected_zone_index = -1
+	selected_drop_pos = Vector2(-1.0, -1.0)
+	preview_tower_type = ""
+	selected_citadel = true
+	citadel_clicked.emit()
+	queue_redraw()
+
+
 func select_tower_unit(tower: TowerUnit) -> void:
+	selected_citadel = false
 	if selected_tower != null and is_instance_valid(selected_tower):
 		selected_tower.is_selected = false
 		selected_tower.queue_redraw()
@@ -1300,6 +1316,7 @@ func select_tower_unit(tower: TowerUnit) -> void:
 
 
 func select_pad(pad_idx: int) -> void:
+	selected_citadel = false
 	selected_pad_index = pad_idx
 	selected_zone_index = find_zone_for_point(active_pad_positions[pad_idx], 12.0) if (pad_idx >= 0 and pad_idx < active_pad_positions.size()) else -1
 	selected_drop_pos = active_pad_positions[pad_idx] if (pad_idx >= 0 and pad_idx < active_pad_positions.size()) else Vector2(-1.0, -1.0)
@@ -1319,6 +1336,7 @@ func select_pad(pad_idx: int) -> void:
 
 
 func clear_selection() -> void:
+	selected_citadel = false
 	selected_pad_index = -1
 	selected_zone_index = -1
 	selected_drop_pos = Vector2(-1.0, -1.0)
@@ -1432,6 +1450,28 @@ func get_two_tower_combine_quote(tower_a: TowerUnit, tower_b: TowerUnit) -> Dict
 		"can_afford": can_afford,
 		"shortfall": maxi(0, total_cost - money),
 	}
+
+
+func has_other_apex_of_type(t_type: String, exclude_tower: TowerUnit = null) -> bool:
+	for t in get_all_towers():
+		if t == null or not is_instance_valid(t) or t == exclude_tower:
+			continue
+		if t.tower_type != t_type:
+			continue
+		if t.apex_tier >= 2:
+			return true
+		if t.current_job != null and t.current_job.kind == "tower_apex" and t.current_job.target_key == "2":
+			return true
+	return false
+
+
+func has_eligible_fuse_option(source_tower: TowerUnit) -> bool:
+	if source_tower == null or not is_instance_valid(source_tower) or not source_tower.can_combine():
+		return false
+	var best_q: Dictionary = get_best_combine_quote_for(source_tower)
+	if not best_q.is_empty() and bool(best_q.get("meets_ranks", false)) and bool(best_q.get("can_afford", false)):
+		return true
+	return false
 
 
 func get_best_combine_quote_for(source_tower: TowerUnit) -> Dictionary:
@@ -1603,6 +1643,7 @@ func sell_tower(tower: TowerUnit) -> int:
 	var sold_type: String = tower.tower_type
 	var sold_dmg: float = tower.total_damage_dealt
 	var sold_kills: int = tower.total_kills
+	var was_undo: bool = tower.can_undo_placement()
 	var refund: int = tower.get_sell_refund()
 	var pad_idx: int = tower.pad_index
 	if pad_idx >= 0 and pad_idx < pad_occupancy.size() and pad_occupancy[pad_idx] == tower:
@@ -1612,8 +1653,12 @@ func sell_tower(tower: TowerUnit) -> int:
 	var sold_pos: Vector2 = tower.position
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_sell(sold_type, refund, sold_dmg, sold_kills)
-	spawn_floater(sold_pos + Vector2(-30.0, -24.0), "RECYCLED! +$%d" % refund, Color(0.76, 0.92, 1.0))
-	GameState.event_logged.emit("Sold %s (+%d money)" % [Balance.TOWERS[sold_type]["name"], refund])
+	if was_undo:
+		spawn_floater(sold_pos + Vector2(-28.0, -24.0), "UNDONE! +$%d" % refund, Color(0.50, 0.98, 0.84))
+		GameState.event_logged.emit("Undid %s placement (+$%d full refund)" % [Balance.TOWERS[sold_type]["name"], refund])
+	else:
+		spawn_floater(sold_pos + Vector2(-30.0, -24.0), "RECYCLED! +$%d" % refund, Color(0.76, 0.92, 1.0))
+		GameState.event_logged.emit("Sold %s (+%d money)" % [Balance.TOWERS[sold_type]["name"], refund])
 	if selected_tower == tower:
 		selected_tower = null
 	tower.queue_free()
@@ -3102,6 +3147,10 @@ func _draw_player_base(font: Font) -> void:
 			draw_colored_polygon(cone_pts, Color(1.0, 0.15, 0.18, 0.26))
 
 	# Base shadow & Player Citadel custom sprite (with procedural octagonal hull fallback)
+	if selected_citadel:
+		var sel_pulse: float = 0.65 + 0.35 * sin(visual_time * 5.5)
+		draw_circle(pb_pos, 50.0, Color(1.0, 0.86, 0.32, 0.14 * sel_pulse))
+		draw_arc(pb_pos, 48.0, 0.0, TAU, 48, Color(1.0, 0.90, 0.38, 0.88), 2.8)
 	draw_circle(pb_pos + Vector2(2, 3), 42.0, Color(0.0, 0.0, 0.0, 0.48))
 	var pb_tex: Texture2D = SpriteLibrary.get_structure_texture("player_base")
 	if pb_tex != null:
