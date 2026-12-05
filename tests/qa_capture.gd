@@ -56,6 +56,16 @@ func _ready() -> void:
 		hud.open_recipes_overlay()
 		await _frames(8)
 		await _shot("4_combinations")
+		hud.recipes_overlay.visible = false
+	if hud.has_method("_toggle_pause_menu"):
+		hud._toggle_pause_menu()
+		await _frames(6)
+		await _shot("5_menu")
+		hud._toggle_pause_menu()
+	if hud.has_method("open_type_guide"):
+		hud.open_type_guide("dmg_piercing")
+		await _frames(6)
+		await _shot("6_type_popover")
 	print("QA_CAPTURE_DONE ", out_dir)
 	get_tree().quit(0)
 

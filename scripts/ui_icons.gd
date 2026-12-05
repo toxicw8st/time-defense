@@ -205,6 +205,87 @@ static func create_icon(kind: String) -> ImageTexture:
 			_fill_rect(img, 3, 10, 19, 14, Color(0.38, 0.92, 1.0))
 			_fill_circle(img, 17, 12, 5, Color(1.0, 0.72, 0.25))
 			_fill_circle(img, 17, 12, 2, Color.WHITE)
+		"book":
+			# Open golden Combinations guide book
+			_fill_rect(img, 3, 5, 12, 19, Color(0.86, 0.64, 0.18))
+			_fill_rect(img, 12, 5, 21, 19, Color(0.95, 0.76, 0.28))
+			_fill_rect(img, 5, 7, 11, 17, Color(0.98, 0.95, 0.84))
+			_fill_rect(img, 13, 7, 19, 17, Color(0.94, 0.90, 0.76))
+			_fill_rect(img, 11, 5, 13, 20, Color(0.42, 0.26, 0.06))
+			_fill_rect(img, 6, 9, 10, 10, Color(0.30, 0.45, 0.72))
+			_fill_rect(img, 6, 12, 10, 13, Color(0.30, 0.45, 0.72))
+			_fill_rect(img, 14, 9, 18, 10, Color(0.30, 0.45, 0.72))
+			_fill_rect(img, 14, 12, 18, 13, Color(0.30, 0.45, 0.72))
+		"eye":
+			# Crisp glowing Eye for Detects Cloaked / Reveals Cloaked
+			_fill_circle(img, 12, 12, 7, Color(0.24, 0.72, 0.92))
+			_fill_rect(img, 3, 10, 21, 14, Color(0.76, 0.96, 1.0))
+			_fill_circle(img, 12, 12, 5, Color(0.88, 0.98, 1.0))
+			_fill_circle(img, 12, 12, 3, Color(0.58, 0.28, 0.96))
+			_fill_circle(img, 12, 12, 1, Color.WHITE)
+		"dmg_normal":
+			# Warm orange explosive blast burst (Normal damage)
+			_fill_circle(img, 12, 12, 6, Color(0.96, 0.48, 0.16))
+			_fill_rect(img, 11, 3, 13, 21, Color(1.0, 0.74, 0.24))
+			_fill_rect(img, 3, 11, 21, 13, Color(1.0, 0.74, 0.24))
+			_fill_circle(img, 12, 12, 3, Color(1.0, 0.95, 0.68))
+		"dmg_piercing":
+			# Steel-blue armor-piercing sabot dart (Piercing damage)
+			_fill_triangle_up(img, 12, 3, 9, Color(0.58, 0.92, 1.0))
+			_fill_rect(img, 10, 11, 14, 20, Color(0.32, 0.68, 0.98))
+			_fill_rect(img, 7, 16, 17, 19, Color(0.82, 0.96, 1.0))
+			_fill_rect(img, 11, 6, 13, 15, Color.WHITE)
+		"dmg_laser":
+			# Neon magenta-cyan prism beam (Laser damage)
+			_fill_triangle_up(img, 10, 5, 11, Color(0.94, 0.32, 0.88))
+			_fill_rect(img, 11, 9, 21, 12, Color(0.45, 0.98, 1.0))
+			_fill_rect(img, 11, 10, 21, 11, Color.WHITE)
+			_fill_circle(img, 10, 10, 2, Color.WHITE)
+		"dmg_time":
+			# Aqua-violet temporal hourglass (Time damage)
+			_fill_rect(img, 6, 4, 18, 6, Color(0.48, 0.95, 1.0))
+			_fill_rect(img, 6, 18, 18, 20, Color(0.48, 0.95, 1.0))
+			_fill_rect(img, 7, 6, 17, 9, Color(0.72, 0.52, 1.0))
+			_fill_rect(img, 9, 9, 15, 12, Color(0.45, 0.92, 1.0))
+			_fill_rect(img, 9, 12, 15, 15, Color(0.72, 0.52, 1.0))
+			_fill_rect(img, 7, 15, 17, 18, Color(0.45, 0.92, 1.0))
+		"dmg_support":
+			# Emerald-teal command signal waves (Support aura)
+			_draw_ring(img, 12, 12, 8, Color(0.30, 0.96, 0.78))
+			_draw_ring(img, 12, 12, 5, Color(0.55, 1.0, 0.88))
+			_fill_circle(img, 12, 12, 2, Color.WHITE)
+		"def_standard":
+			# Cool slate hull badge (Standard alien defense)
+			_fill_circle(img, 12, 12, 7, Color(0.46, 0.62, 0.78))
+			_draw_ring(img, 12, 12, 7, Color(0.82, 0.92, 1.0))
+			_fill_circle(img, 12, 12, 3, Color(0.76, 0.88, 0.98))
+		"def_armored":
+			# Heavy gold/amber plated shield (Armored defense)
+			_fill_rect(img, 5, 5, 19, 14, Color(0.82, 0.54, 0.16))
+			_fill_rect(img, 7, 14, 17, 18, Color(0.72, 0.44, 0.12))
+			_fill_rect(img, 9, 18, 15, 20, Color(0.62, 0.36, 0.10))
+			_stroke_rect(img, 5, 5, 19, 14, Color(1.0, 0.86, 0.42))
+			_fill_rect(img, 11, 7, 13, 16, Color(1.0, 0.90, 0.52))
+		"def_reflective":
+			# Crystalline sky-blue mirror prism diamond (Reflective defense)
+			_fill_triangle_up(img, 12, 3, 9, Color(0.48, 0.84, 1.0))
+			for dy in range(9):
+				var half_w: int = 8 - dy
+				_fill_rect(img, 12 - half_w, 12 + dy, 12 + half_w + 1, 13 + dy, Color(0.28, 0.64, 0.96))
+			_fill_rect(img, 9, 8, 12, 14, Color(0.92, 0.99, 1.0))
+		"def_mutated":
+			# Toxic lime bio-organic cluster (Mutated defense)
+			_fill_circle(img, 9, 10, 4, Color(0.36, 0.92, 0.42))
+			_fill_circle(img, 15, 10, 4, Color(0.36, 0.92, 0.42))
+			_fill_circle(img, 12, 15, 4, Color(0.28, 0.82, 0.36))
+			_fill_circle(img, 12, 12, 2, Color(0.86, 1.0, 0.58))
+		"def_cloaked":
+			# Stealth violet shrouded eye (Cloaked defense)
+			_fill_circle(img, 12, 12, 8, Color(0.34, 0.14, 0.52))
+			_draw_ring(img, 12, 12, 8, Color(0.94, 0.48, 1.0))
+			_fill_rect(img, 5, 10, 19, 14, Color(0.88, 0.56, 1.0))
+			_fill_circle(img, 12, 12, 3, Color(0.18, 0.06, 0.30))
+			_fill_circle(img, 12, 12, 1, Color(1.0, 0.86, 1.0))
 		_:
 			_fill_rect(img, 6, 6, 18, 18, Color(0.55, 0.75, 0.95))
 

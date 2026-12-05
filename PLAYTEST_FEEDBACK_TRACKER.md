@@ -39,16 +39,12 @@ Master checklist for the new-player playtest recommendations (Telegram message #
 - [x] **Hide live tower damage/kills stats during gameplay; showcase on End Screen** (`scripts/hud.gd`): removed live `Dmg`/`Kills`/`Slowed` from `tower_status_label`, replaced `[CAMO]` with `Detects Cloaked`, and added `TOP TOWERS (Damage & Kills)` MVP breakdown to `_on_mission_ended`.
 - [x] Verified: `test_step8` PASSED, `test_step9` (40 waves + endless) PASSED, `test_playtest_part2` PASSED, and rendered `qa_capture` screenshots checked visually with zero clipped buttons.
 
-## Part 4 — Visual Combinations Book, Clickable Damage/Defense Icons & Humanized Copy [PENDING]
-- [ ] **Move Combinations button into Menu with a Book icon; rename all "Recipes" -> "Combinations"** (`scripts/hud.gd`, `scripts/ui_icons.gd`).
-- [ ] **Rebuild Combinations view into visual illustrated cards** (`scripts/hud.gd`, `data/balance.gd`): `[Tower A Pic] + [Tower B Pic] = [Result Pic]` + short witty human-written 1-liner explaining how it upgrades the base pair (no giant spec sheet).
-- [ ] **Clickable Damage & Defense Type Icons with visual popover** (`scripts/hud.gd`, `scripts/ui_icons.gd`): draw distinct icons for `Normal`, `Piercing`, `Laser`, `Time`, `Support` damage and `Standard`, `Armored`, `Reflective`, `Mutated`, `Cloaked` defenses; clicking any icon opens a small visual card explaining what it beats and what beats it.
-- [ ] **Scrub upgrade & HUD copy using `humanizer` skill** (`data/balance.gd`, `scripts/hud.gd`, `scripts/tower.gd`):
-  - Remove `"Instant"` / `"instantly"` from upgrade descriptions.
-  - Remove percentage increase numbers (`+15%`, `+25%`, etc.) from upgrade button labels & descriptions (use clean plain-English strength cues / stat deltas).
-  - Replace confusing `[CAMO]` tags with a clear Eye icon + `"Detects Cloaked"` / `"Reveals Cloaked"`.
-  - Remove AI-sounding prose patterns across updated descriptions and Commander bubble lines.
-- [ ] Verify headless tests and commit.
+## Part 4 — Visual Combinations Book, Clickable Damage/Defense Icons & Humanized Copy [DONE]
+- [x] **Move Combinations button into Menu with a Book icon; rename all "Recipes" -> "Combinations"** (`scripts/hud.gd`, `scripts/ui_icons.gd`): added `"book"` icon; `PauseRecipesButton` now reads `Combinations` with Book icon; removed `BuildRecipesButton` from build menu; renamed overlay title, career button, and guide lines to `Combinations`.
+- [x] **Rebuild Combinations view into visual illustrated cards** (`scripts/hud.gd`): all 28 cards render `[Pic A] + [Pic B] = [Result Pic]` + Result Name + clickable Damage Type pill + one short, witty humanized sentence explaining how it improves the pair (no dense spec walls).
+- [x] **Clickable Damage & Defense Type Icons with visual popover** (`scripts/hud.gd`, `scripts/ui_icons.gd`): added 10 distinct icons (`dmg_normal`, `dmg_piercing`, `dmg_laser`, `dmg_time`, `dmg_support`, `def_standard`, `def_armored`, `def_reflective`, `def_mutated`, `def_cloaked`) plus `"eye"` icon; mounted clickable icons on Build grid slot #8, Tower Inspector header (Damage + Cloaked Eye), Next Wave Briefing enemy chips, and Combinations cards; clicking any opens the `TypeGuidePopover` showing Strong Against / Weak Against icons.
+- [x] **Scrub upgrade & HUD copy using `humanizer` skill** (`data/balance.gd`, `scripts/hud.gd`): removed `"Instant"`/`"instantly"`, stripped percentage soup from tower/upgrade/ability/evolution descriptions & buttons, replaced `[CAMO]`/`+CAMO!`/`Camo@L2` with Eye icon + `"Detects Cloaked"` / `"+Detects Cloaked"` / `"Cloak Lv 2"`, and humanized guide/help copy.
+- [x] Verified: `test_step8` PASSED (with updated Cloaked wording assertions) and rendered `qa_capture` screenshots confirmed crisp visual Combinations cards, Menu Book button, and TypeGuidePopover.
 
 ## Part 5 — Live Rendered Visual QA, Full Regression Suite & Final Push [PENDING]
 - [ ] Capture and visually inspect live rendered `main.tscn` screenshots (Desktop `1280x720` + narrow/mobile check) covering: build bar + cash placement, zero cut-off buttons, always-on Commander wave brief bubble, constant base lives badge, Citadel click inspector, clickable damage/defense popover, and Menu -> Combinations book.

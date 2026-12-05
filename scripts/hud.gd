@@ -215,6 +215,19 @@ var build_recipes_button: Button = null
 var recipes_overlay: PanelContainer = null
 var recipes_search_edit: LineEdit = null
 var recipes_list_box: VBoxContainer = null
+var type_guide_popover: PanelContainer = null
+var type_guide_icon: TextureRect = null
+var type_guide_title: Label = null
+var type_guide_desc: Label = null
+var type_guide_strong_lbl: Label = null
+var type_guide_strong_box: HFlowContainer = null
+var type_guide_weak_lbl: Label = null
+var type_guide_weak_box: HFlowContainer = null
+var tower_header_row: HBoxContainer = null
+var tower_dmg_type_btn: Button = null
+var tower_cloak_eye_btn: Button = null
+var _selected_tower_dmg_key: String = "dmg_piercing"
+var build_type_legend_box: HBoxContainer = null
 var analytics_overlay: PanelContainer = null
 var analytics_include_sandbox_check: CheckBox = null
 var analytics_kpi_label: Label = null
@@ -382,6 +395,7 @@ func _ready() -> void:
 	_build_wave_intel_ui()
 	_build_comms_toast_ui()
 	_build_citadel_overlay_ui()
+	_build_type_guide_popover()
 	var surge_row_node := get_node_or_null("BottomBar/VBox/SurgeRow") as Control
 	if surge_row_node != null:
 		surge_row_node.visible = false
@@ -474,6 +488,9 @@ func handle_back_request() -> bool:
 		_drag_candidate_type = ""
 		_is_dragging_tower = false
 		return true
+	if type_guide_popover != null and type_guide_popover.visible:
+		type_guide_popover.visible = false
+		return true
 	if pause_overlay != null and pause_overlay.visible:
 		_toggle_pause_menu()
 		return true
@@ -538,6 +555,8 @@ func open_start_menu() -> void:
 		analytics_overlay.visible = false
 	if citadel_overlay != null:
 		citadel_overlay.visible = false
+	if type_guide_popover != null:
+		type_guide_popover.visible = false
 	_selected_sacrifice_ids.clear()
 	_sacrifice_refinery_checked = false
 	if enemy_inspector_panel != null:
@@ -968,7 +987,9 @@ func _build_start_menu() -> void:
 
 		pause_recipes_button = Button.new()
 		pause_recipes_button.name = "PauseRecipesButton"
-		pause_recipes_button.text = "28 Recipes"
+		pause_recipes_button.text = "Combinations"
+		pause_recipes_button.icon = UIIcons.create_icon("book")
+		pause_recipes_button.expand_icon = false
 		pause_recipes_button.pressed.connect(func() -> void:
 			if pause_overlay.visible:
 				_toggle_pause_menu()
@@ -1095,15 +1116,12 @@ func _build_combine_and_sandbox_ui() -> void:
 		if sell_button != null:
 			tower_panel_box.move_child(combine_button, sell_button.get_index())
 
-	# 1b) Add 28 Combo Recipes button to BuildMenuBox (gives exact 4x2 mobile grid with 7 base towers!)
+	# 1b) Keep BuildRecipesButton hidden (Combinations now lives cleanly in Menu with a Book icon).
 	if build_menu_box != null and build_recipes_button == null:
 		build_recipes_button = Button.new()
 		build_recipes_button.name = "BuildRecipesButton"
-		build_recipes_button.custom_minimum_size = Vector2(0, 28)
-		build_recipes_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		build_recipes_button.clip_text = true
-		build_recipes_button.add_theme_font_size_override("font_size", 11)
-		build_recipes_button.text = "28 Combos & Apex Overdrives..."
+		build_recipes_button.visible = false
+		build_recipes_button.text = "Combinations"
 		build_recipes_button.pressed.connect(open_recipes_overlay)
 		build_menu_box.add_child(build_recipes_button)
 
@@ -1138,7 +1156,7 @@ func _build_combine_and_sandbox_ui() -> void:
 	r_vbox.add_child(r_top)
 
 	var r_title := Label.new()
-	r_title.text = "28 COMBINATIONS + TIER-4 PERKS & TIER-5 APEX OVERDRIVE (NEED 3+ UPGRADE RANKS TO FUSE)"
+	r_title.text = "TOWER COMBINATIONS (Fuse 2 Towers with 3+ Total Ranks)"
 	r_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r_title.add_theme_font_size_override("font_size", 13)
@@ -1148,7 +1166,7 @@ func _build_combine_and_sandbox_ui() -> void:
 	recipes_search_edit = LineEdit.new()
 	recipes_search_edit.name = "RecipesSearchEdit"
 	recipes_search_edit.custom_minimum_size = Vector2(210, 28)
-	recipes_search_edit.placeholder_text = "Filter tower or role..."
+	recipes_search_edit.placeholder_text = "Search combinations..."
 	recipes_search_edit.text_changed.connect(func(_txt: String) -> void: _populate_recipes_list())
 	r_top.add_child(recipes_search_edit)
 
@@ -1156,7 +1174,10 @@ func _build_combine_and_sandbox_ui() -> void:
 	r_close.name = "RecipesCloseButton"
 	r_close.custom_minimum_size = Vector2(78, 28)
 	r_close.text = "Close"
-	r_close.pressed.connect(func() -> void: recipes_overlay.visible = false)
+	r_close.pressed.connect(func() -> void:
+		recipes_overlay.visible = false
+		_refresh_wave_intel_card()
+	)
 	UIIcons.apply_right_button_theme(r_close, Color(0.95, 0.45, 0.45))
 	r_top.add_child(r_close)
 
@@ -1319,7 +1340,9 @@ func _build_combine_and_sandbox_ui() -> void:
 		btn_open_recipes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn_open_recipes.custom_minimum_size = Vector2(0, 34)
 		btn_open_recipes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn_open_recipes.text = "Open 28 Tower Fusions & Apex Codex"
+		btn_open_recipes.text = "Open Tower Combinations"
+		btn_open_recipes.icon = UIIcons.create_icon("book")
+		btn_open_recipes.expand_icon = false
 		btn_open_recipes.pressed.connect(func() -> void:
 			analytics_overlay.visible = false
 			open_recipes_overlay()
@@ -1618,6 +1641,8 @@ func open_recipes_overlay() -> void:
 		analytics_overlay.visible = false
 	if citadel_overlay != null:
 		citadel_overlay.visible = false
+	if type_guide_popover != null:
+		type_guide_popover.visible = false
 	_selected_sacrifice_ids.clear()
 	_sacrifice_refinery_checked = false
 	if AnalyticsManager != null:
@@ -1805,6 +1830,327 @@ func _refresh_analytics_overlay() -> void:
 		analytics_runs_label.text = "\n".join(run_lines)
 
 
+const COMBO_CARD_BLURBS: Dictionary = {
+	"blaster+blaster": "Twice the barrels, zero safety latch. Fires way faster and cracks armor wide open every few shots.",
+	"blaster+mortar": "Shoots fast shrapnel rounds that explode on impact, tearing through crowds without losing armor punch.",
+	"blaster+laser": "Automatically picks Piercing or Laser for each alien, so neither armor nor shiny shells can hide.",
+	"blaster+slow": "Drops freezing traps right on the path and peppers the stuck aliens with rapid armor-piercing fire.",
+	"blaster+railgun": "Turns the slow sniper into a fast-firing rail carbine that melts tough targets from down the lane.",
+	"blaster+annihilator": "Bolts boss-killer slugs onto a rapid autocannon. Chews through heavy armor in half the time.",
+	"blaster+relay": "Fires piercing bursts while speeding up every tower linked to its network.",
+	"mortar+mortar": "Each shell splits into smaller cluster bombs on landing, blanketing whole groups in craters.",
+	"mortar+laser": "Superheated shells ignite the blast zone, burning through Mutated healers and big swarms alike.",
+	"mortar+slow": "Freezes whole packs inside icy craters so slow-moving aliens sit right in the kill box.",
+	"mortar+railgun": "Drops heavy gravity bombs from far away, crushing crowds and applying Time Decay across the blast.",
+	"mortar+annihilator": "Trades wide light splash for bunker-busting shells that crack boss armor and hit nearby escorts.",
+	"mortar+relay": "Marks targets with bright flares that expose Cloaked aliens and expand allied blast zones.",
+	"laser+laser": "Heats up the longer it stays on one target and jumps arcs to nearby aliens. Melts big HP bars fast.",
+	"laser+slow": "Projects a glowing stasis dome that slows aliens down and gently microwaves everyone inside.",
+	"laser+railgun": "Fires a piercing ion beam straight through a line of aliens, blending beam burn with Time Decay.",
+	"laser+annihilator": "Strips layers of alien armor on every hit so every other tower on the map hits much harder.",
+	"laser+relay": "Strips Conduit shields, shares Cloak detection across linked towers, and boosts allied firepower.",
+	"slow+slow": "Creates a massive stasis bubble that slows packs to a crawl and drains their health over time.",
+	"slow+railgun": "Snipes from long range and drops a freezing bubble right where the shot lands.",
+	"slow+annihilator": "Pins giant bosses inside a heavy gravity bubble so its massive rail slugs never miss.",
+	"slow+relay": "Steals speed from aliens in its stasis dome and hands that extra fire rate straight to nearby towers.",
+	"railgun+railgun": "Punches straight through multiple lined-up aliens with crushing sniper damage and deep Time Decay.",
+	"railgun+annihilator": "The ultimate long-range boss hunter. Hits like a meteor and keeps draining health afterward.",
+	"railgun+relay": "Paints bosses from afar so your whole defense hits them harder, while stretching allied range.",
+	"annihilator+annihilator": "Two anti-ship cannons bolted together. Deletes giant bosses with a monstrous opening shot.",
+	"annihilator+relay": "Fires heavy boss-cracking rounds while boosting nearby towers' damage and boss stopping power.",
+	"relay+relay": "A supercharged command hub that cuts upgrade prices, shares Cloak sight, and buffs every nearby gun.",
+}
+
+const TYPE_GUIDE_DATA: Dictionary = {
+	"dmg_normal": {
+		"title": "Normal Damage",
+		"accent": Color(1.0, 0.62, 0.24),
+		"desc": "Explosive shells and splash blasts (Mortar). Great against swarms and Mutated aliens, weak into heavy armor.",
+		"strong_label": "Strong Against:",
+		"strong": ["def_mutated", "def_reflective"],
+		"weak_label": "Weak Against:",
+		"weak": ["def_armored"],
+	},
+	"dmg_piercing": {
+		"title": "Piercing Damage",
+		"accent": Color(0.45, 0.84, 1.0),
+		"desc": "Heavy armor-piercing rounds (Blaster, Annihilator). Punches through Armored Brutes, Blitzers, and Juggernauts.",
+		"strong_label": "Strong Against:",
+		"strong": ["def_armored", "def_reflective"],
+		"weak_label": "Weak Against:",
+		"weak": ["def_standard", "def_mutated"],
+	},
+	"dmg_laser": {
+		"title": "Laser Damage",
+		"accent": Color(0.95, 0.42, 0.92),
+		"desc": "Focused heat beams (Laser Spire). Melts Standard and Mutated aliens fast, but bounces off shiny Reflective hulls.",
+		"strong_label": "Strong Against:",
+		"strong": ["def_standard", "def_mutated"],
+		"weak_label": "Weak Against:",
+		"weak": ["def_reflective"],
+	},
+	"dmg_time": {
+		"title": "Time Damage",
+		"accent": Color(0.42, 0.96, 1.0),
+		"desc": "Slow bubbles and Time Decay (Chrono Slow, Railgun). Tears into Reflective and Armored foes, but Mutated flesh resists it.",
+		"strong_label": "Strong Against:",
+		"strong": ["def_reflective", "def_armored"],
+		"weak_label": "Weak Against:",
+		"weak": ["def_mutated"],
+	},
+	"dmg_support": {
+		"title": "Support Aura",
+		"accent": Color(0.32, 0.96, 0.78),
+		"desc": "Command Relay network. Boosts linked towers' damage, fire rate, and range, and shares Cloak detection at Lv 2.",
+		"strong_label": "Helps Counter:",
+		"strong": ["def_cloaked"],
+		"weak_label": "Limitation:",
+		"weak": [],
+	},
+	"def_standard": {
+		"title": "Standard Aliens",
+		"accent": Color(0.76, 0.88, 0.98),
+		"desc": "Basic alien hulls (Crawlers, Rushers) with no special armor plating. Lasers cut through them fastest.",
+		"strong_label": "Weak Against (Use):",
+		"strong": ["dmg_laser", "dmg_normal"],
+		"weak_label": "Resists:",
+		"weak": ["dmg_piercing"],
+	},
+	"def_armored": {
+		"title": "Armored Defense",
+		"accent": Color(1.0, 0.76, 0.34),
+		"desc": "Heavy plating (Brutes, Juggernauts, Carriers, Colossus). Shrugs off Mortar blasts, so crack them with Piercing or Time.",
+		"strong_label": "Weak Against (Use):",
+		"strong": ["dmg_piercing", "dmg_time"],
+		"weak_label": "Resists:",
+		"weak": ["dmg_normal"],
+	},
+	"def_reflective": {
+		"title": "Reflective Defense",
+		"accent": Color(0.55, 0.86, 1.0),
+		"desc": "Mirror-polished shells (Blitzers, Stalkers, Conduits, Juggernauts). Bounce Laser beams right off.",
+		"strong_label": "Weak Against (Use):",
+		"strong": ["dmg_time", "dmg_piercing", "dmg_normal"],
+		"weak_label": "Resists:",
+		"weak": ["dmg_laser"],
+	},
+	"def_mutated": {
+		"title": "Mutated Defense",
+		"accent": Color(0.42, 0.98, 0.54),
+		"desc": "Bio-mutated tissue (Bio-Menders, Colossus). Regenerates health and shrugs off Time slowing, so burn it with Mortars and Lasers.",
+		"strong_label": "Weak Against (Use):",
+		"strong": ["dmg_normal", "dmg_laser"],
+		"weak_label": "Resists:",
+		"weak": ["dmg_time"],
+	},
+	"def_cloaked": {
+		"title": "Cloaked Stealth",
+		"accent": Color(0.94, 0.48, 1.0),
+		"desc": "Phase Stalkers stay hidden from basic Blasters, Mortars, and Annihilators until Range Lv 2, a Laser/Time tower, or a Lv 2 Relay spots them.",
+		"strong_label": "Revealed By:",
+		"strong": ["dmg_laser", "dmg_time", "dmg_support"],
+		"weak_label": "Avoid Basic:",
+		"weak": ["dmg_normal", "dmg_piercing"],
+	},
+}
+
+const TYPE_SHORT_NAMES: Dictionary = {
+	"dmg_normal": "Normal",
+	"dmg_piercing": "Piercing",
+	"dmg_laser": "Laser",
+	"dmg_time": "Time",
+	"dmg_support": "Support",
+	"def_standard": "Standard",
+	"def_armored": "Armored",
+	"def_reflective": "Reflective",
+	"def_mutated": "Mutated",
+	"def_cloaked": "Cloaked",
+}
+
+
+func _damage_type_to_icon_key(dtype: String) -> String:
+	match dtype.to_lower():
+		"normal":
+			return "dmg_normal"
+		"piercing":
+			return "dmg_piercing"
+		"laser":
+			return "dmg_laser"
+		"time":
+			return "dmg_time"
+		"support":
+			return "dmg_support"
+		_:
+			return "dmg_normal"
+
+
+func _enemy_defense_icon_keys(utype: String) -> Array[String]:
+	var out: Array[String] = []
+	var ecfg: Dictionary = Balance.ENEMIES.get(utype, {})
+	if bool(ecfg.get("is_cloaked", false)):
+		out.append("def_cloaked")
+	var tags: Array = ecfg.get("armour_tags", [])
+	for tag in tags:
+		var k: String = "def_" + str(tag).to_lower()
+		if TYPE_GUIDE_DATA.has(k) and not out.has(k):
+			out.append(k)
+	if out.is_empty():
+		out.append("def_standard")
+	return out
+
+
+func _create_type_icon_button(type_key: String, icon_px: int = 20, show_label: bool = false) -> Button:
+	var info: Dictionary = TYPE_GUIDE_DATA.get(type_key, {})
+	var accent: Color = info.get("accent", Color(0.55, 0.85, 1.0))
+	var short_lbl: String = str(TYPE_SHORT_NAMES.get(type_key, type_key))
+	var btn := Button.new()
+	btn.name = "TypeIconBtn_" + type_key
+	btn.icon = UIIcons.create_icon(type_key)
+	btn.expand_icon = true
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if show_label else HORIZONTAL_ALIGNMENT_CENTER
+	btn.text = (" " + short_lbl) if show_label else ""
+	btn.tooltip_text = "%s — click for matchup guide" % str(info.get("title", short_lbl))
+	if show_label:
+		btn.custom_minimum_size = Vector2(float(icon_px) + 56.0, float(icon_px) + 6.0)
+		btn.add_theme_font_size_override("font_size", 10)
+	else:
+		btn.custom_minimum_size = Vector2(float(icon_px) + 4.0, float(icon_px) + 4.0)
+	var sb_n := UIIcons.make_button_style(Color(0.08, 0.12, 0.20, 0.95), accent.darkened(0.15), 2)
+	sb_n.content_margin_left = 3
+	sb_n.content_margin_right = 4 if show_label else 3
+	sb_n.content_margin_top = 2
+	sb_n.content_margin_bottom = 2
+	var sb_h := UIIcons.make_button_style(Color(0.16, 0.24, 0.36, 0.98), accent.lightened(0.25), 2)
+	sb_h.content_margin_left = 3
+	sb_h.content_margin_right = 4 if show_label else 3
+	sb_h.content_margin_top = 2
+	sb_h.content_margin_bottom = 2
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_n)
+	btn.add_theme_stylebox_override("focus", sb_h)
+	btn.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+	var k_copy: String = type_key
+	btn.pressed.connect(func() -> void: open_type_guide(k_copy))
+	return btn
+
+
+func _build_type_guide_popover() -> void:
+	if type_guide_popover != null:
+		return
+	type_guide_popover = PanelContainer.new()
+	type_guide_popover.name = "TypeGuidePopover"
+	type_guide_popover.visible = false
+	type_guide_popover.clip_contents = true
+	type_guide_popover.mouse_filter = Control.MOUSE_FILTER_STOP
+	type_guide_popover.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.06, 0.10, 0.18, 0.98), Color(0.45, 0.88, 1.0), 10, 12.0, 10.0))
+	add_child(type_guide_popover)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 8)
+	type_guide_popover.add_child(vb)
+
+	var hdr := HBoxContainer.new()
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_theme_constant_override("separation", 8)
+	vb.add_child(hdr)
+
+	type_guide_icon = TextureRect.new()
+	type_guide_icon.custom_minimum_size = Vector2(28.0, 28.0)
+	type_guide_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hdr.add_child(type_guide_icon)
+
+	type_guide_title = Label.new()
+	type_guide_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	type_guide_title.add_theme_font_size_override("font_size", 15)
+	type_guide_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
+	hdr.add_child(type_guide_title)
+
+	var close_btn := Button.new()
+	close_btn.name = "TypeGuideCloseButton"
+	close_btn.text = "Close"
+	close_btn.custom_minimum_size = Vector2(64.0, 26.0)
+	close_btn.add_theme_font_size_override("font_size", 11)
+	close_btn.pressed.connect(func() -> void: type_guide_popover.visible = false)
+	UIIcons.apply_right_button_theme(close_btn, Color(0.95, 0.45, 0.45))
+	hdr.add_child(close_btn)
+
+	type_guide_desc = Label.new()
+	type_guide_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	type_guide_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	type_guide_desc.add_theme_font_size_override("font_size", 12)
+	type_guide_desc.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	vb.add_child(type_guide_desc)
+
+	type_guide_strong_lbl = Label.new()
+	type_guide_strong_lbl.add_theme_font_size_override("font_size", 11)
+	type_guide_strong_lbl.add_theme_color_override("font_color", Color(0.45, 0.98, 0.65))
+	vb.add_child(type_guide_strong_lbl)
+
+	type_guide_strong_box = HFlowContainer.new()
+	type_guide_strong_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	type_guide_strong_box.add_theme_constant_override("h_separation", 6)
+	type_guide_strong_box.add_theme_constant_override("v_separation", 4)
+	vb.add_child(type_guide_strong_box)
+
+	type_guide_weak_lbl = Label.new()
+	type_guide_weak_lbl.add_theme_font_size_override("font_size", 11)
+	type_guide_weak_lbl.add_theme_color_override("font_color", Color(1.0, 0.58, 0.48))
+	vb.add_child(type_guide_weak_lbl)
+
+	type_guide_weak_box = HFlowContainer.new()
+	type_guide_weak_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	type_guide_weak_box.add_theme_constant_override("h_separation", 6)
+	type_guide_weak_box.add_theme_constant_override("v_separation", 4)
+	vb.add_child(type_guide_weak_box)
+
+
+func open_type_guide(type_key: String) -> void:
+	if type_guide_popover == null:
+		_build_type_guide_popover()
+	if not TYPE_GUIDE_DATA.has(type_key):
+		return
+	var info: Dictionary = TYPE_GUIDE_DATA[type_key]
+	var accent: Color = info.get("accent", Color(0.45, 0.88, 1.0))
+	type_guide_popover.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.06, 0.10, 0.18, 0.98), accent, 10, 12.0, 10.0))
+	type_guide_icon.texture = UIIcons.create_icon(type_key)
+	type_guide_title.text = str(info.get("title", type_key))
+	type_guide_title.add_theme_color_override("font_color", accent.lightened(0.25))
+	type_guide_desc.text = str(info.get("desc", ""))
+	type_guide_strong_lbl.text = str(info.get("strong_label", "Strong Against:"))
+	type_guide_weak_lbl.text = str(info.get("weak_label", "Weak Against:"))
+
+	for ch in type_guide_strong_box.get_children():
+		ch.queue_free()
+	var strong_list: Array = info.get("strong", [])
+	for sk in strong_list:
+		type_guide_strong_box.add_child(_create_type_icon_button(str(sk), 20, true))
+
+	for ch in type_guide_weak_box.get_children():
+		ch.queue_free()
+	var weak_list: Array = info.get("weak", [])
+	if weak_list.is_empty():
+		var none_l := Label.new()
+		none_l.text = "Deals no direct damage on its own."
+		none_l.add_theme_font_size_override("font_size", 11)
+		none_l.add_theme_color_override("font_color", Color(0.76, 0.82, 0.90))
+		type_guide_weak_box.add_child(none_l)
+	else:
+		for wk in weak_list:
+			type_guide_weak_box.add_child(_create_type_icon_button(str(wk), 20, true))
+
+	var vp_sz: Vector2 = _get_effective_viewport_size()
+	var is_port: bool = (_current_layout_mode == "portrait")
+	var pop_sz := Vector2(minf(680.0, vp_sz.x - 48.0), 340.0) if is_port else Vector2(400.0, 232.0)
+	_center_overlay(type_guide_popover, vp_sz, pop_sz)
+	if type_guide_popover.get_parent() == self:
+		move_child(type_guide_popover, get_child_count() - 1)
+	type_guide_popover.visible = true
+	if is_port:
+		_scale_overlay_typography(type_guide_popover, true)
+
+
 func _populate_recipes_list() -> void:
 	if recipes_list_box == null:
 		return
@@ -1813,6 +2159,9 @@ func _populate_recipes_list() -> void:
 		ch.queue_free()
 	var q: String = recipes_search_edit.text.strip_edges().to_lower() if recipes_search_edit != null else ""
 	var bkeys: Array[String] = Balance.BASE_TOWER_KEYS
+	var is_port: bool = (_current_layout_mode == "portrait")
+	var base_ic_px: int = 44 if is_port else 34
+	var res_ic_px: int = 54 if is_port else 42
 	for i in range(bkeys.size()):
 		for j in range(i, bkeys.size()):
 			var ck: String = Balance.get_combo_key(bkeys[i], bkeys[j])
@@ -1822,55 +2171,108 @@ func _populate_recipes_list() -> void:
 			var na: String = str(Balance.TOWERS[bkeys[i]]["name"])
 			var nb: String = str(Balance.TOWERS[bkeys[j]]["name"])
 			var cname: String = str(cfg["name"])
-			var role: String = str(cfg["role"])
-			var t4_cfg: Dictionary = Balance.get_combo_evolution_cfg(ck, 1)
-			var t5_cfg: Dictionary = Balance.get_combo_evolution_cfg(ck, 2)
-			var t4_txt: String = "T4 %s ($%d): %s" % [str(t4_cfg.get("name", "")), int(t4_cfg.get("cost", 0)), str(t4_cfg.get("desc", ""))]
-			var t5_txt: String = "* APEX T5 %s ($%d): %s" % [str(t5_cfg.get("name", "")), int(t5_cfg.get("cost", 0)), str(t5_cfg.get("desc", ""))]
-			var hay: String = ("%s %s %s %s %s %s %s" % [na, nb, cname, role, str(cfg["damage_type_label"]), t4_txt, t5_txt]).to_lower()
+			var dtype: String = str(cfg.get("damage_type", "Normal"))
+			var blurb: String = str(COMBO_CARD_BLURBS.get(ck, ComedyLines.get_tower_flavor(ck)))
+			var hay: String = ("%s %s %s %s %s" % [na, nb, cname, dtype, blurb]).to_lower()
 			if q != "" and not hay.contains(q):
 				continue
+
 			var row := PanelContainer.new()
 			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var is_same: bool = (i == j)
-			row.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.12, 0.20, 0.96), Color(0.95, 0.78, 0.30) if is_same else Color(0.35, 0.66, 0.92), 6, 8.0, 5.0))
+			row.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.12, 0.20, 0.96), Color(0.95, 0.78, 0.30) if is_same else Color(0.35, 0.66, 0.92), 8, 10.0, 6.0))
+
+			var card_hb := HBoxContainer.new()
+			card_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card_hb.add_theme_constant_override("separation", 10)
+			row.add_child(card_hb)
+
+			# Visual equation: [Pic A] + [Pic B] = [Result Pic]
+			var eq_box := HBoxContainer.new()
+			eq_box.add_theme_constant_override("separation", 5)
+			eq_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			card_hb.add_child(eq_box)
+
+			var tex_a: Texture2D = SpriteLibrary.get_ui_badge_icon(bkeys[i], base_ic_px)
+			if tex_a == null:
+				tex_a = UIIcons.create_icon(bkeys[i])
+			var pic_a := TextureRect.new()
+			pic_a.texture = tex_a
+			pic_a.custom_minimum_size = Vector2(base_ic_px, base_ic_px)
+			pic_a.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic_a.tooltip_text = na
+			eq_box.add_child(pic_a)
+
+			var plus_l := Label.new()
+			plus_l.text = "+"
+			plus_l.add_theme_font_size_override("font_size", 22 if is_port else 15)
+			plus_l.add_theme_color_override("font_color", Color(0.65, 0.88, 1.0))
+			plus_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			eq_box.add_child(plus_l)
+
+			var tex_b: Texture2D = SpriteLibrary.get_ui_badge_icon(bkeys[j], base_ic_px)
+			if tex_b == null:
+				tex_b = UIIcons.create_icon(bkeys[j])
+			var pic_b := TextureRect.new()
+			pic_b.texture = tex_b
+			pic_b.custom_minimum_size = Vector2(base_ic_px, base_ic_px)
+			pic_b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic_b.tooltip_text = nb
+			eq_box.add_child(pic_b)
+
+			var eq_l := Label.new()
+			eq_l.text = "="
+			eq_l.add_theme_font_size_override("font_size", 22 if is_port else 15)
+			eq_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
+			eq_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			eq_box.add_child(eq_l)
+
+			var res_frame := PanelContainer.new()
+			res_frame.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.08, 0.14, 0.96), Color(1.0, 0.84, 0.32) if is_same else Color(0.42, 0.92, 1.0), 6, 3.0, 3.0))
+			var tex_r: Texture2D = SpriteLibrary.get_ui_badge_icon(ck, res_ic_px)
+			if tex_r == null:
+				tex_r = tex_a
+			var pic_r := TextureRect.new()
+			pic_r.texture = tex_r
+			pic_r.custom_minimum_size = Vector2(res_ic_px, res_ic_px)
+			pic_r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic_r.tooltip_text = cname
+			res_frame.add_child(pic_r)
+			eq_box.add_child(res_frame)
+
+			# Right text block: Result name + clickable Damage Type badge + short witty explanation
 			var rv := VBoxContainer.new()
 			rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			rv.add_theme_constant_override("separation", 2)
-			row.add_child(rv)
+			rv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			rv.add_theme_constant_override("separation", 3)
+			card_hb.add_child(rv)
+
+			var title_hb := HBoxContainer.new()
+			title_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			title_hb.add_theme_constant_override("separation", 8)
+			rv.add_child(title_hb)
+
 			var top_l := Label.new()
 			top_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			top_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			top_l.add_theme_font_size_override("font_size", 12)
-			top_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42) if is_same else Color(0.52, 0.94, 1.0))
-			top_l.text = "%s + %s  =>  %s  (+$%d merge + sync | Rng %.0f | %.2f/s)" % [
-				na, nb, cname, Balance.get_merge_surcharge(bkeys[i], bkeys[j]), float(cfg["range"]), float(cfg["fire_rate"])
-			]
-			rv.add_child(top_l)
+			top_l.add_theme_font_size_override("font_size", 14)
+			top_l.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42) if is_same else Color(0.55, 0.95, 1.0))
+			top_l.text = "%s  (+$%d)" % [cname, Balance.get_merge_surcharge(bkeys[i], bkeys[j])]
+			title_hb.add_child(top_l)
+
+			var dmg_icon_btn := _create_type_icon_button(_damage_type_to_icon_key(dtype), 18, true)
+			title_hb.add_child(dmg_icon_btn)
+
 			var desc_l := Label.new()
 			desc_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			desc_l.add_theme_font_size_override("font_size", 10)
-			desc_l.add_theme_color_override("font_color", Color(0.86, 0.92, 0.98))
-			desc_l.text = "%s — %s" % [str(cfg["damage_type_label"]), role]
+			desc_l.add_theme_font_size_override("font_size", 11)
+			desc_l.add_theme_color_override("font_color", Color(0.90, 0.95, 1.0))
+			desc_l.text = blurb
 			rv.add_child(desc_l)
-			var flav_l := Label.new()
-			flav_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			flav_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			flav_l.add_theme_font_size_override("font_size", 10)
-			flav_l.add_theme_color_override("font_color", Color(0.68, 0.92, 0.96))
-			flav_l.text = "\"%s\"" % ComedyLines.get_tower_flavor(ck)
-			rv.add_child(flav_l)
-			if not t4_cfg.is_empty() and not t5_cfg.is_empty():
-				var evo_l := Label.new()
-				evo_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				evo_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				evo_l.add_theme_font_size_override("font_size", 10)
-				evo_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.46))
-				evo_l.text = "%s\n%s" % [t4_txt, t5_txt]
-				rv.add_child(evo_l)
+
 			recipes_list_box.add_child(row)
-	if _current_layout_mode == "portrait":
+	if is_port:
 		_scale_overlay_typography(recipes_list_box, true)
 
 
@@ -2373,6 +2775,13 @@ func _refresh_wave_intel_card() -> void:
 		sub_l.add_theme_font_size_override("font_size", sub_fs)
 		sub_l.add_theme_color_override("font_color", Color(1.0, 0.68, 0.96) if rift_tier > 0 else tcol)
 		tvb.add_child(sub_l)
+
+		# Clickable Enemy Defense type icon(s) right on each chip
+		var def_ic_px: int = 24 if is_port else (18 if is_wide else 16)
+		for dk in _enemy_defense_icon_keys(utype):
+			var def_btn := _create_type_icon_button(dk, def_ic_px, false)
+			def_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			chb.add_child(def_btn)
 
 		wave_intel_roster_box.add_child(chip)
 
@@ -3120,14 +3529,55 @@ func _setup_responsive_grids() -> void:
 			build_blaster_button, build_mortar_button, build_laser_button,
 			build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button,
 		]
-		if build_recipes_button != null:
-			shop_btns.append(build_recipes_button)
 		for b in shop_btns:
 			if b != null and b.get_parent() != null:
 				b.reparent(build_buttons_grid)
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# Slot #8 in the 2x4 shop grid: 5 clickable Damage Type icon buttons (opens visual matchup popover!)
+		build_type_legend_box = HBoxContainer.new()
+		build_type_legend_box.name = "BuildDamageTypeLegend"
+		build_type_legend_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		build_type_legend_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		build_type_legend_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		build_type_legend_box.add_theme_constant_override("separation", 3)
+		for dk in ["dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support"]:
+			build_type_legend_box.add_child(_create_type_icon_button(dk, 20, false))
+		build_buttons_grid.add_child(build_type_legend_box)
 
-	# 2) Selected tower actions 1-col (desktop/landscape) <-> 2-col touch grid (portrait)
+	# 2) Selected tower header row (name + clickable Damage Type icon + Eye Cloak icon) & actions grid
+	if tower_panel_box != null and tower_header_row == null and tower_header_label != null:
+		tower_header_row = HBoxContainer.new()
+		tower_header_row.name = "TowerHeaderRow"
+		tower_header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tower_header_row.add_theme_constant_override("separation", 5)
+		var hdr_idx: int = tower_header_label.get_index()
+		tower_panel_box.add_child(tower_header_row)
+		tower_panel_box.move_child(tower_header_row, hdr_idx)
+		tower_header_label.reparent(tower_header_row)
+		tower_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tower_header_label.clip_text = true
+		tower_dmg_type_btn = Button.new()
+		tower_dmg_type_btn.name = "TowerDamageTypeIconButton"
+		tower_dmg_type_btn.icon = UIIcons.create_icon("dmg_piercing")
+		tower_dmg_type_btn.expand_icon = true
+		tower_dmg_type_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tower_dmg_type_btn.custom_minimum_size = Vector2(22.0, 22.0)
+		var dmg_sb := UIIcons.make_button_style(Color(0.08, 0.12, 0.20, 0.95), Color(0.45, 0.84, 1.0), 2)
+		dmg_sb.content_margin_left = 2
+		dmg_sb.content_margin_right = 2
+		dmg_sb.content_margin_top = 2
+		dmg_sb.content_margin_bottom = 2
+		tower_dmg_type_btn.add_theme_stylebox_override("normal", dmg_sb)
+		tower_dmg_type_btn.add_theme_stylebox_override("hover", dmg_sb)
+		tower_dmg_type_btn.pressed.connect(func() -> void: open_type_guide(_selected_tower_dmg_key))
+		tower_header_row.add_child(tower_dmg_type_btn)
+		tower_cloak_eye_btn = _create_type_icon_button("def_cloaked", 18, false)
+		tower_cloak_eye_btn.name = "TowerCloakEyeIconButton"
+		tower_cloak_eye_btn.icon = UIIcons.create_icon("eye")
+		tower_cloak_eye_btn.tooltip_text = "Detects Cloaked — click for Cloaked guide"
+		tower_cloak_eye_btn.visible = false
+		tower_header_row.add_child(tower_cloak_eye_btn)
+
 	if tower_panel_box != null and tower_buttons_grid == null:
 		tower_buttons_grid = GridContainer.new()
 		tower_buttons_grid.name = "TowerButtonsGrid"
@@ -3253,6 +3703,8 @@ func _setup_right_panel_buttons() -> void:
 	var icon_keys: Array[String] = [
 		"blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay", "target", "damage", "range", "fire_rate", "sell", "manipulator",
 		"rapid_cycling", "reinforced_shots", "extended_optics", "efficient_manipulator", "hive_breaker",
+		"book", "eye", "dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support",
+		"def_standard", "def_armored", "def_reflective", "def_mutated", "def_cloaked",
 	]
 	for k in icon_keys:
 		_icons[k] = UIIcons.create_icon(k)
@@ -3273,7 +3725,7 @@ func _setup_right_panel_buttons() -> void:
 		_init_styled_button(combine_button, _icons["target"], Color(1.0, 0.82, 0.30))
 	if build_recipes_button != null:
 		_init_styled_button(build_recipes_button, _icons["target"], Color(0.95, 0.78, 0.30))
-		_set_button_description(build_recipes_button, "Browse all 28 tower recipes, Command Relay fusions, and Apex evolutions.")
+		_set_button_description(build_recipes_button, "Browse all 28 tower combinations.")
 	_init_styled_button(manip_upgrade_button, _icons["manipulator"], Color(0.68, 0.52, 0.95))
 	if refinery_tech_button != null:
 		_init_styled_button(refinery_tech_button, _icons["sell"], Color(0.35, 0.88, 0.65))
@@ -3774,11 +4226,11 @@ func _style_power_button(btn: Button, power_name: String, _offline: bool, _offli
 	var title: String = "%s T%d" % [str(ab["name"]).to_upper(), tier]
 	var effect: String = ""
 	if power_name == "pause":
-		effect = "Freeze %.0fs%s" % [float(tcfg.get("duration", 6.0)), " +%d%% dmg" % int(round(float(tcfg.get("brittle_pct", 0.0)) * 100.0)) if float(tcfg.get("brittle_pct", 0.0)) > 0.0 else ""]
+		effect = "Freeze %.0fs%s" % [float(tcfg.get("duration", 6.0)), " + Brittle" if float(tcfg.get("brittle_pct", 0.0)) > 0.0 else ""]
 	elif power_name == "haste":
-		effect = "+%d%% spd %.0fs" % [int(round(float(tcfg.get("speed_bonus", 0.50)) * 100.0)), float(tcfg.get("duration", 16.0))]
+		effect = "Rapid Fire %.0fs" % float(tcfg.get("duration", 16.0))
 	else:
-		effect = "Pull -%d%% back!" % int(round(float(tcfg.get("pushback_pct", 0.18)) * 100.0))
+		effect = "Yank aliens back"
 
 	var money: int = GameState.mission.economy["money"]
 	var status_line: String = "$%d READY" % cast_cost
@@ -3981,6 +4433,15 @@ func _refresh_selection_panel() -> void:
 		var loc_tag: String = "Pad P%d" % (_selected_tower.pad_index + 1) if _selected_tower.pad_index >= 0 else "Tower Zone"
 		var apex_hdr_tag: String = " [*T5]" if _selected_tower.apex_tier >= 2 else (" [T4]" if _selected_tower.apex_tier == 1 else "")
 		tower_header_label.text = "%s%s (%s)" % [cfg["name"], apex_hdr_tag, loc_tag]
+		if tower_dmg_type_btn != null:
+			_selected_tower_dmg_key = _damage_type_to_icon_key(str(cfg.get("damage_type", "Normal")))
+			tower_dmg_type_btn.icon = UIIcons.create_icon(_selected_tower_dmg_key)
+			var td_info: Dictionary = TYPE_GUIDE_DATA.get(_selected_tower_dmg_key, {})
+			tower_dmg_type_btn.tooltip_text = "%s — click for matchup guide" % str(td_info.get("title", "Damage Type"))
+		if tower_cloak_eye_btn != null:
+			var sees_cloaked: bool = _selected_tower.can_detect_cloaked() or (_selected_tower.is_pure_support_tower() and bool(_selected_tower.get_provided_aura().get("camo", false)))
+			tower_cloak_eye_btn.visible = sees_cloaked
+			tower_cloak_eye_btn.tooltip_text = ("Shares Cloak Detection — click for Cloaked guide" if _selected_tower.is_pure_support_tower() else "Detects Cloaked — click for Cloaked guide")
 		var eff_dps: float = _selected_tower.get_estimated_dps()
 		var eff_dmg: float = _selected_tower.get_effective_damage()
 		var eff_rate: float = _selected_tower.get_effective_fire_rate()
@@ -4051,20 +4512,19 @@ func _refresh_selection_panel() -> void:
 			_set_button_description(target_mode_button, "Targeting (%s): First/Last/Strongest/Weakest/Fastest/Slowest." % tlabel)
 
 		if is_pure_sup:
-			var is_nx: bool = (_selected_tower.tower_type == "relay+relay")
-			_style_upgrade_button(upg_dmg_button, "Amp" if compact_2col else "Damage Amp", "damage", _selected_tower, money, "Boosts linked allies' Damage (+10..38%)" if is_nx else "Boosts linked allies' Damage (+6..28%)")
-			_style_upgrade_button(upg_rng_button, "Rad" if compact_2col else "Aura Radius", "range", _selected_tower, money, "Expands aura radius + linked Range (+10..28%)" if is_nx else "Expands aura radius + linked Range (+6..20%) | Lv2 shares [CAMO]!")
-			_style_upgrade_button(upg_spd_button, "Ovd" if compact_2col else "Overdrive", "fire_rate", _selected_tower, money, "Boosts linked allies' Fire Rate (+12..40%)" if is_nx else "Boosts linked allies' Fire Rate (+8..30%)")
+			_style_upgrade_button(upg_dmg_button, "Amp" if compact_2col else "Damage Amp", "damage", _selected_tower, money, "Boosts linked towers' damage")
+			_style_upgrade_button(upg_rng_button, "Rad" if compact_2col else "Aura Radius", "range", _selected_tower, money, "Expands aura reach and ally range; Lv 2 shares Cloak detection")
+			_style_upgrade_button(upg_spd_button, "Ovd" if compact_2col else "Overdrive", "fire_rate", _selected_tower, money, "Boosts linked towers' fire speed")
 		elif _selected_tower.uses_decay_upgrades():
-			var decay_desc: String = "Decay DoT + Bubble Radius (%.0fpx)" % _selected_tower.get_effective_bubble_radius() if _selected_tower.spawner_creates_bubble() else "Flat Time Decay DoT/sec (150%% vs Refl/Jugg)"
+			var decay_desc: String = "Stronger Time Decay and wider Stasis Bubbles" if _selected_tower.spawner_creates_bubble() else "Stronger Time Decay damage over time"
 			var decay_lbl: String = "Decay" if compact_2col else ("Decay+Rad" if _selected_tower.spawner_creates_bubble() else "Decay DoT")
 			_style_upgrade_button(upg_dmg_button, decay_lbl, "damage", _selected_tower, money, decay_desc)
-			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "+25%..+160% range | Lv2+ unlocks CAMO detect & +25%..+40% dmg vs Cloaked!")
-			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "+18% / +38% / +62% / +90% / +120% fire speed")
+			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "Wider reach; Lv 2 detects Cloaked aliens and deals bonus damage to them")
+			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "Faster shots per second")
 		else:
-			_style_upgrade_button(upg_dmg_button, "Dmg" if compact_2col else "Damage", "damage", _selected_tower, money, "+30% / +68% / +115% / +170% / +235% total damage")
-			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "+25%..+160% range | Lv2+ unlocks CAMO detect & +25%..+40% dmg vs Cloaked!")
-			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "+18% / +38% / +62% / +90% / +120% fire speed")
+			_style_upgrade_button(upg_dmg_button, "Dmg" if compact_2col else "Damage", "damage", _selected_tower, money, "Stronger damage on every hit")
+			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "Wider reach; Lv 2 detects Cloaked aliens and deals bonus damage to them")
+			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "Faster shots per second")
 
 		if combine_button != null:
 			var is_already_combo: bool = Balance.is_combo_tower(_selected_tower.tower_type)
@@ -4396,22 +4856,22 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 			accent = Color(0.30, 0.96, 0.86)
 		UIIcons.apply_right_button_theme(btn, accent, is_armed)
 
-	var build_tag: String = ("(%ds)" % int(cfg["build_time"])) if GameState.uses_construction_timers() else "(Instant)"
+	var build_tag: String = (" (%ds)" % int(cfg["build_time"])) if GameState.uses_construction_timers() else ""
 	var desc: String = ""
 	if tower_type == "mortar":
-		desc = "$%d %s Splash AoE (150%% Mutated) — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d%s Splash shells vs swarms and Mutated. %s" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "laser":
-		desc = "$%d %s 150%% Std / 135%% Mut — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d%s Laser beam, Detects Cloaked. %s" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	elif tower_type == "slow":
-		desc = "$%d %s 30%% Slow+Decay — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d%s Slows packs + Decay, Detects Cloaked." % [cost, build_tag]
 	elif tower_type == "railgun":
-		desc = "$%d %s 140+Slow+Decay — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d%s Long-range sniper + Decay, Detects Cloaked." % [cost, build_tag]
 	elif tower_type == "annihilator":
-		desc = "$%d %s Anti-Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d%s Heavy Piercing boss-killer cannon." % [cost, build_tag]
 	elif tower_type == "relay":
-		desc = "$%d %s Aura +Camo — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d%s Boosts nearby towers; shares Cloak at Lv 2." % [cost, build_tag]
 	else:
-		desc = "$%d %s Piercing 180%% Boss — \"%s\"" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+		desc = "$%d%s Piercing turret vs Armored & Bosses. %s" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
 	_set_button_description(btn, desc)
 
 	if is_armed:
@@ -4429,9 +4889,22 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 	else:
 		for i in range(Balance.TOWER_UPGRADE_MAX_LEVEL):
 			pips += "[*]" if i < lvl else "[ ]"
+	if key == "range":
+		var has_or_unlocks_cloak: bool = false
+		if tower.is_pure_support_tower():
+			has_or_unlocks_cloak = bool(tower.get_provided_aura().get("camo", false)) or lvl == 1
+		else:
+			has_or_unlocks_cloak = tower.can_detect_cloaked() or lvl == 1
+		if _icons.has("eye") and _icons.has("range"):
+			btn.icon = _icons["eye"] if has_or_unlocks_cloak else _icons["range"]
 	if lvl >= Balance.TOWER_UPGRADE_MAX_LEVEL:
-		var max_camo: String = " [CAMO]" if (key == "range" and tower.can_detect_cloaked()) else ""
-		btn.text = ("%s MAX%s" % [title, max_camo]) if compact_lbl else ("%s %s MAX%s" % [title, pips, max_camo])
+		var max_cloak: String = ""
+		if key == "range":
+			if tower.is_pure_support_tower() and bool(tower.get_provided_aura().get("camo", false)):
+				max_cloak = " • Shares Cloak" if not compact_lbl else " • Cloak"
+			elif tower.can_detect_cloaked():
+				max_cloak = " • Detects Cloaked" if not compact_lbl else " • Cloak"
+		btn.text = ("%s MAX%s" % [title, max_cloak]) if compact_lbl else ("%s %s MAX%s" % [title, pips, max_cloak])
 		btn.disabled = true
 		btn.modulate = Color(0.75, 0.92, 0.78)
 		_set_button_description(btn, "%s MAX (%d/%d): %s." % [title, Balance.TOWER_UPGRADE_MAX_LEVEL, Balance.TOWER_UPGRADE_MAX_LEVEL, desc_detail])
@@ -4439,27 +4912,26 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 	var cost: int = tower.get_upgrade_cost_effective(key)
 	var btime: int = int(Balance.TOWER_UPGRADE_BUILD_TIMES[lvl])
 	var can_buy: bool = tower.can_start_upgrade(key)
-	var camo_suffix: String = ""
-	var is_camo_unlock_step: bool = false
+	var cloak_suffix: String = ""
+	var is_cloak_unlock_step: bool = false
 	if key == "range":
 		if tower.is_pure_support_tower():
 			var shares_now: bool = bool(tower.get_provided_aura().get("camo", false))
 			if shares_now:
-				camo_suffix = " [CAMO]"
+				cloak_suffix = " • Shares Cloak" if not compact_lbl else " • Cloak"
 			elif lvl == 1:
-				camo_suffix = " [+CAMO!]"
-				is_camo_unlock_step = true
+				cloak_suffix = " • +Shares Cloak" if not compact_lbl else " • +Cloak"
+				is_cloak_unlock_step = true
 			elif lvl == 0:
-				camo_suffix = " (Camo@L2)"
+				cloak_suffix = " • Cloak Lv 2"
 		elif tower.can_detect_cloaked():
-			camo_suffix = " [CAMO]"
+			cloak_suffix = " • Detects Cloaked" if not compact_lbl else " • Cloak"
 		elif lvl == 1:
-			camo_suffix = " [+CAMO!]"
-			is_camo_unlock_step = true
+			cloak_suffix = " • +Detects Cloaked" if not compact_lbl else " • +Cloak"
+			is_cloak_unlock_step = true
 		elif lvl == 0:
-			camo_suffix = " (Camo@L2)"
-	var disc_tag: String = (" -%d%%" % int(round(tower.aura_discount_pct * 100.0))) if tower.aura_discount_pct > 0.001 else ""
-	btn.text = "%s %s ($%d%s)%s" % [title, pips, cost, disc_tag, camo_suffix]
+			cloak_suffix = " • Cloak Lv 2"
+	btn.text = "%s %s ($%d)%s" % [title, pips, cost, cloak_suffix]
 	btn.disabled = not can_buy
 	if GameState.uses_construction_timers():
 		_set_button_description(btn, "Lvl %d/%d ($%d, %ds): %s. No fire while building." % [
@@ -4470,7 +4942,7 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 			desc_detail,
 		])
 	else:
-		_set_button_description(btn, "Lvl %d/%d ($%d, Instant): %s." % [
+		_set_button_description(btn, "Lvl %d/%d ($%d): %s." % [
 			lvl + 1,
 			Balance.TOWER_UPGRADE_MAX_LEVEL,
 			cost,
@@ -4480,7 +4952,7 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 		btn.modulate = Color(1.0, 0.65, 0.65)
 	elif not can_buy:
 		btn.modulate = Color(0.8, 0.8, 0.85)
-	elif is_camo_unlock_step:
+	elif is_cloak_unlock_step:
 		btn.modulate = Color(0.62, 1.0, 0.96)
 	else:
 		btn.modulate = Color.WHITE
@@ -4666,7 +5138,7 @@ func _get_combo_synergy_tag(combo_key: String) -> String:
 		"relay+relay": return "Master Aura + -10% $"
 		"blaster+relay": return "Fire-Rate Hub"
 		"mortar+relay": return "Flare Mark + Blast Aura"
-		"laser+relay": return "Instant Camo + Dmg Hub"
+		"laser+relay": return "Cloak Reveal + Dmg Hub"
 		"slow+relay": return "Slow Foes + Haste Allies"
 		"railgun+relay": return "Boss +20% Mark + Rng"
 		"annihilator+relay": return "Dmg + Armor-Pen Hub"
@@ -5606,13 +6078,13 @@ func _on_wave_state_changed(new_state: int) -> void:
 
 func _populate_how_time_works() -> void:
 	how_time_works_label.text = "\n".join([
-		"HOW TIME DEFENSE WORKS (v3.2):",
-		"1. TIME FREEZE ($75): Freeze all aliens while towers keep firing! Upgrade T1-T5 for Cloaked reveal, +40% brittle dmg & shatter.",
-		"2. OVERCLOCK ($60): Supercharge tower fire speed! Upgrade T1-T5 for +125% speed, +30% bonus dmg & instant Nightmare builds.",
-		"3. TEMPORAL REWIND ($100): Yank ALL active aliens 18%-48% BACKWARD along the path! Upgrades strip shields/regen, deal Paradox dmg & stun.",
-		"4. COMMAND RELAYS & 28 COMBOS: Place Command Relays ($220) to buff linked towers' Rate/Dmg/Range + share [CAMO] (highest aura only) or fuse them into 7 specialized support hybrids!",
-		"5. 4x4 DAMAGE MATRIX: Standard, Armored, Reflective & MUTATED (Bio-Mender & Colossus resist Time 30%-36% — counter with Normal, Laser & Armor Shred!).",
-		"6. CHRONO-CITADEL & ENDLESS: Clear Wave 40 for your Sector Medal, awaken Stage 1-3 Citadel Super-Weapons, and push Endless Freeplay!",
+		"HOW TIME DEFENSE WORKS:",
+		"1. TIME FREEZE ($75): Freezes every alien while your towers keep firing. Upgrades expose Cloaked aliens, add Brittle damage, and shatter weak enemies.",
+		"2. OVERCLOCK ($60): Speeds up tower fire and construction. Higher tiers add bonus damage and finish active builds right away.",
+		"3. TEMPORAL REWIND ($100): Yanks every active alien backward along the track. Upgrades strip shields and regen, deal Paradox damage, and stun.",
+		"4. COMMAND RELAYS & COMBINATIONS: Place Command Relays ($220) to boost nearby towers and share Cloak detection, or fuse any two towers with 3+ combined ranks.",
+		"5. DAMAGE & DEFENSE MATCHUPS: Tap any damage or defense icon to see what beats Standard, Armored, Reflective, Mutated, and Cloaked aliens.",
+		"6. CHRONO-CITADEL & ENDLESS: Click your Citadel to upgrade Time Abilities and awaken Stage 1-3 Citadel weapons. Clear Wave 40 to unlock Endless Freeplay.",
 	])
 
 
@@ -5638,23 +6110,23 @@ func trigger_guide_beat(beat_id: String) -> void:
 			_present_guide_beat(
 				"first_combine",
 				"VEX  —  MAD SCIENCE UNLOCKED!",
-				"Ooh, a tower fusion! Combined turrets save precious zone slots AND share one upgrade track. Tap '28 Recipes' anytime when you're ready to cook up even deadlier combos.",
+				"Ooh, a tower fusion! Combined turrets save precious build spots and share one upgrade track. Open Menu -> Combinations anytime when you want to see what else you can fuse.",
 				"proud",
 				"Sweet!"
 			)
 		"first_boss":
 			_present_guide_beat(
 				"first_boss",
-				"VEX  —  BOSS INCOMING!",
-				"Heads up — big metal nightmare on the lane! Stack Piercing (180% vs Bosses) + Chrono Bubbles + PAUSE before it turns our Citadel into a pancake!",
+				"VEX: BOSS INCOMING!",
+				"Heads up! Big metal nightmare on the lane. Stack Piercing guns, Chrono Bubbles, and Time Freeze before it turns our Citadel into a pancake.",
 				"alert",
 				"Bring It On!"
 			)
 		"first_cloak":
 			_present_guide_beat(
 				"first_cloak",
-				"VEX  —  CLOAKED PHASE STALKERS AHEAD!",
-				"Warning, Commander! Wave 11 brings CLOAKED Phase Stalkers. Normal Blasters, Mortars & Annihilators CANNOT SEE them unless you upgrade Range to Lv2 (+CAMO & +25% bonus dmg) — or rely on Lasers, Chrono Slow, or Railguns!",
+				"VEX: CLOAKED STALKERS AHEAD!",
+				"Warning, Commander! Wave 11 brings Cloaked Phase Stalkers. Basic Blasters, Mortars, and Annihilators cannot see them until you upgrade Range to Lv 2, link a Lv 2 Command Relay, or use Lasers, Chrono Slow, or Railguns.",
 				"alert",
 				"Sensors Ready!"
 			)
@@ -5834,6 +6306,7 @@ func _toggle_pause_menu() -> void:
 			pause_reduce_flashes_check.set_pressed_no_signal(GameState.reduce_flashes)
 		_reapply_overlay_bounds()
 		call_deferred("_reapply_overlay_bounds")
+	_refresh_wave_intel_card()
 
 
 func _on_pause_restart_pressed() -> void:
@@ -5961,6 +6434,8 @@ func _on_mission_reset() -> void:
 		analytics_overlay.visible = false
 	if citadel_overlay != null:
 		citadel_overlay.visible = false
+	if type_guide_popover != null:
+		type_guide_popover.visible = false
 	_selected_sacrifice_ids.clear()
 	_sacrifice_refinery_checked = false
 	if enemy_inspector_panel != null:

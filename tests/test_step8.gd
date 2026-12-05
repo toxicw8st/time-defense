@@ -1667,20 +1667,21 @@ func _test_j_v2_btd5_evolution() -> void:
 	assert(is_equal_approx(float(Balance.DIFFICULTY_PRESETS["hard"]["hp_mult"]), 1.22) and is_equal_approx(float(Balance.DIFFICULTY_PRESETS["hard"]["speed_mult"]), 1.08) and is_equal_approx(float(Balance.DIFFICULTY_PRESETS["hard"]["bounty_mult"]), 0.92), "Hard difficulty must be softened to +22% HP / +8% spd / -8% bounty")
 	assert(int(Balance.REFINERY_BASE_COST) == 250 and int(Balance.REFINERY_TIERS[2]["cost"]) == 400, "Refinery T1 ($200) and T2 ($400) economy tuning must match v2.4")
 
-	# Range button Camo labeling (Lv0 -> Camo@L2, Lv1 -> +CAMO!, Lv2 -> [CAMO]) & +25% Camo Optics bonus dmg
+	# Range button Cloaked detection labeling (Lv0 -> Cloak Lv 2, Lv1 -> +Detects Cloaked, Lv2 -> Detects Cloaked + Eye icon) & Camo Optics bonus dmg
 	var camo_b: TowerUnit = map.build_tower_on_pad(0, "blaster")
 	camo_b.current_job = null
 	camo_b.is_built = true
 	GameState.mission.economy["money"] = 1000
 	map.select_tower_unit(camo_b)
 	hud._refresh_selection_panel()
-	assert(hud.upg_rng_button.text.contains("Camo@L2"), "Range Lv0 button must signal Camo@L2, got: %s" % hud.upg_rng_button.text)
+	assert(hud.upg_rng_button.text.contains("Cloak Lv 2") and not hud.upg_rng_button.text.contains("CAMO"), "Range Lv0 button must signal Cloak Lv 2 without CAMO jargon, got: %s" % hud.upg_rng_button.text)
 	camo_b.levels["range"] = 1
 	hud._refresh_selection_panel()
-	assert(hud.upg_rng_button.text.contains("+CAMO!"), "Range Lv1 button must signal +CAMO! unlock, got: %s" % hud.upg_rng_button.text)
+	assert(hud.upg_rng_button.text.contains("+Detects Cloaked") or hud.upg_rng_button.text.contains("+Cloak"), "Range Lv1 button must signal +Detects Cloaked unlock, got: %s" % hud.upg_rng_button.text)
 	camo_b.levels["range"] = 2
 	hud._refresh_selection_panel()
-	assert(hud.upg_rng_button.text.contains("[CAMO]"), "Range Lv2+ button must show [CAMO], got: %s" % hud.upg_rng_button.text)
+	assert(hud.upg_rng_button.text.contains("Detects Cloaked") or hud.upg_rng_button.text.contains("Cloak"), "Range Lv2+ button must show Detects Cloaked, got: %s" % hud.upg_rng_button.text)
+	assert(not hud.upg_rng_button.text.contains("[CAMO]"), "Range Lv2+ button must not show [CAMO] jargon, got: %s" % hud.upg_rng_button.text)
 	var stalker_t: EnemyUnit = map.spawn_enemy("stalker", 11)
 	var hp_pre_optics: float = stalker_t.hp
 	camo_b._fire_at(stalker_t)
