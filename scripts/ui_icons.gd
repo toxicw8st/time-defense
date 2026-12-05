@@ -123,7 +123,7 @@ static func style_checkbox(cb: CheckBox, accent: Color = Color(0.42, 0.86, 1.0))
 
 
 static func create_icon(kind: String) -> ImageTexture:
-	var sprite_badge: ImageTexture = SpriteLibrary.get_ui_badge_icon(kind, 34)
+	var sprite_badge: ImageTexture = SpriteLibrary.get_ui_badge_icon(kind, 24)
 	if sprite_badge != null:
 		return sprite_badge
 	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)

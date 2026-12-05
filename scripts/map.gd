@@ -3291,6 +3291,37 @@ func _draw_player_base(font: Font) -> void:
 		draw_rect(Rect2(pb_pos + Vector2(-bw_b * 0.5, -50.0), Vector2(bw_b, 14.0)), life_arc_col, false, 1.0)
 		draw_string(font, pb_pos + Vector2(-bw_b * 0.5 + 6.0, -39.0), b_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.92, 0.45) if c_stage >= 2 else Color(0.78, 0.94, 1.0))
 
+	# Permanent high-contrast Lives pill right beside the Player Citadel (replaces TopBar Lives counter)
+	var cur_lives: int = int(pb_state["lives"])
+	var max_lives: int = Balance.PLAYER_STARTING_LIVES
+	var pill_w: float = 78.0
+	var pill_h: float = 19.0
+	var pill_x: float = clampf(pb_pos.x - pill_w * 0.5, 6.0, MAP_WIDTH - pill_w - 6.0)
+	var pill_y: float = clampf(pb_pos.y + 37.0, 6.0, 442.0)
+	var pill_rect := Rect2(Vector2(pill_x, pill_y), Vector2(pill_w, pill_h))
+	var heart_col := Color(0.32, 0.95, 0.62)
+	var pill_bg := Color(0.05, 0.12, 0.14, 0.94)
+	if is_almost_dead:
+		var pulse_c: float = 0.55 + 0.45 * sin(visual_time * 9.0)
+		heart_col = Color(1.0, 0.26, 0.28, 0.78 + 0.22 * pulse_c)
+		pill_bg = Color(0.24, 0.04, 0.07, 0.96)
+	elif lives_ratio <= 0.55:
+		heart_col = Color(1.0, 0.76, 0.24)
+		pill_bg = Color(0.18, 0.12, 0.04, 0.95)
+	draw_rect(pill_rect, pill_bg)
+	draw_rect(pill_rect, heart_col, false, 1.5)
+	# Crisp vector heart on the left side of the pill
+	var hc := Vector2(pill_x + 12.0, pill_y + 9.5)
+	draw_circle(hc + Vector2(-3.0, -1.8), 3.1, heart_col)
+	draw_circle(hc + Vector2(3.0, -1.8), 3.1, heart_col)
+	draw_colored_polygon(PackedVector2Array([
+		hc + Vector2(-5.8, -0.6),
+		hc + Vector2(5.8, -0.6),
+		hc + Vector2(0.0, 5.8),
+	]), heart_col)
+	var lives_txt: String = "%d / %d" % [cur_lives, max_lives]
+	draw_string(font, Vector2(pill_x + 23.0, pill_y + 13.5), lives_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.96, 0.99, 1.0) if not is_almost_dead else Color(1.0, 0.84, 0.84))
+
 
 func _draw_ability_fx() -> void:
 	var pb_pos: Vector2 = active_player_base_pos

@@ -295,7 +295,7 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 			assert(not r.has_point(pad_screen), "9:20 Portrait %s overlaps Pad P%d!" % [ctrl_name, i + 1])
 
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
-	assert(hud.build_buttons_grid.columns == 1 and hud.bottom_actions_grid.columns == 6)
+	assert(hud.build_buttons_grid.columns == 2 and hud.bottom_actions_grid.columns == 6)
 	assert(hud.right_panel.size == Vector2(340.0, 480.0) and is_equal_approx(map.extra_left_margin, 0.0), "Desktop restore mismatch: rp=%s rp_min=%s extra_l=%.1f" % [str(hud.right_panel.size), str(hud.right_panel.get_combined_minimum_size()), map.extra_left_margin])
 	assert(map.position == Vector2(0.0, 64.0) and map.scale == Vector2.ONE)
 
@@ -516,7 +516,8 @@ func _test_d_enemy_base_hud_and_multi_wave_cost() -> void:
 
 	var txt: String = hud.enemy_base_label.text
 	assert(hud.enemy_base_bar.visible and is_equal_approx(hud.enemy_base_bar.max_value, float(WavesData.MISSION_TARGET_WAVE)))
-	assert(txt.contains("Milestone: Wave 1 / 40"), "HUD must show Wave 40 Milestone progress: %s" % txt)
+	assert(not txt.contains("Wave "), "enemy_base_label must not duplicate the Wave indicator: %s" % txt)
+	assert(hud.wave_label.text.contains("Wave 1 / 40"), "Single Wave indicator must show Wave 1 / 40: %s" % hud.wave_label.text)
 	assert(txt.contains("Best: W"), "HUD must show Best Wave record: %s" % txt)
 	assert(txt.contains("Chrono-Citadel:"), "HUD must show Chrono-Citadel status: %s" % txt)
 	assert(not ba.can_ascend_citadel(), "Citadel Stage 1 ($1,500) cannot be bought early with $200 starting money")
@@ -1193,7 +1194,7 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	map.select_tower_unit(ll_t)
 	hud._refresh_all()
 	assert(hud.tower_ratings_label.text.contains("DPS"), "HUD must show live numeric DPS")
-	assert(hud.tower_status_label.text.contains("Kills"), "HUD must show live tower Kills telemetry")
+	assert(not hud.tower_status_label.text.contains("Kills"), "Live gameplay tower inspector must not show Kills clutter (moved to end screen)")
 	map.clear_all_enemies()
 	map.sell_tower(ll_t)
 
@@ -1693,29 +1694,25 @@ func _test_j_v2_btd5_evolution() -> void:
 	map.clear_all_projectiles()
 	map.sell_tower(camo_b)
 
-	# Next Wave Intel Card: auto-visible on BUILD, Wave 11 Cloaked warning, zero overlap w/ ZoomBar, combat peek W+1
+	# Next Wave Briefing: always visible in BUILD & combat, Vex tip for Wave 11 Cloaked, no duplicate wave number, Approx. Income label
 	hud.apply_responsive_layout(Vector2(1600.0, 720.0))
 	wm.state = WaveManager.State.BUILD
 	GameState.is_wave_active = false
 	GameState.mission.wave_number = 11
-	hud._wave_intel_hidden_for_wave = -1
 	hud._last_wave_intel_sig = ""
 	hud._refresh_wave_intel_card()
-	assert(hud.wave_intel_card != null and hud.wave_intel_card.visible, "NextWaveIntelCard must auto-show during BUILD phase")
+	assert(hud.wave_intel_card != null and hud.wave_intel_card.visible, "NextWaveIntelCard must stay visible during BUILD phase")
 	assert(hud.wave_intel_card.get_parent() == hud.get_node("RightPanel/Margin/VBox"), "NextWaveIntelCard must be docked inside Top-Right RightPanel (never floating over battlefield)")
 	assert(not hud.preview_body_label.visible, "Redundant plain-text PreviewBodyLabel must stay hidden when docked visual Wave Intel is mounted")
-	assert(hud.wave_intel_title_label.text.contains("CLOAKED") and hud.wave_intel_tip_label.text.contains("Range to Lv2"), "Wave 11 NextWaveIntelCard must clearly warn about Cloaked Stalkers & Range Lv2!")
+	assert(not hud.zoom_bar.visible, "Zoom buttons bar must stay hidden")
+	assert(hud.wave_intel_title_label.text.contains("CLOAKED") and not hud.wave_intel_title_label.text.contains("WAVE 11"), "Wave 11 NextWaveIntelCard must warn about Cloaked without repeating the wave number: %s" % hud.wave_intel_title_label.text)
+	assert(hud.wave_intel_bounty_label.text.begins_with("Approx. Income: $"), "Wave bounty must say Approx. Income: $X, got: %s" % hud.wave_intel_bounty_label.text)
+	assert(hud.wave_intel_tip_label.text.contains("Range to Lv 2"), "Wave 11 Vex tip must explain Range to Lv 2: %s" % hud.wave_intel_tip_label.text)
 	assert(hud.wave_intel_roster_box.get_child_count() >= 1, "NextWaveIntelCard must render visual enemy chips")
-	assert(not hud.wave_intel_card.get_global_rect().intersects(hud.zoom_bar.get_global_rect()), "Docked NextWaveIntelCard must NOT overlap floating ZoomControlsBar")
-	hud.wave_intel_hide_button.pressed.emit()
-	assert(not hud.wave_intel_card.visible, "Hide button must dismiss NextWaveIntelCard for current wave")
 	wm.state = WaveManager.State.FIGHTING
 	GameState.is_wave_active = true
 	hud._on_wave_state_changed(WaveManager.State.SPAWNING)
-	assert(not hud.wave_intel_card.visible, "NextWaveIntelCard must stay hidden during combat by default")
-	hud.wave_intel_button.pressed.emit()
-	assert(hud.wave_intel_card.visible and hud.wave_intel_title_label.text.contains("WAVE 12"), "Tapping TopBar WaveIntelButton in combat must peek ahead at Wave N+1 (W12), got: %s" % hud.wave_intel_title_label.text)
-	hud.wave_intel_hide_button.pressed.emit()
+	assert(hud.wave_intel_card.visible and hud.wave_intel_title_label.text.begins_with("UP NEXT") and not hud.wave_intel_title_label.text.contains("WAVE 12"), "NextWaveIntelCard must remain visible during combat showing UP NEXT without repeating the wave number, got: %s" % hud.wave_intel_title_label.text)
 
 	# Zoom & Startup Vex telemetry tracking
 	AnalyticsManager.record_guide_event("shown", "startup")

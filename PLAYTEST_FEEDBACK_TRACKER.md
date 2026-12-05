@@ -28,16 +28,16 @@ Master checklist for the new-player playtest recommendations (Telegram message #
 - [x] **Click Citadel -> inline Citadel & Time upgrades**: `GameMap.select_citadel()` + gold ring; HUD `citadel_panel_box` inside RightPanel scroll (3 Time Abilities + Ascension + Back).
 - [x] Verified: `test_step9` (40 waves + endless) PASSED, new `tests/test_playtest_part2.tscn` PASSED, `test_step3` / `test_step4` PASSED with updated constants (`test_step8` constants updated; its camo-label asserts get reworked in Part 4).
 
-## Part 3 — HUD De-Cluttering, Layout Fixes, Commander Brief & Base Lives [PENDING]
-- [ ] **Move cash (`$`) right beside the tower build bar** (`scripts/hud.gd`) so balance is always right next to tower & upgrade prices.
-- [ ] **Fix cut-off tower and upgrade buttons** (`scripts/hud.gd`, `scenes/hud.tscn` if applicable): audit minimum heights, padding, font sizes, and responsive layout across Desktop (`1280x720`) and Mobile viewports so zero buttons clip.
-- [ ] **Always-visible Next Wave Briefing with Info Guy speech bubble + "Approx. Income"** (`scripts/hud.gd`, `scripts/guide_portrait.gd`): keep Next Wave Briefing visible during both build and combat waves, embed the Commander/Info Guy portrait with a crisp speech bubble explaining the upcoming wave, and label the wave bounty as `Approx. Income: $X`.
-- [ ] **Consolidate duplicate Wave indicators down to 1** (`scripts/hud.gd`): remove redundant wave readouts so wave number appears in only ONE clear place.
-- [ ] **Remove `Wave X Cleared (b$120)` toast/banner** (`scripts/hud.gd`).
-- [ ] **Remove Zoom `+` / `-` / `1x` buttons** (`scripts/hud.gd`).
-- [ ] **Move Lives out of top HUD -> constant Lives badge beside the Citadel/Base on the map** (`scripts/hud.gd`, `scripts/map.gd`).
-- [ ] **Hide live tower damage/kills stats during gameplay** (`scripts/hud.gd`) while preserving and showcasing Tower Stats on the End-of-Game Victory/Defeat summary.
-- [ ] Verify headless tests + live screenshot check and commit.
+## Part 3 — HUD De-Cluttering, Layout Fixes, Commander Brief & Base Lives [DONE]
+- [x] **Move cash (`$`) right beside the tower build bar** (`scripts/hud.gd`): gold `Cash: $X` badge docked directly above the RightPanel build/upgrade scroll with refinery income rate; distant TopBar `MoneyLabel` hidden.
+- [x] **Fix cut-off tower and upgrade buttons** (`scripts/hud.gd`, `scripts/ui_icons.gd`): 2-column compact tower grid across all viewports with 24px icons, tightened wave brief + hover panel heights, and compact inline Citadel panel so zero buttons clip in Build, Tower, or Citadel views.
+- [x] **Always-visible Next Wave Briefing with Info Guy speech bubble + "Approx. Income"** (`scripts/hud.gd`): always visible in build and active waves, Commander Vex portrait + speech bubble with one short humanized tip, `Approx. Income: $X` bounty label, and no redundant `FIELD NOTE` block.
+- [x] **Consolidate duplicate Wave indicators down to 1** (`scripts/hud.gd`): only TopBar `WaveLabel` displays the wave number (`Best: W0 | Chrono-Citadel: Base` + `NEXT WAVE BRIEFING` / `UP NEXT` without wave numbers).
+- [x] **Remove `Wave X Cleared (b$120)` toast/banner** (`scripts/hud.gd`, `scripts/wave_manager.gd`): `wave_summary_label` stays hidden and clear summary is no longer logged to the event feed.
+- [x] **Remove Zoom `+` / `-` / `1x` buttons** (`scripts/hud.gd`): `zoom_bar` stays permanently hidden while pinch & scroll-wheel zoom keep working.
+- [x] **Move Lives out of top HUD -> constant Lives badge beside the Citadel/Base on the map** (`scripts/hud.gd`, `scripts/map.gd`): `TopStatusLabel` hidden; high-contrast vector heart + `20 / 20` pill drawn permanently below the Citadel on all 5 maps (green -> amber -> red).
+- [x] **Hide live tower damage/kills stats during gameplay; showcase on End Screen** (`scripts/hud.gd`): removed live `Dmg`/`Kills`/`Slowed` from `tower_status_label`, replaced `[CAMO]` with `Detects Cloaked`, and added `TOP TOWERS (Damage & Kills)` MVP breakdown to `_on_mission_ended`.
+- [x] Verified: `test_step8` PASSED, `test_step9` (40 waves + endless) PASSED, `test_playtest_part2` PASSED, and rendered `qa_capture` screenshots checked visually with zero clipped buttons.
 
 ## Part 4 — Visual Combinations Book, Clickable Damage/Defense Icons & Humanized Copy [PENDING]
 - [ ] **Move Combinations button into Menu with a Book icon; rename all "Recipes" -> "Combinations"** (`scripts/hud.gd`, `scripts/ui_icons.gd`).

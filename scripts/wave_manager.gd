@@ -283,7 +283,6 @@ func _complete_current_wave() -> void:
 			bonus_bits.append("+$%d mint" % mint_part)
 		summary += " [" + ", ".join(bonus_bits) + "]"
 	wave_summary_updated.emit(summary)
-	GameState.event_logged.emit(summary)
 	GameState.wave_cleared.emit(wave_num)
 
 	_last_cleared_wave = wave_num
