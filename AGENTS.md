@@ -177,7 +177,7 @@ $godot = 'C:\Users\toxic\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-st
 
 ## 8. Open items (as of 2026-12-04)
 
-- **Playtest feedback pass:** Parts 1-2 are done (commit `c0489eb`). Part 3 (HUD cleanup, always-on Vex briefing, cash badge, lives at the Citadel) is **half done and uncommitted** in `scripts/hud.gd`. Parts 4-5 haven't started. See `PLAYTEST_FEEDBACK_TRACKER.md`.
+- **Playtest feedback pass:** **DONE** (Parts 1–5 complete, visually verified across Desktop/Wide/Portrait, and `test_step0`–`test_step9` + `test_playtest_part2` passing). See `PLAYTEST_FEEDBACK_TRACKER.md`.
 - **Towers #25-#28:** raw sheets for `mortar_relay`, `laser_slow`, `laser_railgun` and `laser_annihilator` were generated but not assembled. They're in `C:\Users\toxic\.gemini\antigravity\brain\254c56da-5d02-447c-8138-d0e6a35936bb\` (`*_anim_sheet_*.jpg`, `*_upgrades_sheet_*.jpg`).
 - **Background music:** the owner asked another AI to rework 3 stackable BGM stems to be less punchy. Check with the owner before replacing audio.
 - **Before public release:** the owner deferred a security cleanup until before publishing the game. Run the Supabase security advisors and lock down access to `timedefense_runs` before anything goes public.

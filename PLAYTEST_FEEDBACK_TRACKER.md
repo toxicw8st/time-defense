@@ -46,7 +46,7 @@ Master checklist for the new-player playtest recommendations (Telegram message #
 - [x] **Scrub upgrade & HUD copy using `humanizer` skill** (`data/balance.gd`, `scripts/hud.gd`): removed `"Instant"`/`"instantly"`, stripped percentage soup from tower/upgrade/ability/evolution descriptions & buttons, replaced `[CAMO]`/`+CAMO!`/`Camo@L2` with Eye icon + `"Detects Cloaked"` / `"+Detects Cloaked"` / `"Cloak Lv 2"`, and humanized guide/help copy.
 - [x] Verified: `test_step8` PASSED (with updated Cloaked wording assertions) and rendered `qa_capture` screenshots confirmed crisp visual Combinations cards, Menu Book button, and TypeGuidePopover.
 
-## Part 5 — Live Rendered Visual QA, Full Regression Suite & Final Push [PENDING]
-- [ ] Capture and visually inspect live rendered `main.tscn` screenshots (Desktop `1280x720` + narrow/mobile check) covering: build bar + cash placement, zero cut-off buttons, always-on Commander wave brief bubble, constant base lives badge, Citadel click inspector, clickable damage/defense popover, and Menu -> Combinations book.
-- [ ] Run `res://tests/test_step9.tscn` (and any affected step tests `test_step0..8`) confirming full pass.
-- [ ] Update this tracker to 100% DONE and push clean commits.
+## Part 5 — Live Rendered Visual QA, Full Regression Suite & Final Push [DONE]
+- [x] Captured and visually inspected live rendered `main.tscn` screenshots across Desktop (`1280x720`), Wide Phone Landscape (`1608x720`), and Portrait Phone (`720x1600`) covering: build grid + cash badge, zero cut-off buttons, always-on Commander Vex wave brief with `Approx. Income`, constant base lives pill, Citadel inline upgrades, clickable Damage/Defense type popover, and Menu -> visual Combinations book; fixed Portrait icon/font scaling and immediate briefing restore on modal close.
+- [x] Full regression suite passed 100%: `test_step0`..`test_step9` + `test_playtest_part2` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`, `ALL_OVERHAUL_SELF_TESTS_PASSED`, `PLAYTEST_PART2_PASSED`).
+- [x] All 5 parts checked off, committed cleanly, and pushed to `master`.

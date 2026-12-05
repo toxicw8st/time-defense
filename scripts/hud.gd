@@ -2006,13 +2006,13 @@ func _create_type_icon_button(type_key: String, icon_px: int = 20, show_label: b
 	var btn := Button.new()
 	btn.name = "TypeIconBtn_" + type_key
 	btn.icon = UIIcons.create_icon(type_key)
-	btn.expand_icon = true
+	btn.expand_icon = not show_label
 	btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if show_label else HORIZONTAL_ALIGNMENT_CENTER
 	btn.text = (" " + short_lbl) if show_label else ""
 	btn.tooltip_text = "%s — click for matchup guide" % str(info.get("title", short_lbl))
 	if show_label:
-		btn.custom_minimum_size = Vector2(float(icon_px) + 56.0, float(icon_px) + 6.0)
-		btn.add_theme_font_size_override("font_size", 10)
+		btn.custom_minimum_size = Vector2(0.0, float(icon_px) + 8.0)
+		btn.add_theme_font_size_override("font_size", 11)
 	else:
 		btn.custom_minimum_size = Vector2(float(icon_px) + 4.0, float(icon_px) + 4.0)
 	var sb_n := UIIcons.make_button_style(Color(0.08, 0.12, 0.20, 0.95), accent.darkened(0.15), 2)
@@ -5694,6 +5694,22 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	if citadel_panel_close_btn != null:
 		citadel_panel_close_btn.custom_minimum_size.y = 68.0 if is_port else (34.0 if is_wide else 24.0)
 		citadel_panel_close_btn.add_theme_font_size_override("font_size", shop_btn_fs)
+	if citadel_panel_header != null:
+		citadel_panel_header.add_theme_font_size_override("font_size", 24 if is_port else (14 if is_wide else 12))
+	if citadel_panel_status != null:
+		citadel_panel_status.add_theme_font_size_override("font_size", 19 if is_port else (12 if is_wide else 10))
+	if build_type_legend_box != null:
+		var leg_sz: float = 52.0 if is_port else (30.0 if is_wide else 24.0)
+		build_type_legend_box.add_theme_constant_override("separation", 10 if is_port else (5 if is_wide else 3))
+		for ch in build_type_legend_box.get_children():
+			if ch is Button:
+				(ch as Button).custom_minimum_size = Vector2(leg_sz, leg_sz)
+	if tower_dmg_type_btn != null:
+		var th_sz: float = 40.0 if is_port else (26.0 if is_wide else 22.0)
+		tower_dmg_type_btn.custom_minimum_size = Vector2(th_sz, th_sz)
+	if tower_cloak_eye_btn != null:
+		var te_sz: float = 40.0 if is_port else (26.0 if is_wide else 22.0)
+		tower_cloak_eye_btn.custom_minimum_size = Vector2(te_sz, te_sz)
 	if rp_cash_label != null:
 		rp_cash_label.add_theme_font_size_override("font_size", 24 if is_port else (16 if is_wide else 14))
 	if rp_cash_income_label != null:
