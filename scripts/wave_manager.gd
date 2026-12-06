@@ -137,11 +137,44 @@ func can_call_next_wave_early() -> bool:
 	return true
 
 
+func get_wave_expected_bounty(wave_num: int) -> int:
+	var stats: Dictionary = WavesData.compute_wave_stats(wave_num, GameState.get_enemy_hp_multiplier())
+	return int(round(float(stats["b_dollars"]) * GameState.get_enemy_bounty_multiplier(wave_num)))
+
+
+func get_wave_completion_award(wave_num: int) -> int:
+	var base_mult: float = GameState.get_enemy_bounty_multiplier(wave_num)
+	var kill_mult: float = GameState.get_enemy_kill_bounty_multiplier(wave_num)
+	var counts: Dictionary = WavesData.get_wave_counts_by_type(wave_num)
+	var full_kill_sum: int = 0
+	var reduced_kill_sum: int = 0
+	for utype in counts.keys():
+		var cnt: int = int(counts[utype])
+		if cnt <= 0:
+			continue
+		var key: String = GameState.normalize_enemy_type(str(utype))
+		if not Balance.ENEMIES.has(key):
+			continue
+		var raw_b: float = float(Balance.ENEMIES[key]["money_on_kill"])
+		full_kill_sum += cnt * maxi(1, int(round(raw_b * base_mult)))
+		reduced_kill_sum += cnt * maxi(1, int(round(raw_b * kill_mult)))
+	var pct_share: int = maxi(0, int(round(float(get_wave_expected_bounty(wave_num)) * Balance.WAVE_CLEAR_BOUNTY_SHARE)))
+	var rounding_reconciled: int = maxi(0, full_kill_sum - reduced_kill_sum)
+	return maxi(pct_share, rounding_reconciled)
+
+
+func get_wave_total_income(wave_num: int) -> int:
+	var base_b: int = get_wave_expected_bounty(wave_num)
+	var stipend: int = (Balance.POST_W10_WAVE_STIPEND_BASE + Balance.POST_W10_WAVE_STIPEND_PER_WAVE * wave_num) if wave_num >= 11 else 0
+	return base_b + stipend
+
+
 func get_early_call_bonus() -> int:
 	if not can_call_next_wave_early():
 		return 0
-	var active_cnt: int = map_ref.get_active_enemies().size() if map_ref != null else 0
-	return clampi(5 + active_cnt * 2 + int(GameState.mission.wave_number / 3), 5, 35)
+	var next_wave: int = GameState.mission.wave_number + 1
+	var wave_income: int = get_wave_total_income(next_wave)
+	return maxi(5, int(round(float(wave_income) * Balance.EARLY_CALL_INCOME_PCT)))
 
 
 func call_next_wave_early() -> bool:
@@ -149,12 +182,24 @@ func call_next_wave_early() -> bool:
 		return false
 	var bonus: int = get_early_call_bonus()
 	var prev_w: int = GameState.mission.wave_number
-	GameState.mission.cleared_waves[prev_w] = true
+	var clear_award: int = 0
+	if not GameState.mission.cleared_waves.get(prev_w, false):
+		GameState.mission.cleared_waves[prev_w] = true
+		GameState.record_best_wave(GameState.selected_map_level, prev_w)
+		clear_award = get_wave_completion_award(prev_w)
+		clear_award += Balance.WAVE_CLEAR_BONUS_BASE + Balance.WAVE_CLEAR_BONUS_PER_WAVE * prev_w
+		if prev_w >= 11:
+			clear_award += Balance.POST_W10_WAVE_STIPEND_BASE + Balance.POST_W10_WAVE_STIPEND_PER_WAVE * prev_w
+		var eco_sac: int = int(GameState.mission.citadel_sacrifices.get("economy", 0))
+		if eco_sac > 0:
+			clear_award += 700 if eco_sac >= 2 else 350
 	GameState.mission.stats["waves_completed"] += 1
-	GameState.add_money(bonus, true)
+	GameState.add_money(clear_award + bonus, true)
 	if AnalyticsManager != null:
 		AnalyticsManager.record_early_wave_call(prev_w + 1, bonus)
-	GameState.event_logged.emit("EARLY WAVE CALL (+$%d bonus)! Launching Wave %d!" % [bonus, prev_w + 1])
+	if map_ref != null and (clear_award + bonus) > 0:
+		map_ref.spawn_floater(map_ref.active_player_base_pos + Vector2(-64.0, -44.0), "+$%d EARLY CALL" % (clear_award + bonus), Color(1.0, 0.90, 0.36))
+	GameState.event_logged.emit("Early wave call (+$%d bonus, +$%d clear award). Wave %d incoming." % [bonus, clear_award, prev_w + 1])
 	GameState.wave_cleared.emit(prev_w)
 	GameState.mission.wave_number = prev_w + 1
 	_begin_wave_internal(GameState.mission.wave_number, false)
@@ -222,6 +267,7 @@ func _complete_current_wave() -> void:
 	var wave_num: int = GameState.mission.wave_number
 	var stats: Dictionary = WavesData.compute_wave_stats(wave_num, GameState.get_enemy_hp_multiplier())
 	var bonus: int = 0
+	var clear_award_part: int = 0
 	var stipend_part: int = 0
 	var clean_part: int = 0
 	var interest_part: int = 0
@@ -229,7 +275,8 @@ func _complete_current_wave() -> void:
 	if not GameState.mission.cleared_waves.get(wave_num, false):
 		GameState.mission.cleared_waves[wave_num] = true
 		GameState.record_best_wave(GameState.selected_map_level, wave_num)
-		bonus = Balance.WAVE_CLEAR_BONUS_BASE + Balance.WAVE_CLEAR_BONUS_PER_WAVE * wave_num
+		clear_award_part = get_wave_completion_award(wave_num)
+		bonus = clear_award_part + Balance.WAVE_CLEAR_BONUS_BASE + Balance.WAVE_CLEAR_BONUS_PER_WAVE * wave_num
 		# Wave 11+ BTD5 wave-clear stipend (W1-10 remain exact $0!)
 		if wave_num >= 11:
 			stipend_part = Balance.POST_W10_WAVE_STIPEND_BASE + Balance.POST_W10_WAVE_STIPEND_PER_WAVE * wave_num
@@ -255,6 +302,8 @@ func _complete_current_wave() -> void:
 				bonus += interest_part
 		if bonus > 0:
 			GameState.add_money(bonus, true)
+			if map_ref != null:
+				map_ref.spawn_floater(map_ref.active_player_base_pos + Vector2(-58.0, -34.0), "+$%d WAVE CLEAR" % bonus, Color(1.0, 0.90, 0.36))
 		if GameState.is_endless_mode and Balance.ENDLESS_MILESTONES.has(wave_num) and not GameState.is_sandbox_mode:
 			var ms: Dictionary = GameState.award_endless_milestone(wave_num)
 			if not ms.is_empty():
@@ -271,10 +320,10 @@ func _complete_current_wave() -> void:
 		GameState.economy_changed.emit()
 
 	var summary: String = "Wave %d cleared! (b$%d)" % [wave_num, stats["b_dollars"]]
-	if interest_part > 0 or stipend_part > 0 or clean_part > 0 or mint_part > 0:
+	if clear_award_part > 0 or interest_part > 0 or stipend_part > 0 or clean_part > 0 or mint_part > 0:
 		var bonus_bits: PackedStringArray = []
-		if stipend_part > 0:
-			bonus_bits.append("+$%d clear" % stipend_part)
+		if clear_award_part + stipend_part > 0:
+			bonus_bits.append("+$%d clear" % (clear_award_part + stipend_part))
 		if clean_part > 0:
 			bonus_bits.append("+$%d clean" % clean_part)
 		if interest_part > 0:

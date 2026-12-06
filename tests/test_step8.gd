@@ -1225,17 +1225,25 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	hud.recipes_overlay.visible = false
 	map.clear_all_enemies()
 
-	# 4f) Early-Call Next Wave bonus + Hive Retaliation + Endless Mode
+	# 4f) Early-Call Next Wave bonus (scales ~10% of incoming wave income + pays wave clear award) + Hive Retaliation + Endless Mode
 	GameState.mission.wave_number = 3
 	wm.state = WaveManager.State.FIGHTING
 	GameState.is_wave_active = true
 	var ec_e: EnemyUnit = map.spawn_enemy("crawler", 3)
 	assert(wm.can_call_next_wave_early(), "Early-Call must be allowed during FIGHTING with active wave < max")
 	var money_before_ec: int = GameState.mission.economy["money"]
+	var expected_clear_award: int = wm.get_wave_completion_award(3)
 	var expected_bonus: int = wm.get_early_call_bonus()
+	var w4_income: int = wm.get_wave_total_income(4)
+	assert(expected_bonus == maxi(5, int(round(float(w4_income) * Balance.EARLY_CALL_INCOME_PCT))), "Early-Call bonus must equal ~10%% of next wave income (%d vs 10%% of %d)" % [expected_bonus, w4_income])
 	var ec_ok: bool = wm.call_next_wave_early()
-	assert(ec_ok and expected_bonus >= 5 and GameState.mission.economy["money"] == money_before_ec + expected_bonus, "Early-Call must grant immediate cash bonus")
+	assert(ec_ok and expected_bonus >= 5 and GameState.mission.economy["money"] == money_before_ec + expected_clear_award + expected_bonus, "Early-Call must grant wave clear award + scaling early bonus")
 	assert(GameState.mission.wave_number == 4, "Early-Call must advance to Wave 4")
+	# Confirm early-call scales higher on Wave 20 than Wave 4
+	GameState.mission.wave_number = 19
+	wm.state = WaveManager.State.FIGHTING
+	assert(wm.get_early_call_bonus() > expected_bonus, "Late-wave early-call bonus must scale above early waves")
+	GameState.mission.wave_number = 4
 	var before_retal: int = map.get_active_enemies().size()
 	map.trigger_hive_retaliation(330, 4)
 	assert(map.get_active_enemies().size() >= before_retal + 4, "Hive Retaliation must spawn enraged counter-squad")

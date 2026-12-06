@@ -2695,7 +2695,7 @@ func _refresh_wave_intel_card() -> void:
 	wave_intel_title_label.add_theme_color_override("font_color", title_col)
 	wave_intel_title_label.add_theme_font_size_override("font_size", 18 if is_port else (12 if is_wide else 10))
 
-	var est_bounty: int = int(round(float(preview.get("b_dollars", 0)) * GameState.get_enemy_bounty_multiplier()))
+	var est_bounty: int = wave_manager_ref.get_wave_total_income(target_w) if (wave_manager_ref != null and wave_manager_ref.has_method("get_wave_total_income")) else int(round(float(preview.get("b_dollars", 0)) * GameState.get_enemy_bounty_multiplier(target_w)))
 	wave_intel_bounty_label.text = "Approx. Income: $%d" % est_bounty
 	wave_intel_bounty_label.add_theme_font_size_override("font_size", 17 if is_port else (11 if is_wide else 10))
 

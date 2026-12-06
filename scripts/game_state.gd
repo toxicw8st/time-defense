@@ -603,11 +603,11 @@ func get_enemy_speed_multiplier() -> float:
 	return float(get_difficulty_cfg().get("speed_mult", 1.0))
 
 
-func get_enemy_bounty_multiplier() -> float:
+func get_enemy_bounty_multiplier(wave_override: int = -1) -> float:
 	var diff_mult: float = float(get_difficulty_cfg().get("bounty_mult", 1.0))
 	var lvl_mult: float = 1.0 + float(get_level_cfg().get("bounty_bonus", 0.0))
 	# BTD5-style kill-bounty brackets: exact 1.0x W1-15, then steep drop W16+ so Refinery Tech / Banks fund Apex T5!
-	var wave_n: int = mission.wave_number if mission != null else 1
+	var wave_n: int = wave_override if wave_override >= 1 else (mission.wave_number if mission != null else 1)
 	var bracket_mult: float = 1.0
 	if wave_n >= 36:
 		bracket_mult = 0.28
@@ -616,6 +616,10 @@ func get_enemy_bounty_multiplier() -> float:
 	elif wave_n >= 16:
 		bracket_mult = 0.70
 	return diff_mult * lvl_mult * bracket_mult
+
+
+func get_enemy_kill_bounty_multiplier(wave_override: int = -1) -> float:
+	return get_enemy_bounty_multiplier(wave_override) * Balance.KILL_BOUNTY_SHARE
 
 
 func get_refinery_tier() -> int:

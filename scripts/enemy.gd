@@ -101,7 +101,7 @@ func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node
 	if enemy_type == "blitzer":
 		base_speed *= (1.0 + float(GameState.get_level_cfg().get("blitzer_speed_bonus", 0.0)))
 	leak_cost = int(cfg["leak_cost"])
-	money_on_kill = maxi(1, int(round(float(cfg["money_on_kill"]) * GameState.get_enemy_bounty_multiplier())))
+	money_on_kill = maxi(1, int(round(float(cfg["money_on_kill"]) * GameState.get_enemy_kill_bounty_multiplier(p_wave))))
 	research_on_kill = int(cfg["research_on_kill"])
 	armour_label = str(cfg.get("armour_label", "Standard"))
 	armour_tags = cfg.get("armour_tags", ["Standard"]).duplicate()

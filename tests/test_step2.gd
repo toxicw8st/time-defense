@@ -52,9 +52,10 @@ func _ready() -> void:
 				else:
 					e.advance_along_path(dt)
 		var stats: Dictionary = WavesData.compute_wave_stats(w, 1.0)
-		assert(bounty_in_wave == int(stats["b_dollars"]), "Wave %d b$ mismatch: %d vs %d" % [w, bounty_in_wave, int(stats["b_dollars"])])
-		expected_money += bounty_in_wave
-		assert(GameState.mission.economy["money"] == expected_money, "Wave %d money mismatch" % w)
+		var clear_award: int = wm.get_wave_completion_award(w)
+		assert(bounty_in_wave < int(stats["b_dollars"]) and clear_award > 0, "Wave %d must split 80%% kill bounty (%d) + 20%% wave clear award (%d)" % [w, bounty_in_wave, clear_award])
+		expected_money += bounty_in_wave + clear_award
+		assert(GameState.mission.economy["money"] == expected_money, "Wave %d money mismatch: got %d expected %d" % [w, GameState.mission.economy["money"], expected_money])
 
 	assert(GameState.mission.wave_number == 4, "Should reach Wave 4 after clearing 1-3")
 

@@ -1858,8 +1858,11 @@ const REFINERY_TIERS: Dictionary = {
 	},
 }
 
-const WAVE_CLEAR_BONUS_BASE: int = 0 # W1-10 remain $0 to preserve locked W1-10 algorithm
+const WAVE_CLEAR_BONUS_BASE: int = 0 # Flat base bonus (W1-10 use 20% bounty completion award below)
 const WAVE_CLEAR_BONUS_PER_WAVE: int = 0
+const KILL_BOUNTY_SHARE: float = 0.80 # 80% of wave bounty drops per alien kill (-20% from base)
+const WAVE_CLEAR_BOUNTY_SHARE: float = 0.20 # Remaining 20% paid as a lump-sum Wave Completion Award
+const EARLY_CALL_INCOME_PCT: float = 0.10 # Starting next wave early awards +10% of that wave's income
 const POST_W10_WAVE_STIPEND_BASE: int = 40 # First-clear stipend for Waves 11+: $40 + wave * $6
 const POST_W10_WAVE_STIPEND_PER_WAVE: int = 6
 

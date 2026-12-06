@@ -11,12 +11,12 @@ Master checklist for the Telegram #194–#196 feedback and creator rulings locke
 - [x] Record deferred backlog notes in `DECISIONS.md` (map redraw/space usage, icon polish pass, larger tower pad spacing to stop overlap).
 - [x] Create this master tracker (`UI_SAVES_CITADEL_OVERHAUL_TRACKER.md`).
 
-## Part 2 — Wave Economy Rebalance (20% Bounty Shift + 10% Scaling Early-Call) [PENDING]
-- [ ] Add centralized economy constants in `data/balance.gd` (`KILL_BOUNTY_SHARE = 0.80`, `WAVE_CLEAR_BOUNTY_SHARE = 0.20`, `EARLY_CALL_INCOME_PCT = 0.10`).
-- [ ] Reduce per-alien kill bounty by 20% and pay that 20% out as a Wave Completion Award on wave clear (and properly on early wave call so total wave income stays balanced).
-- [ ] Scale `WaveManager.get_early_call_bonus()` to ~10% of the wave's expected income instead of the old `$5-$35` cap.
-- [ ] Update Next Wave Briefing "Approx. Income" display if needed to show total expected wave income cleanly.
-- [ ] Verify with `test_step2`, `test_step8`, `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`) and update affected wave-economy test assertions.
+## Part 2 — Wave Economy Rebalance (20% Bounty Shift + 10% Scaling Early-Call) [DONE]
+- [x] Add centralized economy constants in `data/balance.gd` (`KILL_BOUNTY_SHARE = 0.80`, `WAVE_CLEAR_BOUNTY_SHARE = 0.20`, `EARLY_CALL_INCOME_PCT = 0.10`).
+- [x] Reduce per-alien kill bounty by 20% and pay that 20% out as a Wave Completion Award on wave clear (reconciled against per-unit rounding and also paid on early wave call so total wave income stays balanced).
+- [x] Scale `WaveManager.get_early_call_bonus()` to ~10% of the incoming wave's total income instead of the old `$5-$35` cap.
+- [x] Update Next Wave Briefing "Approx. Income" display to show total expected wave income cleanly.
+- [x] Verify with `test_step2`, `test_step8`, `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`) and update affected wave-economy test assertions.
 
 ## Part 3 — Citadel Upgrades Rework (Option C: Tower-Style Side Panel, Base Turret Add, Paid Modules) [PENDING]
 - [ ] Remove the bottom-bar Citadel button (`ChargeButton`) and stop launching the full-screen `CitadelCommandOverlay` Sacrifice modal. Clicking the Citadel building on the map opens its upgrades in the right-hand panel.
