@@ -269,6 +269,9 @@ var _current_guide_beat: String = ""
 var _guide_paused_game: bool = false
 
 var auto_wave_button: Button = null
+var speed_cycle_button: Button = null
+var top_recipes_button: Button = null
+var bottom_spacer: Control = null
 var build_buttons_grid: GridContainer = null
 var tower_buttons_grid: GridContainer = null
 var bottom_actions_grid: GridContainer = null
@@ -482,7 +485,16 @@ func _apply_release_ui_visibility() -> void:
 	if start_download_button != null:
 		start_download_button.visible = show_web_dl and not is_android
 	if fullscreen_button != null:
-		fullscreen_button.visible = not is_android
+		fullscreen_button.visible = false # Removed per v3.2 layout streamline
+	if level_picker_button != null:
+		level_picker_button.visible = false # Research Lab & Level Select moved outside of levels
+	if research_label != null:
+		research_label.visible = false # Research removed from in-wave view
+	if enemy_base_bar != null:
+		enemy_base_bar.visible = false # Top red progress bar removed
+	var top_row1 := get_node_or_null("TopBar/VBox/Row1") as Control
+	if top_row1 != null:
+		top_row1.visible = false
 
 
 func handle_back_request() -> bool:
@@ -3160,27 +3172,27 @@ func _build_citadel_overlay_ui() -> void:
 
 		citadel_panel_abilities_grid = GridContainer.new()
 		citadel_panel_abilities_grid.name = "CitadelAbilitiesGrid"
-		citadel_panel_abilities_grid.columns = 3
+		citadel_panel_abilities_grid.columns = 1
 		citadel_panel_abilities_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		citadel_panel_abilities_grid.add_theme_constant_override("h_separation", 4)
-		citadel_panel_abilities_grid.add_theme_constant_override("v_separation", 3)
+		citadel_panel_abilities_grid.add_theme_constant_override("v_separation", 4)
 		citadel_panel_box.add_child(citadel_panel_abilities_grid)
 
 		for ak in ["pause", "haste", "rewind"]:
 			var ab_btn := Button.new()
 			ab_btn.name = "CitadelInlineAbility_" + ak
 			ab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			ab_btn.custom_minimum_size = Vector2(0.0, 30.0)
+			ab_btn.custom_minimum_size = Vector2(0.0, 28.0)
 			ab_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			ab_btn.clip_text = true
-			ab_btn.add_theme_font_size_override("font_size", 9)
+			ab_btn.clip_text = false
+			ab_btn.add_theme_font_size_override("font_size", 10)
 			var ak_copy: String = ak
 			ab_btn.pressed.connect(func() -> void:
 				if time_powers_ref != null and time_powers_ref.upgrade_ability(ak_copy):
 					_refresh_all()
 			)
 			var acc: Color = Color(0.45, 0.86, 1.0) if ak == "pause" else (Color(0.38, 0.96, 0.72) if ak == "haste" else Color(0.84, 0.56, 1.0))
-			var ic_kind: String = "slow" if ak == "pause" else ("fire_rate" if ak == "haste" else "manipulator")
+			var ic_kind: String = "time_freeze" if ak == "pause" else ("time_overclock" if ak == "haste" else "time_rewind")
 			_init_styled_button(ab_btn, UIIcons.create_icon(ic_kind), acc)
 			citadel_panel_abilities_grid.add_child(ab_btn)
 			citadel_panel_ability_btns[ak] = ab_btn
@@ -3266,17 +3278,16 @@ func _refresh_citadel_inline_panel(money: int) -> void:
 			mbtn.modulate = Color(0.84, 1.0, 0.88) if can_m else Color(0.96, 0.72, 0.70)
 			_set_button_description(mbtn, "%s Lv %d ($%d): %s" % [str(mcfg["name"]), mlvl + 1, mcost, str(mcfg["desc"])])
 
-	var short_ab := {"pause": "Freeze", "haste": "Haste", "rewind": "Rewind"}
 	for ak in ["pause", "haste", "rewind"]:
 		var btn: Button = citadel_panel_ability_btns.get(ak, null)
 		if btn == null:
 			continue
 		var ab: Dictionary = Balance.TIME_ABILITIES[ak]
 		var cur_t: int = GameState.get_ability_level(ak)
-		var albl: String = str(short_ab.get(ak, ab["name"]))
+		var albl: String = str(ab["name"])
 		if cur_t >= Balance.TIME_ABILITY_MAX_TIER:
 			var cur_cfg: Dictionary = Balance.get_time_ability_tier_cfg(ak, cur_t)
-			btn.text = "%s MAX" % albl
+			btn.text = "%s [MAX T5]" % albl
 			btn.disabled = true
 			btn.modulate = Color(0.60, 0.96, 0.78)
 			_set_button_description(btn, "%s MAX: %s" % [str(cur_cfg["title"]), str(cur_cfg["desc"])])
@@ -3284,9 +3295,9 @@ func _refresh_citadel_inline_panel(money: int) -> void:
 			var nxt_cfg: Dictionary = Balance.get_time_ability_tier_cfg(ak, cur_t + 1)
 			var ucost: int = int(nxt_cfg["upgrade_cost"])
 			var can_u: bool = time_powers_ref != null and time_powers_ref.can_upgrade_ability(ak)
-			btn.text = "%s T%d %s" % [albl, cur_t + 1, _fmt_cash_short(ucost)]
+			btn.text = "%s T%d->T%d ($%d)" % [albl, cur_t, cur_t + 1, ucost]
 			btn.disabled = not can_u
-			btn.modulate = Color(0.70, 1.0, 0.86) if can_u else Color(0.95, 0.72, 0.72)
+			btn.modulate = Color(0.76, 1.0, 0.88) if can_u else Color(0.95, 0.72, 0.72)
 			_set_button_description(btn, "%s T%d ($%d): %s" % [str(nxt_cfg["title"]), cur_t + 1, ucost, str(nxt_cfg["desc"])])
 
 
@@ -3596,11 +3607,11 @@ func _setup_responsive_grids() -> void:
 						AnalyticsManager.record_ui_scroll()
 			)
 
-	# 1) Build shop 1-col (desktop/landscape) <-> 2-col touch grid (portrait)
+	# 1) Build shop 2-col weapons grid (7 base towers + Build Refinery in slot #8!)
 	if build_menu_box != null and build_buttons_grid == null:
 		build_buttons_grid = GridContainer.new()
 		build_buttons_grid.name = "BuildButtonsGrid"
-		build_buttons_grid.columns = 1
+		build_buttons_grid.columns = 2
 		build_buttons_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		build_buttons_grid.add_theme_constant_override("h_separation", 6)
 		build_buttons_grid.add_theme_constant_override("v_separation", 4)
@@ -3613,16 +3624,32 @@ func _setup_responsive_grids() -> void:
 			if b != null and b.get_parent() != null:
 				b.reparent(build_buttons_grid)
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		# Slot #8 in the 2x4 shop grid: 5 clickable Damage Type icon buttons (opens visual matchup popover!)
+		# Slot #8 in the 2x4 shop grid: Build Refinery right alongside the weapons!
+		if refinery_button != null and refinery_button.get_parent() != null:
+			refinery_button.reparent(build_buttons_grid)
+			refinery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			refinery_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			refinery_button.clip_text = true
+		# Compact clickable Damage Type icon legend neatly below the weapons grid
 		build_type_legend_box = HBoxContainer.new()
 		build_type_legend_box.name = "BuildDamageTypeLegend"
 		build_type_legend_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		build_type_legend_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		build_type_legend_box.alignment = BoxContainer.ALIGNMENT_CENTER
-		build_type_legend_box.add_theme_constant_override("separation", 3)
+		build_type_legend_box.add_theme_constant_override("separation", 4)
+		var leg_lbl := Label.new()
+		leg_lbl.name = "DamageLegendHint"
+		leg_lbl.text = "Types:"
+		leg_lbl.add_theme_font_size_override("font_size", 10)
+		leg_lbl.add_theme_color_override("font_color", Color(0.68, 0.80, 0.94))
+		build_type_legend_box.add_child(leg_lbl)
 		for dk in ["dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support"]:
 			build_type_legend_box.add_child(_create_type_icon_button(dk, 20, false))
-		build_buttons_grid.add_child(build_type_legend_box)
+		build_menu_box.add_child(build_type_legend_box)
+		# Mount Refinery Tech button right inside BuildMenuBox (visible only once >=1 Refinery is owned!)
+		if refinery_tech_button != null and refinery_tech_button.get_parent() != null:
+			refinery_tech_button.reparent(build_menu_box)
+			refinery_tech_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	# 2) Selected tower header row (name + clickable Damage Type icon + Eye Cloak icon) & actions grid
 	if tower_panel_box != null and tower_header_row == null and tower_header_label != null:
@@ -3687,26 +3714,36 @@ func _setup_responsive_grids() -> void:
 		combine_partner_box.add_theme_constant_override("separation", 5)
 		tower_panel_box.add_child(combine_partner_box)
 
-	# 3) Bottom bar actions 6-col (1 row desktop/landscape) <-> 3-col (2 chunky rows portrait)
+	# 3) Bottom bar actions: 3 compact Time Ability icon buttons + spacer + Start Wave (Refinery moved to Build Menu, Citadel clicked on map!)
 	var bot_vbox := get_node_or_null("BottomBar/VBox") as VBoxContainer
 	var old_row2 := get_node_or_null("BottomBar/VBox/Row2") as HBoxContainer
 	if bot_vbox != null and old_row2 != null and bottom_actions_grid == null:
 		bottom_actions_grid = GridContainer.new()
 		bottom_actions_grid.name = "BottomActionsGrid"
-		bottom_actions_grid.columns = 6
+		bottom_actions_grid.columns = 5
 		bottom_actions_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bottom_actions_grid.add_theme_constant_override("h_separation", 8)
-		bottom_actions_grid.add_theme_constant_override("v_separation", 8)
+		bottom_actions_grid.add_theme_constant_override("v_separation", 6)
 		bot_vbox.add_child(bottom_actions_grid)
 		bot_vbox.move_child(bottom_actions_grid, old_row2.get_index())
-		for b in [rewind_button, pause_button, haste_button, refinery_button, charge_button, start_wave_button]:
+		for b in [rewind_button, pause_button, haste_button]:
 			if b != null and b.get_parent() != null:
 				b.reparent(bottom_actions_grid)
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				b.autowrap_mode = TextServer.AUTOWRAP_OFF
+		bottom_spacer = Control.new()
+		bottom_spacer.name = "BottomActionsSpacer"
+		bottom_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bottom_actions_grid.add_child(bottom_spacer)
+		if start_wave_button != null and start_wave_button.get_parent() != null:
+			start_wave_button.reparent(bottom_actions_grid)
+			start_wave_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+			start_wave_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if charge_button != null:
+			charge_button.visible = false
 		old_row2.visible = false
 
-	# 4) Dedicated Portrait Row 3 inside TopBar so speed + utility buttons get chunky thumb targets without overflowing 1280px
+	# 4) Dedicated Portrait Row 2 inside TopBar so controls stay clean without overflowing
 	var top_vbox := get_node_or_null("TopBar/VBox") as VBoxContainer
 	if top_vbox != null and top_controls_row == null:
 		top_controls_row = HBoxContainer.new()
@@ -3716,20 +3753,71 @@ func _setup_responsive_grids() -> void:
 		top_controls_row.add_theme_constant_override("separation", 8)
 		top_vbox.add_child(top_controls_row)
 
-	# 5) One-tap Auto-Wave toggle right on TopBar (eliminates 45 repetitive Start Wave taps on phone!)
+	# 5) Single-row streamlined TopBar: WaveLabel + Refineries + single Speed Cycler + Auto-Wave + Book Icon + Menu Icon + Clock
 	var top_row2 := get_node_or_null("TopBar/VBox/Row2") as HBoxContainer
-	if top_row2 != null and auto_wave_button == null:
-		auto_wave_button = Button.new()
-		auto_wave_button.name = "AutoWaveButton"
-		auto_wave_button.custom_minimum_size = Vector2(56, 26)
-		auto_wave_button.add_theme_font_size_override("font_size", 10)
-		auto_wave_button.text = "Auto:OFF"
-		auto_wave_button.tooltip_text = "Auto-Start Waves between rounds (toggle in 1 tap)."
-		auto_wave_button.pressed.connect(_on_auto_wave_button_pressed)
-		UIIcons.apply_right_button_theme(auto_wave_button, Color(0.36, 0.68, 0.90))
-		top_row2.add_child(auto_wave_button)
-		if level_picker_button != null and level_picker_button.get_parent() == top_row2:
-			top_row2.move_child(auto_wave_button, level_picker_button.get_index())
+	var top_row1 := get_node_or_null("TopBar/VBox/Row1") as HBoxContainer
+	if top_row2 != null:
+		# Move WaveLabel into Row2 so Row1 (red EnemyBaseBar) can stay completely hidden
+		if wave_label != null and wave_label.get_parent() != top_row2:
+			wave_label.reparent(top_row2)
+			top_row2.move_child(wave_label, 0)
+		if top_row1 != null:
+			top_row1.visible = false
+		if enemy_base_bar != null:
+			enemy_base_bar.visible = false
+		if research_label != null:
+			research_label.visible = false
+		if level_picker_button != null:
+			level_picker_button.visible = false
+		if fullscreen_button != null:
+			fullscreen_button.visible = false
+
+		# Single-button Speed Cycler (Pause -> 0.5x -> 1x -> 1.5x) inside SpeedBox
+		var spd_box := speed_pause_button.get_parent() as HBoxContainer if speed_pause_button != null else null
+		if spd_box != null and speed_cycle_button == null:
+			for old_sb in [speed_pause_button, speed_1x_button, speed_2x_button, speed_3x_button]:
+				if old_sb != null:
+					old_sb.visible = false
+			speed_cycle_button = Button.new()
+			speed_cycle_button.name = "SpeedCycleButton"
+			speed_cycle_button.custom_minimum_size = Vector2(46.0, 26.0)
+			speed_cycle_button.add_theme_font_size_override("font_size", 11)
+			speed_cycle_button.text = "1x"
+			speed_cycle_button.tooltip_text = "Cycle game speed: Pause -> 0.5x -> 1x -> 1.5x"
+			speed_cycle_button.pressed.connect(func() -> void:
+				GameState.cycle_game_speed()
+				_refresh_speed_buttons()
+			)
+			UIIcons.apply_right_button_theme(speed_cycle_button, Color(0.36, 0.72, 0.96))
+			spd_box.add_child(speed_cycle_button)
+
+		# One-tap Auto-Wave toggle right on TopBar
+		if auto_wave_button == null:
+			auto_wave_button = Button.new()
+			auto_wave_button.name = "AutoWaveButton"
+			auto_wave_button.custom_minimum_size = Vector2(56, 26)
+			auto_wave_button.add_theme_font_size_override("font_size", 10)
+			auto_wave_button.text = "Auto:OFF"
+			auto_wave_button.tooltip_text = "Auto-Start Waves between rounds (toggle in 1 tap)."
+			auto_wave_button.pressed.connect(_on_auto_wave_button_pressed)
+			UIIcons.apply_right_button_theme(auto_wave_button, Color(0.36, 0.68, 0.90))
+			top_row2.add_child(auto_wave_button)
+			if menu_button != null and menu_button.get_parent() == top_row2:
+				top_row2.move_child(auto_wave_button, menu_button.get_index())
+
+		# Combinations Book icon button positioned right beside the Menu icon button!
+		if top_recipes_button == null:
+			top_recipes_button = Button.new()
+			top_recipes_button.name = "TopRecipesButton"
+			top_recipes_button.custom_minimum_size = Vector2(32, 26)
+			top_recipes_button.text = ""
+			top_recipes_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			top_recipes_button.tooltip_text = "Combinations Book"
+			top_recipes_button.pressed.connect(open_recipes_overlay)
+			UIIcons.apply_right_button_theme(top_recipes_button, Color(0.95, 0.78, 0.30))
+			top_row2.add_child(top_recipes_button)
+			if menu_button != null and menu_button.get_parent() == top_row2:
+				top_row2.move_child(top_recipes_button, menu_button.get_index())
 
 
 func _hook_button_analytics(root: Node) -> void:
@@ -3785,6 +3873,7 @@ func _setup_right_panel_buttons() -> void:
 		"rapid_cycling", "reinforced_shots", "extended_optics", "efficient_manipulator", "hive_breaker",
 		"book", "eye", "dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support",
 		"def_standard", "def_armored", "def_reflective", "def_mutated", "def_cloaked",
+		"menu", "time_freeze", "time_overclock", "time_rewind", "refinery", "save",
 	]
 	for k in icon_keys:
 		_icons[k] = UIIcons.create_icon(k)
@@ -3796,6 +3885,7 @@ func _setup_right_panel_buttons() -> void:
 	_init_styled_button(build_railgun_button, _icons["railgun"], Color(0.68, 0.42, 0.95))
 	_init_styled_button(build_annihilator_button, _icons["annihilator"], Color(1.0, 0.72, 0.25))
 	_init_styled_button(build_relay_button, _icons["relay"], Color(0.30, 0.96, 0.86))
+	_init_styled_button(refinery_button, _icons["refinery"], Color(0.38, 0.88, 0.62))
 	_init_styled_button(target_mode_button, _icons["target"], Color(0.95, 0.85, 0.40))
 	_init_styled_button(upg_dmg_button, _icons["damage"], Color(0.92, 0.48, 0.35))
 	_init_styled_button(upg_rng_button, _icons["range"], Color(0.35, 0.82, 0.95))
@@ -3814,15 +3904,43 @@ func _setup_right_panel_buttons() -> void:
 		var btn: Button = _research_buttons[key]
 		_init_styled_button(btn, _icons[key], Color(0.42, 0.72, 0.92))
 
-	UIIcons.apply_right_button_theme(rewind_button, Color(0.75, 0.58, 0.95))
-	UIIcons.apply_right_button_theme(pause_button, Color(0.42, 0.78, 0.98))
-	UIIcons.apply_right_button_theme(haste_button, Color(0.42, 0.92, 0.72))
-	UIIcons.apply_right_button_theme(refinery_button, Color(0.38, 0.82, 0.58))
+	# Compact icon buttons for Temporal Rewind, Time Freeze, and Overclock
+	for pair in [
+		[rewind_button, _icons["time_rewind"], Color(0.75, 0.58, 0.95)],
+		[pause_button, _icons["time_freeze"], Color(0.42, 0.78, 0.98)],
+		[haste_button, _icons["time_overclock"], Color(0.42, 0.92, 0.72)],
+	]:
+		var pbtn: Button = pair[0]
+		if pbtn != null:
+			_init_styled_button(pbtn, pair[1], pair[2])
+			pbtn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			pbtn.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+			pbtn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pbtn.add_theme_constant_override("h_separation", 6)
+	if event_feed_label != null:
+		event_feed_label.visible = false # Freed vertical space goes to the playable map!
 	UIIcons.apply_right_button_theme(charge_button, Color(0.95, 0.62, 0.28))
 	UIIcons.apply_right_button_theme(start_wave_button, Color(0.38, 0.78, 1.0))
 
-	for top_btn in [speed_pause_button, speed_1x_button, speed_2x_button, speed_3x_button, level_picker_button, menu_button, debug_button, fullscreen_button, download_button]:
-		UIIcons.apply_right_button_theme(top_btn, Color(0.36, 0.56, 0.82))
+	# Icon-only Menu button & Combinations Book icon button right beside it!
+	if menu_button != null:
+		menu_button.text = ""
+		menu_button.icon = _icons["menu"]
+		menu_button.expand_icon = false
+		menu_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		menu_button.tooltip_text = "Menu & Saves"
+	if top_recipes_button != null:
+		top_recipes_button.text = ""
+		top_recipes_button.icon = _icons["book"]
+		top_recipes_button.expand_icon = false
+		top_recipes_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		top_recipes_button.tooltip_text = "Combinations Book"
+
+	for top_btn in [speed_pause_button, speed_1x_button, speed_2x_button, speed_3x_button, speed_cycle_button, level_picker_button, menu_button, debug_button, fullscreen_button, download_button]:
+		if top_btn != null:
+			UIIcons.apply_right_button_theme(top_btn, Color(0.36, 0.56, 0.82))
+	if top_recipes_button != null:
+		UIIcons.apply_right_button_theme(top_recipes_button, Color(0.95, 0.78, 0.30))
 
 
 func _init_styled_button(btn: Button, icon_tex: Texture2D, accent: Color) -> void:
@@ -4168,11 +4286,11 @@ func _refresh_all() -> void:
 		wave_label.text = "%s  •  Wave %d / %d%s" % [cur_pname, m.wave_number, max_w, mode_tag]
 	money_label.text = "Money: $INF (SANDBOX)" if GameState.is_sandbox_mode else ("Money: $%d" % m.economy["money"])
 	money_label.visible = false # Cash now sits right beside the build/upgrade buttons in RightPanel.
-	research_label.text = "Research: %d R (%d/%d)" % [
-		GameState.meta_research,
-		int(m.stats["research_earned"]),
-		Balance.MAX_RESEARCH_PER_MISSION,
-	]
+	research_label.visible = false # Research removed from in-wave gameplay view
+	enemy_base_bar.visible = false # Top red progress bar removed
+	var top_row1_ref := get_node_or_null("TopBar/VBox/Row1") as Control
+	if top_row1_ref != null:
+		top_row1_ref.visible = false
 	var r_tier: int = GameState.get_refinery_tier()
 	var r_rate: float = GameState.get_refinery_rate_per_sec()
 	var owned_refs: int = int(m.economy["refineries_owned"])
@@ -4226,6 +4344,19 @@ func _refresh_speed_buttons() -> void:
 	speed_1x_button.modulate = Color(0.45, 0.95, 1.0) if (not paused and absf(spd - Balance.SPEED_OPTION_SLOW) < 0.15) else Color.WHITE
 	speed_2x_button.modulate = Color(0.45, 0.95, 1.0) if (not paused and absf(spd - Balance.SPEED_OPTION_NORMAL) < 0.15) else Color.WHITE
 	speed_3x_button.modulate = Color(0.45, 0.95, 1.0) if (not paused and absf(spd - Balance.SPEED_OPTION_FAST) < 0.15) else Color.WHITE
+	if speed_cycle_button != null:
+		if paused:
+			speed_cycle_button.text = "||"
+			speed_cycle_button.modulate = Color(1.0, 0.65, 0.35)
+		elif absf(spd - Balance.SPEED_OPTION_SLOW) < 0.15:
+			speed_cycle_button.text = "0.5x"
+			speed_cycle_button.modulate = Color(0.68, 0.88, 1.0)
+		elif absf(spd - Balance.SPEED_OPTION_FAST) < 0.15:
+			speed_cycle_button.text = "1.5x"
+			speed_cycle_button.modulate = Color(0.45, 1.0, 0.72)
+		else:
+			speed_cycle_button.text = "1x"
+			speed_cycle_button.modulate = Color(0.45, 0.95, 1.0)
 
 
 func _on_auto_wave_button_pressed() -> void:
@@ -4303,31 +4434,33 @@ func _style_power_button(btn: Button, power_name: String, _offline: bool, _offli
 	var tier: int = GameState.get_ability_level(power_name)
 	var tcfg: Dictionary = GameState.get_ability_tier_cfg(power_name)
 	var cast_cost: int = int(ab["cast_cost"])
-	var title: String = "%s T%d" % [str(ab["name"]).to_upper(), tier]
-	var effect: String = ""
-	if power_name == "pause":
-		effect = "Freeze %.0fs%s" % [float(tcfg.get("duration", 6.0)), " + Brittle" if float(tcfg.get("brittle_pct", 0.0)) > 0.0 else ""]
-	elif power_name == "haste":
-		effect = "Rapid Fire %.0fs" % float(tcfg.get("duration", 16.0))
-	else:
-		effect = "Yank aliens back"
+	var effect: String = str(tcfg.get("desc", ""))
 
 	var money: int = GameState.mission.economy["money"]
-	var status_line: String = "$%d READY" % cast_cost
+	var badge: String = "$%d" % cast_cost
+	var detail_status: String = "Ready ($%d)" % cast_cost
 	if power_name == "pause" and time_powers_ref.pause_remaining > 0.0:
-		status_line = "ACTIVE %.1fs" % time_powers_ref.pause_remaining
+		badge = "%.1fs" % time_powers_ref.pause_remaining
+		detail_status = "Active (%.1fs left)" % time_powers_ref.pause_remaining
 	elif power_name == "haste" and time_powers_ref.haste_remaining > 0.0:
-		status_line = "ACTIVE %.1fs" % time_powers_ref.haste_remaining
+		badge = "%.1fs" % time_powers_ref.haste_remaining
+		detail_status = "Active (%.1fs left)" % time_powers_ref.haste_remaining
 	elif time_powers_ref.cooldowns.get(power_name, 0.0) > 0.0:
-		status_line = "CD %.0fs" % ceilf(time_powers_ref.cooldowns[power_name])
+		badge = "CD %.0fs" % ceilf(time_powers_ref.cooldowns[power_name])
+		detail_status = "Cooling down (%.0fs)" % ceilf(time_powers_ref.cooldowns[power_name])
 	elif not GameState.is_wave_active:
-		status_line = "$%d (IN WAVE)" % cast_cost
+		badge = "$%d" % cast_cost
+		detail_status = "$%d (use during wave)" % cast_cost
 	elif not GameState.is_sandbox_mode and money < cast_cost:
-		status_line = "NEED $%d" % cast_cost
+		badge = "$%d" % cast_cost
+		detail_status = "Need $%d" % cast_cost
 	elif power_name == "rewind" and not time_powers_ref.can_use_power("rewind"):
-		status_line = "NO TARGETS"
+		badge = "$%d" % cast_cost
+		detail_status = "No aliens on path yet"
 
-	btn.text = "%s\n[%s]\n%s" % [title, status_line, effect]
+	btn.text = badge
+	btn.tooltip_text = "%s (T%d) — %s\n%s" % [str(ab["name"]), tier, detail_status, effect]
+	_set_button_description(btn, "%s T%d (%s): %s" % [str(ab["name"]), tier, detail_status, effect])
 	var usable: bool = time_powers_ref.can_use_power(power_name)
 	btn.disabled = not usable
 	if (power_name == "pause" and time_powers_ref.pause_remaining > 0.0) or (power_name == "haste" and time_powers_ref.haste_remaining > 0.0):
@@ -4335,9 +4468,9 @@ func _style_power_button(btn: Button, power_name: String, _offline: bool, _offli
 	elif usable:
 		btn.modulate = Color.WHITE
 	elif not GameState.is_sandbox_mode and GameState.is_wave_active and money < cast_cost:
-		btn.modulate = Color(1.0, 0.58, 0.58)
+		btn.modulate = Color(1.0, 0.62, 0.62)
 	else:
-		btn.modulate = Color(0.72, 0.76, 0.82)
+		btn.modulate = Color(0.88, 0.92, 0.98)
 
 
 func _format_mmss(seconds: float) -> String:
@@ -4370,34 +4503,33 @@ func _refresh_manipulator_panel() -> void:
 func _refresh_refinery_tech_button() -> void:
 	if refinery_tech_button == null or economy_ref == null:
 		return
+	var owned: int = int(GameState.mission.economy.get("refineries_owned", 0))
 	var cur_tier: int = GameState.get_refinery_tier()
+	refinery_tech_button.visible = (owned >= 1 or GameState.is_sandbox_mode or economy_ref.refinery_tech_job != null)
+	if not refinery_tech_button.visible:
+		return
 	if economy_ref.refinery_tech_job != null:
 		var phase_tag: String = "" if GameState.is_wave_active else " [in wave]"
 		refinery_tech_button.text = "Refinery Tech T%d (%.1fs)%s" % [cur_tier + 1, economy_ref.refinery_tech_job.remaining_time, phase_tag]
 		refinery_tech_button.disabled = true
 		refinery_tech_button.modulate = Color(1.0, 0.88, 0.40)
-		_set_button_description(refinery_tech_button, "Upgrading Refinery Annex tech tier (accelerated by Haste).")
+		_set_button_description(refinery_tech_button, "Upgrading Refinery Annex tech tier (accelerated by Overclock).")
 		return
 	if cur_tier >= Balance.REFINERY_MAX_TIER:
 		var max_cfg: Dictionary = Balance.get_refinery_tier_cfg(Balance.REFINERY_MAX_TIER)
 		refinery_tech_button.text = "Refinery T4: Singularity Mint MAX"
 		refinery_tech_button.disabled = true
 		refinery_tech_button.modulate = Color(0.55, 0.98, 0.85)
-		_set_button_description(refinery_tech_button, "MAX Tier 4: $%.2f/s per Refinery + %d%% Bank interest (up to $%d/wave)." % [
+		_set_button_description(refinery_tech_button, "MAX Tier 4: $%.2f/s per Refinery plus wave-end Bank interest (up to $%d/wave)." % [
 			float(max_cfg["rate_per_sec"]),
-			int(round(float(max_cfg["bank_interest_pct"]) * 100.0)),
 			int(max_cfg["bank_interest_cap"]),
 		])
 		return
 	var next_t: int = cur_tier + 1
 	var tcfg: Dictionary = Balance.get_refinery_tier_cfg(next_t)
 	var cost: int = int(tcfg["cost"])
-	var owned: int = int(GameState.mission.economy.get("refineries_owned", 0))
 	var can_upg: bool = economy_ref.can_upgrade_refinery_tier()
-	if owned < 1 and not GameState.is_sandbox_mode:
-		refinery_tech_button.text = "Ref Tech T%d ($%d) [Need 1 Ref]" % [next_t, cost]
-	else:
-		refinery_tech_button.text = "Ref T%d: %s ($%d)" % [next_t, str(tcfg["name"]), cost]
+	refinery_tech_button.text = "Ref T%d: %s ($%d)" % [next_t, str(tcfg["name"]), cost]
 	refinery_tech_button.disabled = not can_upg
 	refinery_tech_button.modulate = Color.WHITE if can_upg else Color(1.0, 0.65, 0.65)
 	_set_button_description(refinery_tech_button, "T%d %s ($%d): %s" % [next_t, str(tcfg["name"]), cost, str(tcfg["desc"])])
@@ -4692,7 +4824,7 @@ func _refresh_selection_panel() -> void:
 		build_menu_box.visible = true
 		tower_panel_box.visible = false
 		if manip_box != null:
-			manip_box.visible = true
+			manip_box.visible = false
 		if meta_hint != null:
 			meta_hint.visible = false
 		var zlabel: String = map_ref.get_zone_label_for_pad(_selected_pad_idx) if (map_ref != null and _selected_pad_idx >= 0) else "TOWER ZONE"
@@ -4713,7 +4845,7 @@ func _refresh_selection_panel() -> void:
 		build_menu_box.visible = true
 		tower_panel_box.visible = false
 		if manip_box != null:
-			manip_box.visible = true
+			manip_box.visible = false
 		if meta_hint != null:
 			meta_hint.visible = false
 		var pending: String = map_ref.pending_build_type if map_ref != null else ""
@@ -4852,32 +4984,28 @@ func _refresh_refinery_button() -> void:
 	if economy_ref == null:
 		refinery_button.disabled = true
 		return
+	var is_compact_desk: bool = (_current_layout_mode == "desktop")
 	if economy_ref.refinery_job != null:
-		var suffix: String = "" if GameState.is_wave_active else " [in wave]"
-		refinery_button.text = "Refinery (%.1fs)%s" % [economy_ref.refinery_job.remaining_time, suffix]
+		refinery_button.text = "Refinery %.0fs" % economy_ref.refinery_job.remaining_time
 		refinery_button.disabled = true
 		refinery_button.modulate = Color(1.0, 0.88, 0.4)
+		_set_button_description(refinery_button, "Refinery under construction (%.1fs left)." % economy_ref.refinery_job.remaining_time)
 		return
 	var owned_refs: int = int(GameState.mission.economy.get("refineries_owned", 0))
 	var r_tier: int = GameState.get_refinery_tier()
 	var r_rate: float = GameState.get_refinery_rate_per_sec()
-	var t_tag: String = (" [T%d]" % r_tier) if r_tier > 1 else ""
 	if owned_refs >= Balance.REFINERY_MAX_OWNED:
-		refinery_button.text = "MAX REFINERIES (%d/%d)\n+$%.2f/sec%s" % [owned_refs, Balance.REFINERY_MAX_OWNED, r_rate * float(owned_refs), t_tag]
+		refinery_button.text = "Ref MAX (%d/%d)" % [owned_refs, Balance.REFINERY_MAX_OWNED]
 		refinery_button.disabled = true
 		refinery_button.modulate = Color(0.55, 0.96, 0.82)
+		_set_button_description(refinery_button, "Max Refineries built (%d/%d), earning +$%.2f/sec during waves." % [owned_refs, Balance.REFINERY_MAX_OWNED, r_rate * float(owned_refs)])
 		return
 	var cost: int = economy_ref.get_next_refinery_cost()
-	if GameState.is_base_locked():
-		refinery_button.text = "Refinery ($%d) [BASE LOCKED]" % cost
-		refinery_button.disabled = true
-		refinery_button.modulate = Color(0.7, 0.7, 0.7)
-		return
-	var affordable: bool = GameState.mission.economy["money"] >= cost and not GameState.mission.is_over
-	var r_time_tag: String = (", %.0fs" % Balance.REFINERY_BUILD_TIME) if GameState.uses_construction_timers() else ""
-	refinery_button.text = "Build Refinery ($%d%s)\n+$%.2f/sec%s" % [cost, r_time_tag, r_rate, t_tag]
+	var affordable: bool = (GameState.is_sandbox_mode or GameState.mission.economy["money"] >= cost) and not GameState.mission.is_over
+	refinery_button.text = ("Refinery %s" % _fmt_cash_short(cost)) if is_compact_desk else ("Refinery ($%d)" % cost)
 	refinery_button.disabled = not affordable
-	refinery_button.modulate = Color.WHITE if affordable else Color(1.0, 0.45, 0.45)
+	refinery_button.modulate = Color.WHITE if affordable else Color(1.0, 0.65, 0.65)
+	_set_button_description(refinery_button, "Build Refinery #%d ($%d): generates +$%.2f/sec during waves (Tier %d)." % [owned_refs + 1, cost, r_rate, r_tier])
 
 
 func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: bool = false) -> void:
@@ -5564,19 +5692,19 @@ func _apply_bar_safe_margins(bar: PanelContainer, pad_x: float) -> void:
 	bar.add_theme_stylebox_override("panel", sb)
 
 
-func _set_bottom_button_widths(scale_mult: float, btn_height: float = 56.0, font_sz: int = 10, portrait_grid: bool = false) -> void:
-	var base_widths := {
-		rewind_button: 185.0,
-		pause_button: 185.0,
-		haste_button: 185.0,
-		refinery_button: 170.0,
-		charge_button: 195.0,
-		start_wave_button: 145.0,
-	}
-	for btn in base_widths.keys():
-		if btn != null:
-			btn.custom_minimum_size = Vector2(0.0 if portrait_grid else roundf(float(base_widths[btn]) * scale_mult), btn_height)
-			btn.add_theme_font_size_override("font_size", font_sz)
+func _set_bottom_button_widths(scale_mult: float, btn_height: float = 44.0, font_sz: int = 10, portrait_grid: bool = false) -> void:
+	if bottom_spacer != null:
+		bottom_spacer.visible = not portrait_grid
+	var icon_w: float = 0.0 if portrait_grid else roundf(84.0 * scale_mult)
+	for pbtn in [rewind_button, pause_button, haste_button]:
+		if pbtn != null:
+			pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait_grid else Control.SIZE_SHRINK_BEGIN
+			pbtn.custom_minimum_size = Vector2(icon_w, btn_height)
+			pbtn.add_theme_font_size_override("font_size", font_sz)
+	if start_wave_button != null:
+		start_wave_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait_grid else Control.SIZE_SHRINK_END
+		start_wave_button.custom_minimum_size = Vector2(0.0 if portrait_grid else roundf(180.0 * scale_mult), btn_height)
+		start_wave_button.add_theme_font_size_override("font_size", font_sz + (2 if portrait_grid else 1))
 
 
 func _scale_overlay_typography(ctrl: Node, is_portrait: bool) -> void:
@@ -5612,29 +5740,27 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	var is_port: bool = (mode == "portrait")
 	var is_wide: bool = (mode == "landscape_wide")
 
-	# TopBar font, row split (3 rows in Portrait, 2 rows in Landscape/Desktop) & generous touch spacing
+	# Streamlined TopBar: single sleek row on Desktop/Landscape, 2 crisp rows on Portrait (Row 1 red bar hidden!)
 	var top_lbl_fs: int = 20 if is_port else (12 if is_wide else 12)
 	var base_lbl_fs: int = 18 if is_port else (12 if is_wide else 11)
-	var top_btn_h: float = 52.0 if is_port else (36.0 if is_wide else 26.0)
-	var top_btn_fs: int = 17 if is_port else (12 if is_wide else 10)
+	var top_btn_h: float = 48.0 if is_port else (34.0 if is_wide else 28.0)
+	var top_btn_fs: int = 17 if is_port else (12 if is_wide else 11)
 	var speed_box_hbox := speed_pause_button.get_parent() as HBoxContainer if speed_pause_button != null else null
 	if speed_box_hbox != null:
-		speed_box_hbox.add_theme_constant_override("separation", 8 if is_port else (6 if is_wide else 3))
+		speed_box_hbox.add_theme_constant_override("separation", 6 if is_port else 4)
 	for lbl in [top_status_label, wave_label, money_label, research_label, refineries_label, clock_label]:
 		if lbl != null:
 			lbl.add_theme_font_size_override("font_size", top_lbl_fs)
 	if enemy_base_label != null:
 		enemy_base_label.add_theme_font_size_override("font_size", base_lbl_fs)
 		enemy_base_label.clip_text = is_port
-	if enemy_base_bar != null:
-		enemy_base_bar.custom_minimum_size = Vector2(180.0, 16.0) if is_port else Vector2(360.0, 10.0)
 	var top_row2 := get_node_or_null("TopBar/VBox/Row2") as HBoxContainer
 	var speed_box := speed_pause_button.get_parent() as Control if speed_pause_button != null else null
 	if top_controls_row != null and top_row2 != null:
 		var ctrl_items: Array[Control] = []
 		if speed_box != null:
 			ctrl_items.append(speed_box)
-		for b in [auto_wave_button, level_picker_button, menu_button, sandbox_toggle_button, debug_button, fullscreen_button, download_button]:
+		for b in [auto_wave_button, top_recipes_button, menu_button, sandbox_toggle_button, debug_button, download_button]:
 			if b != null:
 				ctrl_items.append(b)
 		if is_port:
@@ -5642,46 +5768,42 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 			for ci in ctrl_items:
 				if ci.get_parent() != top_controls_row:
 					ci.reparent(top_controls_row)
-				if ci != speed_box:
-					ci.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				ci.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		else:
 			top_controls_row.visible = false
 			for ci in ctrl_items:
 				if ci.get_parent() != top_row2:
 					ci.reparent(top_row2)
-				if ci != speed_box:
-					ci.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				ci.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			if clock_label != null and clock_label.get_parent() == top_row2:
 				top_row2.move_child(clock_label, top_row2.get_child_count() - 1)
-	for tb in [speed_pause_button, speed_1x_button, speed_2x_button, speed_3x_button, auto_wave_button, level_picker_button, menu_button, debug_button, fullscreen_button, download_button, sandbox_toggle_button]:
+	for tb in [speed_cycle_button, auto_wave_button, top_recipes_button, menu_button, debug_button, download_button, sandbox_toggle_button]:
 		if tb != null:
 			tb.custom_minimum_size.y = top_btn_h
 			tb.add_theme_font_size_override("font_size", top_btn_fs)
 	if is_port:
-		speed_pause_button.custom_minimum_size.x = 56.0
-		speed_1x_button.custom_minimum_size.x = 68.0
-		speed_2x_button.custom_minimum_size.x = 56.0
-		speed_3x_button.custom_minimum_size.x = 68.0
+		if speed_cycle_button != null:
+			speed_cycle_button.custom_minimum_size.x = 96.0
 		if auto_wave_button != null:
 			auto_wave_button.custom_minimum_size.x = 0.0
-		level_picker_button.custom_minimum_size.x = 0.0
-		menu_button.custom_minimum_size.x = 0.0
+		if top_recipes_button != null:
+			top_recipes_button.custom_minimum_size.x = 74.0
+		if menu_button != null:
+			menu_button.custom_minimum_size.x = 74.0
 		debug_button.custom_minimum_size.x = 0.0
-		fullscreen_button.custom_minimum_size.x = 0.0
 		download_button.custom_minimum_size.x = 0.0
 		if sandbox_toggle_button != null:
 			sandbox_toggle_button.custom_minimum_size.x = 0.0
 	else:
-		speed_pause_button.custom_minimum_size.x = 44.0 if is_wide else 30.0
-		speed_1x_button.custom_minimum_size.x = 54.0 if is_wide else 34.0
-		speed_2x_button.custom_minimum_size.x = 44.0 if is_wide else 28.0
-		speed_3x_button.custom_minimum_size.x = 54.0 if is_wide else 34.0
+		if speed_cycle_button != null:
+			speed_cycle_button.custom_minimum_size.x = 58.0 if is_wide else 48.0
 		if auto_wave_button != null:
 			auto_wave_button.custom_minimum_size.x = 64.0 if is_wide else 56.0
-		level_picker_button.custom_minimum_size.x = 86.0 if is_wide else 80.0
-		menu_button.custom_minimum_size.x = 52.0 if is_wide else 46.0
+		if top_recipes_button != null:
+			top_recipes_button.custom_minimum_size.x = 40.0 if is_wide else 34.0
+		if menu_button != null:
+			menu_button.custom_minimum_size.x = 40.0 if is_wide else 34.0
 		debug_button.custom_minimum_size.x = 42.0 if is_wide else 36.0
-		fullscreen_button.custom_minimum_size.x = 42.0 if is_wide else 36.0
 		download_button.custom_minimum_size.x = 64.0 if is_wide else 58.0
 		if sandbox_toggle_button != null:
 			sandbox_toggle_button.custom_minimum_size.x = 84.0
@@ -5721,9 +5843,9 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		tower_buttons_grid.add_theme_constant_override("h_separation", 16 if is_port else (8 if is_wide else 6))
 		tower_buttons_grid.add_theme_constant_override("v_separation", 16 if is_port else (6 if is_wide else 3))
 	if bottom_actions_grid != null:
-		bottom_actions_grid.columns = 3 if is_port else 6
-		bottom_actions_grid.add_theme_constant_override("h_separation", 14 if is_port else 8)
-		bottom_actions_grid.add_theme_constant_override("v_separation", 14 if is_port else 6)
+		bottom_actions_grid.columns = 4 if is_port else 5
+		bottom_actions_grid.add_theme_constant_override("h_separation", 12 if is_port else 8)
+		bottom_actions_grid.add_theme_constant_override("v_separation", 8 if is_port else 4)
 	var right_main_vb := get_node_or_null("RightPanel/Margin/VBox") as VBoxContainer
 	if right_main_vb != null:
 		right_main_vb.add_theme_constant_override("separation", 10 if is_port else 3)
@@ -5738,22 +5860,22 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		if bgrid_btn != null:
 			bgrid_btn.clip_text = false
 
-	var shop_btn_h: float = 112.0 if is_port else (48.0 if is_wide else 28.0)
+	var shop_btn_h: float = 104.0 if is_port else (46.0 if is_wide else 30.0)
 	var shop_btn_fs: int = 22 if is_port else (13 if is_wide else 10)
 	var shop_lbl_fs: int = 22 if is_port else (13 if is_wide else 11)
-	for sb in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, build_recipes_button, target_mode_button, upg_dmg_button, upg_rng_button, upg_spd_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
+	for sb in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, refinery_button, build_recipes_button, target_mode_button, upg_dmg_button, upg_rng_button, upg_spd_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
 		if sb != null:
 			sb.custom_minimum_size.y = shop_btn_h
 			sb.add_theme_font_size_override("font_size", shop_btn_fs)
-	var cit_btn_h: float = 76.0 if is_port else (38.0 if is_wide else 26.0)
-	var cit_ab_fs: int = 19 if is_port else (12 if is_wide else 9)
+	var cit_btn_h: float = 76.0 if is_port else (38.0 if is_wide else 28.0)
+	var cit_ab_fs: int = 20 if is_port else (12 if is_wide else 10)
 	if citadel_panel_modules_grid != null:
 		citadel_panel_modules_grid.columns = 2
 		citadel_panel_modules_grid.add_theme_constant_override("h_separation", 12 if is_port else (6 if is_wide else 4))
-		citadel_panel_modules_grid.add_theme_constant_override("v_separation", 10 if is_port else (5 if is_wide else 3))
+		citadel_panel_modules_grid.add_theme_constant_override("v_separation", 10 if is_port else (5 if is_wide else 4))
 	if citadel_panel_abilities_grid != null:
-		citadel_panel_abilities_grid.columns = 3
-		citadel_panel_abilities_grid.add_theme_constant_override("h_separation", 10 if is_port else (6 if is_wide else 4))
+		citadel_panel_abilities_grid.columns = 1
+		citadel_panel_abilities_grid.add_theme_constant_override("v_separation", 10 if is_port else (5 if is_wide else 4))
 	for mk in citadel_panel_module_btns.keys():
 		var mb: Button = citadel_panel_module_btns[mk]
 		if mb != null:
@@ -5943,25 +6065,42 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		bg.size = vp_size
 
 	var use_touch_landscape: bool = (force_touch_ui or _seen_touch_input or DisplayServer.is_touchscreen_available())
-	# 1) Non-touch Desktop 16:9 (1280x720) — preserve exact desktop coordinates & RightPanel (340x480)
+	# 1) Non-touch Desktop 16:9 (1280x720) — sleek 40px TopBar + 60px BottomBar + fixed 320x620 RightPanel -> expanded 960x620 map!
 	if vp_size.x <= 1285.0 and vp_size.y <= 725.0 and not use_touch_landscape:
 		_apply_responsive_ergonomics("desktop")
-		_apply_bar_safe_margins(top_bar, -2.0)
+		_apply_bar_safe_margins(top_bar, 0.0)
 		_apply_bar_safe_margins(bottom_bar, 2.0)
-		_set_bottom_button_widths(1.0, 56.0, 10, false)
+		_set_bottom_button_widths(1.0, 42.0, 10, false)
+		var d_top_h: float = 40.0
+		var d_bot_h: float = 60.0
+		var d_rp_w: float = 320.0
+		var d_mid_h: float = 720.0 - d_top_h - d_bot_h # 620px (+140px taller than legacy 480px!)
 		top_bar.position = Vector2.ZERO
-		top_bar.size = Vector2(1280.0, 64.0)
-		bottom_bar.position = Vector2(0.0, 544.0)
-		bottom_bar.size = Vector2(1280.0, 176.0)
-		right_panel.custom_minimum_size = Vector2(340.0, 480.0)
-		right_panel.position = Vector2(940.0, 64.0)
-		right_panel.size = Vector2(340.0, 480.0)
-		right_panel.set_deferred("size", Vector2(340.0, 480.0))
+		top_bar.size = Vector2(1280.0, d_top_h)
+		bottom_bar.position = Vector2(0.0, 720.0 - d_bot_h)
+		bottom_bar.size = Vector2(1280.0, d_bot_h)
+		right_panel.custom_minimum_size = Vector2(d_rp_w, d_mid_h)
+		right_panel.position = Vector2(1280.0 - d_rp_w, d_top_h)
+		right_panel.size = Vector2(d_rp_w, d_mid_h)
+		right_panel.set_deferred("size", Vector2(d_rp_w, d_mid_h))
 		if map_ref != null:
-			map_ref.set_viewport_margins(0.0, 0.0)
-			map_ref.set_base_layout(Rect2(0.0, 64.0, 940.0, 480.0), Vector2(0.0, 64.0), 1.0)
+			var d_avail_w: float = 1280.0 - d_rp_w # 960px
+			var d_avail_h: float = d_mid_h # 614px
+			var d_scale: float = minf(d_avail_w / GameMap.MAP_WIDTH, d_avail_h / GameMap.MAP_HEIGHT)
+			var d_ex_w: float = maxf(0.0, (d_avail_w / d_scale) - GameMap.MAP_WIDTH)
+			var d_ex_l: float = floorf(d_ex_w * 0.5)
+			var d_ex_r: float = d_ex_w - d_ex_l
+			var d_ex_h: float = maxf(0.0, (d_avail_h / d_scale) - GameMap.MAP_HEIGHT)
+			var d_ex_t: float = floorf(d_ex_h * 0.5)
+			var d_ex_b: float = d_ex_h - d_ex_t
+			map_ref.set_viewport_margins(d_ex_l, d_ex_r, d_ex_t, d_ex_b)
+			map_ref.set_base_layout(
+				Rect2(0.0, d_top_h, d_avail_w, d_avail_h),
+				Vector2(d_ex_l * d_scale, d_top_h + d_ex_t * d_scale),
+				d_scale
+			)
 		if zoom_bar != null:
-			_place_overlay_exact(zoom_bar, Vector2(940.0 - 144.0, 68.0), Vector2(138.0, 32.0))
+			_place_overlay_exact(zoom_bar, Vector2(right_panel.position.x - 144.0, d_top_h + 4.0), Vector2(138.0, 32.0))
 			for zb in [zoom_out_button, zoom_reset_button, zoom_in_button]:
 				if zb != null:
 					zb.custom_minimum_size = Vector2(34.0, 24.0)
@@ -5972,35 +6111,34 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		if wave_intel_card != null:
 			_last_wave_intel_sig = ""
 			_refresh_wave_intel_card()
-		surge_banner.position = Vector2(150.0, 68.0)
+		surge_banner.position = Vector2(150.0, d_top_h + 4.0)
 		surge_banner.size = Vector2(410.0, 42.0)
-		prompt_banner.position = Vector2(572.0, 68.0)
+		prompt_banner.position = Vector2(572.0, d_top_h + 4.0)
 		prompt_banner.size = Vector2(362.0, 54.0)
-		_place_overlay_exact(pause_overlay, Vector2(240.0, 105.0), Vector2(800.0, 430.0))
-		_place_overlay_exact(between_levels_overlay, Vector2(220.0, 86.0), Vector2(840.0, 444.0))
-		_place_overlay_exact(end_overlay, Vector2(250.0, 86.0), Vector2(780.0, 540.0))
-		_place_overlay_exact(start_menu_overlay, Vector2(180.0, 22.0), Vector2(920.0, 548.0))
-		_place_overlay_exact(recipes_overlay, Vector2(150.0, 74.0), Vector2(980.0, 560.0))
-		_place_overlay_exact(analytics_overlay, Vector2(140.0, 68.0), Vector2(1000.0, 570.0))
-		_place_overlay_exact(citadel_overlay, Vector2(140.0, 68.0), Vector2(1000.0, 560.0))
+		_place_overlay_exact(pause_overlay, Vector2(240.0, 80.0), Vector2(800.0, 500.0))
+		_place_overlay_exact(between_levels_overlay, Vector2(220.0, 74.0), Vector2(840.0, 480.0))
+		_place_overlay_exact(end_overlay, Vector2(250.0, 74.0), Vector2(780.0, 560.0))
+		_place_overlay_exact(start_menu_overlay, Vector2(180.0, 22.0), Vector2(920.0, 560.0))
+		_place_overlay_exact(recipes_overlay, Vector2(150.0, 54.0), Vector2(980.0, 590.0))
+		_place_overlay_exact(analytics_overlay, Vector2(140.0, 54.0), Vector2(1000.0, 590.0))
+		_place_overlay_exact(citadel_overlay, Vector2(140.0, 54.0), Vector2(1000.0, 590.0))
 		_position_guide_panel(vp_size)
-		debug_panel.position = Vector2(16.0, 74.0)
+		debug_panel.position = Vector2(16.0, d_top_h + 10.0)
 		if sandbox_panel != null:
-			sandbox_panel.position = Vector2(12.0, 70.0)
+			sandbox_panel.position = Vector2(12.0, d_top_h + 8.0)
 		if enemy_inspector_panel != null:
 			enemy_inspector_panel.position = Vector2(12.0, bottom_bar.position.y - 98.0)
 		_reposition_comms_toast()
 		return
 
 	# 2) Phone / Touch Landscape & Widescreen (1280x720 Touch AND Pixel 11 Pro 20:9 1600x720)
-	# Tight vertical bar padding (70px top + 132px bottom) maximizes battlefield zoom (>1.07x on 20:9 phones!)
-	# while giving RightPanel a generous 460px 2-column zero-scroll touch grid and bigger 74px bottom buttons!
+	# Ultra-slim 46px TopBar + 70px BottomBar maximizes battlefield zoom (>1.25x on 20:9 phones!)
 	if vp_size.x >= vp_size.y:
 		_apply_responsive_ergonomics("landscape_wide")
 		var hw_safe: Dictionary = _get_safe_area_insets(vp_size)
-		var top_h: float = 74.0
-		var bot_h: float = 108.0
-		var rp_w: float = 460.0 if vp_size.x >= 1460.0 else (420.0 if vp_size.x >= 1360.0 else 368.0)
+		var top_h: float = 46.0
+		var bot_h: float = 66.0
+		var rp_w: float = 420.0 if vp_size.x >= 1460.0 else (380.0 if vp_size.x >= 1360.0 else 348.0)
 		var safe_x: float = maxf(clampf((vp_size.x - 1280.0) * 0.06, 0.0, 24.0), maxf(float(hw_safe["left"]), float(hw_safe["right"])))
 		_apply_bar_safe_margins(top_bar, safe_x)
 		_apply_bar_safe_margins(bottom_bar, safe_x)
@@ -6010,7 +6148,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 
 		var safe_bot_l: float = float(hw_safe["bottom"])
 		bottom_bar.position = Vector2(0.0, vp_size.y - bot_h - safe_bot_l)
-		_set_bottom_button_widths(clampf(vp_size.x / 1280.0, 1.0, 1.24), 74.0, 13, false)
+		_set_bottom_button_widths(clampf(vp_size.x / 1280.0, 1.0, 1.24), 48.0, 11, false)
 		bottom_bar.size = Vector2(vp_size.x, bot_h)
 
 		var top_edge_l: float = float(hw_safe["top"]) + top_h
@@ -6026,9 +6164,12 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		var extra_w: float = maxf(0.0, (avail_w / map_scale) - GameMap.MAP_WIDTH)
 		var extra_left: float = floorf(extra_w * 0.5)
 		var extra_right: float = extra_w - extra_left
-		var map_y: float = top_edge_l + floorf((avail_h - GameMap.MAP_HEIGHT * map_scale) * 0.5)
+		var extra_h: float = maxf(0.0, (avail_h / map_scale) - GameMap.MAP_HEIGHT)
+		var extra_top: float = floorf(extra_h * 0.5)
+		var extra_bot: float = extra_h - extra_top
+		var map_y: float = top_edge_l + extra_top * map_scale
 		if map_ref != null:
-			map_ref.set_viewport_margins(extra_left, extra_right)
+			map_ref.set_viewport_margins(extra_left, extra_right, extra_top, extra_bot)
 			map_ref.set_base_layout(Rect2(float(hw_safe["left"]), top_edge_l, avail_w, avail_h), Vector2(float(hw_safe["left"]) + extra_left * map_scale, map_y), map_scale)
 		if zoom_bar != null:
 			_place_overlay_exact(zoom_bar, Vector2(right_panel.position.x - 186.0, top_edge_l + 6.0), Vector2(178.0, 44.0))
@@ -6047,14 +6188,14 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		surge_banner.size = Vector2(410.0, 42.0)
 		prompt_banner.position = Vector2(maxf(safe_x + 12.0, right_panel.position.x - 368.0), top_h + 6.0)
 		prompt_banner.size = Vector2(362.0, 54.0)
-		_center_overlay(pause_overlay, vp_size, Vector2(820.0, 450.0))
-		_center_overlay(between_levels_overlay, vp_size, Vector2(920.0, 480.0))
-		_center_overlay(end_overlay, vp_size, Vector2(860.0, 560.0))
+		_center_overlay(pause_overlay, vp_size, Vector2(820.0, 520.0))
+		_center_overlay(between_levels_overlay, vp_size, Vector2(920.0, 500.0))
+		_center_overlay(end_overlay, vp_size, Vector2(860.0, 580.0))
 		var sm_w: float = minf(1060.0, vp_size.x - 40.0)
-		_place_overlay_exact(start_menu_overlay, Vector2(floorf((vp_size.x - sm_w) * 0.5), 22.0), Vector2(sm_w, 546.0))
-		_center_overlay(recipes_overlay, vp_size, Vector2(1040.0, 560.0))
-		_center_overlay(analytics_overlay, vp_size, Vector2(1060.0, 570.0))
-		_center_overlay(citadel_overlay, vp_size, Vector2(1060.0, 570.0))
+		_place_overlay_exact(start_menu_overlay, Vector2(floorf((vp_size.x - sm_w) * 0.5), 22.0), Vector2(sm_w, 560.0))
+		_center_overlay(recipes_overlay, vp_size, Vector2(1040.0, 590.0))
+		_center_overlay(analytics_overlay, vp_size, Vector2(1060.0, 590.0))
+		_center_overlay(citadel_overlay, vp_size, Vector2(1060.0, 590.0))
 		_position_guide_panel(vp_size)
 		debug_panel.position = Vector2(safe_x + 16.0, top_h + 10.0)
 		if sandbox_panel != null:
@@ -6064,13 +6205,13 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_reposition_comms_toast()
 		return
 
-	# 3) Phone Portrait Ergonomic Layout (e.g. 1280x2844 — 3-row TopBar, 2-col chunky shop cards, 3x2 bottom bar, large readable fonts!)
+	# 3) Phone Portrait Ergonomic Layout (e.g. 1280x2844 — 2-row TopBar, 2-col shop cards, 1-row icon bottom bar!)
 	_apply_responsive_ergonomics("portrait")
 	var hw_safe_p: Dictionary = _get_safe_area_insets(vp_size)
 	var safe_top: float = maxf(36.0, float(hw_safe_p["top"]))
 	var safe_bot: float = maxf(20.0, float(hw_safe_p["bottom"]))
-	var p_top_h: float = 160.0
-	var p_bot_h: float = 436.0
+	var p_top_h: float = 104.0
+	var p_bot_h: float = 124.0
 	_apply_bar_safe_margins(top_bar, maxf(10.0, maxf(float(hw_safe_p["left"]), float(hw_safe_p["right"]))))
 	_apply_bar_safe_margins(bottom_bar, maxf(10.0, maxf(float(hw_safe_p["left"]), float(hw_safe_p["right"]))))
 
@@ -6078,12 +6219,12 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 	top_bar.size = Vector2(vp_size.x, p_top_h)
 
 	var bot_y: float = vp_size.y - safe_bot - p_bot_h
-	var max_map_h: float = maxf(320.0, bot_y - (safe_top + p_top_h) - 520.0)
+	var max_map_h: float = maxf(360.0, bot_y - (safe_top + p_top_h) - 520.0)
 	var p_scale: float = minf(vp_size.x / GameMap.MAP_WIDTH, max_map_h / GameMap.MAP_HEIGHT)
 	var map_h: float = GameMap.MAP_HEIGHT * p_scale
 	if map_ref != null:
 		var map_x: float = floorf(maxf(0.0, (vp_size.x - GameMap.MAP_WIDTH * p_scale) * 0.5))
-		map_ref.set_viewport_margins(0.0, 0.0)
+		map_ref.set_viewport_margins(0.0, 0.0, 0.0, 0.0)
 		map_ref.set_base_layout(Rect2(0.0, safe_top + p_top_h, vp_size.x, map_h), Vector2(map_x, safe_top + p_top_h), p_scale)
 	if zoom_bar != null:
 		_place_overlay_exact(zoom_bar, Vector2(vp_size.x - 242.0, safe_top + p_top_h + 4.0), Vector2(232.0, 46.0))
@@ -6099,7 +6240,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_refresh_wave_intel_card()
 
 	bottom_bar.position = Vector2(0.0, bot_y)
-	_set_bottom_button_widths(1.0, 134.0, 22, true)
+	_set_bottom_button_widths(1.0, 96.0, 20, true)
 	bottom_bar.size = Vector2(vp_size.x, p_bot_h)
 
 	var rp_top: float = safe_top + p_top_h + map_h

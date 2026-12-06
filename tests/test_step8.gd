@@ -36,7 +36,7 @@ func _send_left_click(map: GameMap, screen_pos: Vector2) -> void:
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
 	if DisplayServer.get_name() == "headless":
-		down.position = screen_pos - map.position
+		down.position = map.to_local(screen_pos) - map.map_click_area.position
 		down.global_position = screen_pos
 		map.map_click_area.gui_input.emit(down)
 		await get_tree().process_frame
@@ -73,7 +73,7 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 		var r: Rect2 = ctrl.get_global_rect()
 		assert(r.end.x <= 1281.0 and r.end.y <= 721.0, "%s overflows 1280x720: %s" % [ctrl_name, str(r)])
 		for i in range(GameMap.BUILD_PAD_POSITIONS.size()):
-			var pad_screen: Vector2 = GameMap.BUILD_PAD_POSITIONS[i] + map.position
+			var pad_screen: Vector2 = GameMap.BUILD_PAD_POSITIONS[i] * map.scale + map.position
 			assert(not r.has_point(pad_screen), "%s overlaps Pad P%d at %s!" % [ctrl_name, i + 1, str(pad_screen)])
 
 	# Verify ResearchBox is completely removed from the in-game RightPanel shop!
@@ -100,13 +100,13 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	assert(int(Balance.TOWERS["slow"]["cost"]) == 100 and is_equal_approx(float(Balance.TOWERS["slow"]["range"]), 115.0))
 	assert(int(Balance.TOWERS["railgun"]["cost"]) == 375 and is_equal_approx(float(Balance.TOWERS["railgun"]["range"]), 230.0))
 
-	# Verify rigid RightPanel (340x480) and HoverInfoPanel (44px) never resize on hover
+	# Verify rigid RightPanel (320x620 expanded desktop) and HoverInfoPanel never resize on hover
 	var base_right_size: Vector2 = hud.right_panel.size
 	var base_hover_size: Vector2 = hud.hover_info_panel.size
-	assert(base_right_size == Vector2(340, 480), "RightPanel must stay fixed 340x480, got %s" % str(base_right_size))
+	assert(base_right_size == Vector2(320, 620), "RightPanel must stay fixed 320x620, got %s" % str(base_right_size))
 
 	# Verify mobile TopBar buttons exist, fit inside 1280px, and work without a keyboard (Esc/Back)
-	assert(hud.menu_button.visible and hud.fullscreen_button.visible)
+	assert(hud.menu_button.visible and hud.top_recipes_button.visible and not hud.fullscreen_button.visible)
 	assert(hud.clock_label.get_global_rect().end.x <= 1280.0, "TopBar Row2 must fit cleanly inside 1280px, got %.1f" % hud.clock_label.get_global_rect().end.x)
 	hud.menu_button.pressed.emit()
 	assert(hud.pause_overlay.visible, "Mobile Menu button must open PauseOverlay")
@@ -172,12 +172,12 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	assert(not GameState.auto_wave_enabled and hud.auto_wave_button.text == "Auto:OFF" and not hud.pause_auto_wave_check.button_pressed)
 
 	# Verify touch-friendly 34px hit zone selects Pad P1 even when tapped +24px off-center!
-	await _send_left_click(map, Vector2(220.0 + 24.0, 96.0))
+	var p1_screen: Vector2 = GameMap.BUILD_PAD_POSITIONS[0] * map.scale + map.position
+	await _send_left_click(map, p1_screen + Vector2(24.0, 0.0))
 	assert(map.selected_pad_index == 0, "Mobile 34px touch pad hitbox must select Pad P1 at +24px offset")
 	await _send_left_click(map, Vector2(100.0, 200.0))
 
 	# Click Pad P1 -> build Blaster ($90) -> test TargetModeButton cycling; click Laser ($100) -> click Pad P11 -> builds Laser ($190 total spent!)
-	var p1_screen := Vector2(220.0, 96.0)
 	await _send_left_click(map, p1_screen)
 	assert(map.selected_pad_index == 0)
 	hud.build_blaster_button.pressed.emit()
@@ -192,7 +192,8 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	await _send_left_click(map, Vector2(100.0, 200.0))
 	hud.build_laser_button.pressed.emit()
 	assert(map.pending_build_type == "laser")
-	await _send_left_click(map, Vector2(430.0, 64.0 + 322.0))
+	var p11_screen: Vector2 = GameMap.BUILD_PAD_POSITIONS[10] * map.scale + map.position
+	await _send_left_click(map, p11_screen)
 	assert(map.pad_occupancy[10] != null and map.pad_occupancy[10].tower_type == "laser")
 
 	# Verify generous 36px tower selection hitbox (+30px off-center thumb tap still selects tower!)
@@ -234,20 +235,34 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	wm.restart_wave_for_rewind()
 	assert(not hud.guide_panel.visible)
 
-	# Verify speed options: Default = 3.0 (1x), 0.5x = 1.5, 1.5x = 4.5
+	# Verify single-button speed cycler: 1x -> 1.5x -> Pause -> 0.5x -> 1x
 	assert(is_equal_approx(GameState.game_speed, Balance.DEFAULT_GAME_SPEED), "Default speed must be 3.0 (1x)")
-	hud.speed_1x_button.pressed.emit()
-	assert(is_equal_approx(GameState.game_speed, 1.5) and GameState.get_relative_speed_label() == "0.5x")
-	hud.speed_3x_button.pressed.emit()
-	assert(is_equal_approx(GameState.game_speed, 4.5) and GameState.get_relative_speed_label() == "1.5x")
-	hud.speed_2x_button.pressed.emit()
-	assert(is_equal_approx(GameState.game_speed, 3.0) and GameState.get_relative_speed_label() == "1x")
+	assert(hud.speed_cycle_button != null and hud.speed_cycle_button.visible and hud.speed_cycle_button.text == "1x")
+	assert(not hud.speed_pause_button.visible and not hud.speed_1x_button.visible and not hud.speed_2x_button.visible and not hud.speed_3x_button.visible)
+	hud.speed_cycle_button.pressed.emit()
+	assert(not GameState.is_speed_paused and is_equal_approx(GameState.game_speed, 4.5) and hud.speed_cycle_button.text == "1.5x")
+	hud.speed_cycle_button.pressed.emit()
+	assert(GameState.is_speed_paused and hud.speed_cycle_button.text == "||")
+	hud.speed_cycle_button.pressed.emit()
+	assert(not GameState.is_speed_paused and is_equal_approx(GameState.game_speed, 1.5) and hud.speed_cycle_button.text == "0.5x")
+	hud.speed_cycle_button.pressed.emit()
+	assert(not GameState.is_speed_paused and is_equal_approx(GameState.game_speed, 3.0) and hud.speed_cycle_button.text == "1x")
 
-	# Verify 1280x720 TOUCH Phone Landscape activates big touch buttons instead of tiny desktop buttons!
+	# Verify TopBar streamline: red bar, research label, fullscreen & lab buttons hidden; Menu & Book icons next to each other; Refinery in weapons grid
+	assert(not hud.enemy_base_bar.visible, "Top red bar must be removed")
+	assert(not hud.research_label.visible, "Research readout must be removed from wave view")
+	assert(not hud.fullscreen_button.visible, "Fullscreen button must be removed")
+	assert(not hud.level_picker_button.visible, "Levels/Lab button must be removed from wave TopBar")
+	assert(hud.menu_button.icon != null and hud.menu_button.text == "", "Menu button must be an icon button")
+	assert(hud.top_recipes_button != null and hud.top_recipes_button.icon != null and hud.top_recipes_button.get_index() == hud.menu_button.get_index() - 1, "Combinations book icon must sit right beside Menu icon")
+	assert(hud.refinery_button.get_parent() == hud.build_buttons_grid, "Build Refinery must sit with weapons in BuildButtonsGrid")
+	assert(hud.rewind_button.icon != null and hud.pause_button.icon != null and hud.haste_button.icon != null, "Time abilities must use icon buttons")
+
+	# Verify 1280x720 TOUCH Phone Landscape activates sleek 46px TopBar & big thumb targets!
 	hud.force_touch_ui = true
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
-	assert(is_equal_approx(hud.top_bar.size.x, 1280.0) and is_equal_approx(hud.top_bar.size.y, 74.0), "Touch 1280x720 must use sleek 74px TopBar fitting 1280px, got %s" % str(hud.top_bar.size))
-	assert(hud.speed_1x_button.custom_minimum_size.x >= 54.0 and hud.speed_1x_button.custom_minimum_size.y >= 36.0, "Touch speed buttons must be fat thumb targets (>=54x36)")
+	assert(is_equal_approx(hud.top_bar.size.x, 1280.0) and is_equal_approx(hud.top_bar.size.y, 46.0), "Touch 1280x720 must use sleek 46px TopBar fitting 1280px, got %s" % str(hud.top_bar.size))
+	assert(hud.speed_cycle_button.custom_minimum_size.x >= 54.0 and hud.speed_cycle_button.custom_minimum_size.y >= 34.0, "Touch speed cycle button must be thumb-friendly (>=54x34)")
 	assert(hud.build_buttons_grid.columns == 2 and hud.tower_buttons_grid.columns == 2, "Touch 1280x720 must use 2-col shop & upgrades")
 	assert(hud.upg_dmg_button.get_index() == 0 and hud.target_mode_button.get_index() > hud.upg_rng_button.get_index(), "Upgrades must sit above TargetMode so thumbs never fat-finger TargetMode")
 	for ctrl_name in ["TopBar", "RightPanel", "BottomBar"]:
@@ -261,12 +276,12 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	# Verify Pixel 11 Pro responsive aspect modes: 20:9 Landscape (1600x720) & 9:20 Portrait Phone (1280x2844)
 	hud.apply_responsive_layout(Vector2(1600.0, 720.0))
 	assert(is_equal_approx(hud.top_bar.size.x, 1600.0) and is_equal_approx(hud.bottom_bar.size.x, 1600.0))
-	assert(is_equal_approx(hud.bottom_bar.size.y, 108.0), "Phone Landscape BottomBar must be sleek 108px (Surge row removed!) to zoom battlefield up, got %.1f" % hud.bottom_bar.size.y)
-	assert(hud.right_panel.position == Vector2(1140.0, 74.0) and hud.right_panel.size.x == 460.0, "Wide phone RightPanel must be spacious 460px, got pos=%s size=%s" % [str(hud.right_panel.position), str(hud.right_panel.size)])
-	assert(hud.build_buttons_grid.columns == 2 and hud.tower_buttons_grid.columns == 2, "Phone Landscape must use 2-col shop & tower grids to eliminate vertical scrolling")
-	assert(hud.build_blaster_button.custom_minimum_size.y >= 48.0, "Phone landscape shop buttons must be bigger (>=48px)")
-	assert(hud.start_wave_button.custom_minimum_size.y >= 72.0, "Phone landscape bottom action buttons must be big thumb targets (>=72px)")
-	assert(map.scale.x >= 1.05, "20:9 Phone Landscape map must zoom UP (>1.05x) instead of shrinking with dead margins (got %.3f)" % map.scale.x)
+	assert(is_equal_approx(hud.bottom_bar.size.y, 66.0), "Phone Landscape BottomBar must be sleek 66px to expand map, got %.1f" % hud.bottom_bar.size.y)
+	assert(hud.right_panel.position == Vector2(1180.0, 46.0) and hud.right_panel.size.x == 420.0, "Wide phone RightPanel must be 420px, got pos=%s size=%s" % [str(hud.right_panel.position), str(hud.right_panel.size)])
+	assert(hud.build_buttons_grid.columns == 2 and hud.tower_buttons_grid.columns == 2, "Phone Landscape must use 2-col shop & tower grids")
+	assert(hud.build_blaster_button.custom_minimum_size.y >= 44.0, "Phone landscape shop buttons must be >=44px")
+	assert(hud.start_wave_button.custom_minimum_size.y >= 46.0, "Phone landscape bottom action buttons must be >=46px")
+	assert(map.scale.x >= 1.20, "20:9 Phone Landscape map must zoom UP (>=1.20x) with slimmer bars (got %.3f)" % map.scale.x)
 	for ctrl_name in ["TopBar", "RightPanel", "BottomBar"]:
 		var ctrl: Control = hud.get_node(ctrl_name)
 		var r := Rect2(ctrl.position, ctrl.size)
@@ -276,14 +291,14 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 
 	hud.apply_responsive_layout(Vector2(1280.0, 2844.0))
 	assert(is_equal_approx(hud.top_bar.size.x, 1280.0) and is_equal_approx(hud.top_bar.position.y, 36.0), "Portrait TopBar must fit 1280px width cleanly, got %s" % str(hud.top_bar.size))
-	assert(is_equal_approx(hud.top_bar.size.y, 160.0), "Portrait TopBar must use 3-row touch-friendly height (160px), got %.1f" % hud.top_bar.size.y)
-	assert(map.scale.x > 1.35 and is_equal_approx(map.position.y, 196.0))
-	assert(hud.top_controls_row.visible, "Portrait TopBar must split controls onto dedicated Row 3")
-	assert(hud.build_buttons_grid.columns == 2, "Portrait shop must use 2-column grid (no elongated 1280px strips!)")
+	assert(is_equal_approx(hud.top_bar.size.y, 104.0), "Portrait TopBar must use compact 2-row height (104px), got %.1f" % hud.top_bar.size.y)
+	assert(map.scale.x > 1.35 and is_equal_approx(map.position.y, 140.0))
+	assert(hud.top_controls_row.visible, "Portrait TopBar must split controls onto dedicated Row 2")
+	assert(hud.build_buttons_grid.columns == 2, "Portrait shop must use 2-column grid")
 	assert(hud.tower_buttons_grid.columns == 2, "Portrait tower upgrades must use 2-column grid")
-	assert(hud.bottom_actions_grid.columns == 3, "Portrait bottom bar must use 3x2 chunky touch grid")
+	assert(hud.bottom_actions_grid.columns == 4, "Portrait bottom bar must use 1-row 4-button icon bar")
 	assert(hud.build_blaster_button.custom_minimum_size.y >= 84.0, "Portrait shop buttons must be chunky thumb targets (>=84px)")
-	assert(hud.start_wave_button.custom_minimum_size.y >= 104.0, "Portrait bottom buttons must be chunky thumb targets (>=104px)")
+	assert(hud.start_wave_button.custom_minimum_size.y >= 90.0, "Portrait bottom buttons must be chunky thumb targets (>=90px)")
 	assert(hud.right_panel.position.x == 0.0 and is_equal_approx(hud.right_panel.size.x, 1280.0))
 	assert(hud.right_panel.position.y >= map.position.y + GameMap.MAP_HEIGHT * map.scale.y - 1.0)
 	assert(hud.bottom_bar.position.x == 0.0 and is_equal_approx(hud.bottom_bar.size.x, 1280.0))
@@ -295,9 +310,9 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 			assert(not r.has_point(pad_screen), "9:20 Portrait %s overlaps Pad P%d!" % [ctrl_name, i + 1])
 
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
-	assert(hud.build_buttons_grid.columns == 2 and hud.bottom_actions_grid.columns == 6)
-	assert(hud.right_panel.size == Vector2(340.0, 480.0) and is_equal_approx(map.extra_left_margin, 0.0), "Desktop restore mismatch: rp=%s rp_min=%s extra_l=%.1f" % [str(hud.right_panel.size), str(hud.right_panel.get_combined_minimum_size()), map.extra_left_margin])
-	assert(map.position == Vector2(0.0, 64.0) and map.scale == Vector2.ONE)
+	assert(hud.build_buttons_grid.columns == 2 and hud.bottom_actions_grid.columns == 5)
+	assert(hud.right_panel.size == Vector2(320.0, 620.0), "Desktop restore mismatch: rp=%s rp_min=%s" % [str(hud.right_panel.size), str(hud.right_panel.get_combined_minimum_size())])
+	assert(map.scale.x >= 1.02 and map.get_viewport_rect_screen().size == Vector2(960.0, 620.0))
 
 	# Verify Start Menu + Startup Full-Screen Guide Vex greeting & Dismiss button fit inside all 3 viewports!
 	hud.open_start_menu()
@@ -514,15 +529,11 @@ func _test_d_enemy_base_hud_and_multi_wave_cost() -> void:
 	var ba: BaseAttackManager = inst.get_node("BaseAttackManager")
 	hud._refresh_all()
 
-	var txt: String = hud.enemy_base_label.text
-	assert(hud.enemy_base_bar.visible and is_equal_approx(hud.enemy_base_bar.max_value, float(WavesData.MISSION_TARGET_WAVE)))
-	assert(not txt.contains("Wave "), "enemy_base_label must not duplicate the Wave indicator: %s" % txt)
+	assert(not hud.enemy_base_bar.visible, "Top red bar must stay hidden in streamlined HUD")
 	assert(hud.wave_label.text.contains("Wave 1 / 40"), "Single Wave indicator must show Wave 1 / 40: %s" % hud.wave_label.text)
-	assert(txt.contains("Best: W"), "HUD must show Best Wave record: %s" % txt)
-	assert(txt.contains("Chrono-Citadel:"), "HUD must show Chrono-Citadel status: %s" % txt)
 	assert(not ba.can_ascend_citadel(), "Citadel Stage 1 ($1,500) cannot be bought early with $200 starting money")
 
-	print("CHECK_D_PASS hud_milestone_text='%s'" % txt)
+	print("CHECK_D_PASS hud_wave_text='%s'" % hud.wave_label.text)
 	remove_child(inst)
 	inst.queue_free()
 
@@ -741,18 +752,18 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 	# 4c) Verify Area-Based Drag-and-Drop tower placement (both pad-aligned and free-form inside a zone) + rejection outside zones
 	var hud_ref: CanvasLayer = inst.get_node("HUD")
 	GameState.mission.economy["money"] = 2000
-	var p15_screen: Vector2 = GameMap.BUILD_PAD_POSITIONS[14] + map.position # Row 1 Pad P15 (300, 32)
+	var p15_screen: Vector2 = GameMap.BUILD_PAD_POSITIONS[14] * map.scale + map.position # Row 1 Pad P15 (300, 32)
 	var dropped_tower: TowerUnit = hud_ref.drag_and_drop_tower("annihilator", p15_screen + Vector2(10.0, -6.0))
 	assert(dropped_tower != null and dropped_tower.tower_type == "annihilator" and map.pad_occupancy[14] == dropped_tower, "Drag-and-drop near P15 must snap to Row 1 Pad P15 and build Gauss Annihilator")
 
 	# Free-form drop in Level 1 ROW 1 between P15 (300,32) and P2 (380,32) at (340, 32)
-	var free_row_screen: Vector2 = Vector2(340.0, 32.0) + map.position
+	var free_row_screen: Vector2 = Vector2(340.0, 32.0) * map.scale + map.position
 	var free_tower: TowerUnit = hud_ref.drag_and_drop_tower("blaster", free_row_screen)
 	assert(free_tower != null and is_equal_approx(free_tower.position.x, 340.0) and is_equal_approx(free_tower.position.y, 32.0), "Free drag-and-drop inside Level 1 Row 1 area must place tower at (340, 32)")
 
 	# Invalid drop outside placement zones (on the path at (350, 75)) must be rejected and spend $0
 	var money_before_bad_drop: int = GameState.mission.economy["money"]
-	var bad_tower: TowerUnit = hud_ref.drag_and_drop_tower("blaster", Vector2(350.0, 75.0) + map.position)
+	var bad_tower: TowerUnit = hud_ref.drag_and_drop_tower("blaster", Vector2(350.0, 75.0) * map.scale + map.position)
 	assert(bad_tower == null and GameState.mission.economy["money"] == money_before_bad_drop, "Dropping outside placement zones must fail and cost $0")
 
 	# 4d) Verify Start Menu, all 5 Levels (Levels 1..5), their placement zones, and Hive Destroyer blasts (Level 1 = 3 blasts = 167 dmg)
@@ -779,7 +790,7 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 	hud_ref._select_level(3)
 	map.load_level(3)
 	GameState.mission.economy["money"] = 1000
-	var island_drop: TowerUnit = hud_ref.drag_and_drop_tower("laser", Vector2(280.0, 155.0) + map.position)
+	var island_drop: TowerUnit = hud_ref.drag_and_drop_tower("laser", Vector2(280.0, 155.0) * map.scale + map.position)
 	assert(island_drop != null and is_equal_approx(island_drop.position.x, 280.0) and is_equal_approx(island_drop.position.y, 155.0), "2D area drop inside Level 3 ISLAND NW must place tower at (280, 155)")
 	hud_ref.close_start_menu()
 	assert(not hud_ref.start_menu_overlay.visible)

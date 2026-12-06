@@ -395,6 +395,18 @@ func toggle_speed_pause() -> void:
 	set_speed_paused(not is_speed_paused)
 
 
+## Single-button speed cycler: Pause -> 0.5x -> 1x -> 1.5x -> Pause (starts at 1x).
+func cycle_game_speed() -> void:
+	if is_speed_paused:
+		set_game_speed(Balance.SPEED_OPTION_SLOW)
+	elif absf(game_speed - Balance.SPEED_OPTION_SLOW) < 0.15:
+		set_game_speed(Balance.SPEED_OPTION_NORMAL)
+	elif absf(game_speed - Balance.SPEED_OPTION_NORMAL) < 0.15:
+		set_game_speed(Balance.SPEED_OPTION_FAST)
+	else:
+		set_speed_paused(true)
+
+
 func set_sandbox_mode(enabled: bool) -> void:
 	is_sandbox_mode = enabled
 	sandbox_leaks = 0

@@ -24,16 +24,16 @@ Master checklist for the Telegram #194–#196 feedback and creator rulings locke
 - [x] Ensure Citadel upgrade hover/tap details display cleanly in the fixed `HoverInfoPanel` across Desktop, Wide Phone, and Portrait.
 - [x] Verify with `test_step7`, `test_step8`, `test_playtest_part2` and update affected Citadel assertions.
 
-## Part 4 — Compact Gameplay HUD & Expanded Map Area [PENDING]
-- [ ] Remove the top red progress bar (`EnemyBaseBar` / `EnemyBaseBox`).
-- [ ] Remove `ResearchLabel` and `Levels / Lab` button from the in-wave TopBar (Research Lab lives outside levels).
-- [ ] Remove the `FullscreenButton` (`Full`) from TopBar.
-- [ ] Turn `MenuButton` into a compact icon button, and place a `Combinations` (book) icon button directly beside it in TopBar.
-- [ ] Replace the 4 speed buttons (`||`, `0.5x`, `1x`, `1.5x`) with one cycling button (`Pause -> 0.5x -> 1x -> 1.5x -> Pause`, starting at `1x`).
-- [ ] Turn Time Freeze, Overclock, and Temporal Rewind in BottomBar into compact icon buttons (with cost/cooldown badges and HoverInfoPanel tooltips).
-- [ ] Move **Build Refinery** out of BottomBar into the RightPanel build menu alongside towers (plus accessible Refinery Tech upgrade).
-- [ ] Shrink TopBar and BottomBar heights and expand playable map area / camera framing in `scripts/hud.gd` and `scripts/map.gd` across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`).
-- [ ] Verify with `test_step5`, `test_step8`, `test_playtest_part2` and visual `qa_capture` screenshots.
+## Part 4 — Compact Gameplay HUD & Expanded Map Area [DONE]
+- [x] Remove the top red progress bar (`EnemyBaseBar` / `EnemyBaseBox`).
+- [x] Remove `ResearchLabel` and `Levels / Lab` button from the in-wave TopBar (Research Lab lives outside levels).
+- [x] Remove the `FullscreenButton` (`Full`) from TopBar.
+- [x] Turn `MenuButton` into a compact icon button, and place a `Combinations` (book) icon button directly beside it in TopBar.
+- [x] Replace the 4 speed buttons (`||`, `0.5x`, `1x`, `1.5x`) with one cycling button (`Pause -> 0.5x -> 1x -> 1.5x -> Pause`, starting at `1x`).
+- [x] Turn Time Freeze, Overclock, and Temporal Rewind in BottomBar into compact icon buttons (with cost/cooldown badges and HoverInfoPanel tooltips).
+- [x] Move **Build Refinery** out of BottomBar into the RightPanel build menu alongside towers (plus Refinery Tech upgrade shown once 1+ Refinery is owned).
+- [x] Shrink TopBar and BottomBar heights and expand playable map area / camera framing with horizontal + vertical terrain bleed in `scripts/hud.gd` and `scripts/map.gd` across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`).
+- [x] Verify with `test_step5`, `test_step8`, `test_playtest_part2` and visual `qa_capture` screenshots.
 
 ## Part 5 — Local Mid-Run Saves (8 Manual Slots + Auto-Save) & Revamped In-Wave Pause Menu [PENDING]
 - [ ] Build `scripts/save_manager.gd` with versioned JSON snapshots under `user://saves/` (`autosave.json` + `slot_1.json`..`slot_8.json`), full schema validation, and corruption resilience.

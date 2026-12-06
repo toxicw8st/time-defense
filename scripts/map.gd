@@ -113,6 +113,8 @@ var active_relay_links: Array[Dictionary] = []
 var economy_ref: Node = null
 var extra_left_margin: float = 0.0
 var extra_right_margin: float = 0.0
+var extra_top_margin: float = 0.0
+var extra_bottom_margin: float = 0.0
 var visual_time: float = 0.0
 
 # P0 Performance caches: static backdrop canvas, projectile pool, per-frame active enemy & Conduit shield caches
@@ -642,14 +644,16 @@ func cancel_drag_placement() -> void:
 	queue_redraw()
 
 
-func set_viewport_margins(left_m: float, right_m: float) -> void:
+func set_viewport_margins(left_m: float, right_m: float, top_m: float = 0.0, bottom_m: float = 0.0) -> void:
 	extra_left_margin = maxf(0.0, left_m)
 	extra_right_margin = maxf(0.0, right_m)
+	extra_top_margin = maxf(0.0, top_m)
+	extra_bottom_margin = maxf(0.0, bottom_m)
 	if map_click_area != null:
 		map_click_area.offset_left = -extra_left_margin
-		map_click_area.offset_top = 0.0
+		map_click_area.offset_top = -extra_top_margin
 		map_click_area.offset_right = MAP_WIDTH + extra_right_margin
-		map_click_area.offset_bottom = MAP_HEIGHT
+		map_click_area.offset_bottom = MAP_HEIGHT + extra_bottom_margin
 	_queue_static_redraw()
 	queue_redraw()
 
@@ -1158,7 +1162,7 @@ func _on_map_gui_input(event: InputEvent) -> void:
 		return
 	var click_offset: Vector2 = map_click_area.position if map_click_area != null else Vector2.ZERO
 	var local_pos: Vector2 = event.position + click_offset
-	var map_bounds := Rect2(Vector2(-extra_left_margin, 0.0), Vector2(MAP_WIDTH + extra_left_margin + extra_right_margin, MAP_HEIGHT))
+	var map_bounds := Rect2(Vector2(-extra_left_margin, -extra_top_margin), Vector2(MAP_WIDTH + extra_left_margin + extra_right_margin, MAP_HEIGHT + extra_top_margin + extra_bottom_margin))
 	var in_map: bool = map_bounds.has_point(local_pos)
 
 	if event is InputEventMouseMotion:
@@ -2305,9 +2309,12 @@ func _draw_static_layer() -> void:
 	var sl: Node2D = _static_layer
 	var font: Font = ThemeDB.fallback_font
 	var full_w: float = MAP_WIDTH + extra_left_margin + extra_right_margin
+	var full_h: float = MAP_HEIGHT + extra_top_margin + extra_bottom_margin
 	var left_x: float = -extra_left_margin
 	var right_x: float = MAP_WIDTH + extra_right_margin
-	var arena_rect := Rect2(Vector2(left_x, 0.0), Vector2(full_w, MAP_HEIGHT))
+	var top_y: float = -extra_top_margin
+	var bot_y: float = MAP_HEIGHT + extra_bottom_margin
+	var arena_rect := Rect2(Vector2(left_x, top_y), Vector2(full_w, full_h))
 	var lvl_cfg: Dictionary = get_level_config(current_level_id)
 	var lvl_accent: Color = lvl_cfg["accent"]
 	var bg_base: Color = lvl_cfg.get("bg_base", Color(0.06, 0.08, 0.13))
@@ -2317,21 +2324,21 @@ func _draw_static_layer() -> void:
 	# 1) Planet Battlefield Terrain (painted high-DPI world map when available, rich biome fallback otherwise)
 	sl.draw_rect(arena_rect, bg_base)
 	if planet_tex != null:
-		# Cover-fit seamlessly across the full arena including widescreen horizontal bleed margins
+		# Cover-fit seamlessly across the full arena including horizontal & vertical bleed margins
 		sl.draw_texture_rect(planet_tex, arena_rect, false, Color(0.95, 0.97, 1.0, 1.0))
 		# Light tactical vignette wash so bright turrets, glowing tethers & aliens maintain crisp contrast
 		sl.draw_rect(arena_rect, Color(bg_base.r * 0.5, bg_base.g * 0.5, bg_base.b * 0.5, 0.16))
 		# Ultra-subtle tactical range reference lines (barely visible over painted terrain)
 		var gx_p: float = -floorf(extra_left_margin / 80.0) * 80.0
 		while gx_p <= right_x:
-			sl.draw_line(Vector2(gx_p, 0.0), Vector2(gx_p, MAP_HEIGHT), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.06), 1.0)
+			sl.draw_line(Vector2(gx_p, top_y), Vector2(gx_p, bot_y), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.06), 1.0)
 			gx_p += 80.0
-		var gy_p: float = 80.0
-		while gy_p < MAP_HEIGHT:
+		var gy_p: float = -floorf(extra_top_margin / 80.0) * 80.0
+		while gy_p <= bot_y:
 			sl.draw_line(Vector2(left_x, gy_p), Vector2(right_x, gy_p), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.06), 1.0)
 			gy_p += 80.0
 	else:
-		sl.draw_rect(Rect2(Vector2(left_x + 12.0, 12.0), Vector2(full_w - 24.0, MAP_HEIGHT - 24.0)), bg_base.lightened(0.05))
+		sl.draw_rect(Rect2(Vector2(left_x + 12.0, top_y + 12.0), Vector2(full_w - 24.0, full_h - 24.0)), bg_base.lightened(0.05))
 		# Biome-specific subtle procedural surface features (craters / canopy rings / crystal shards / magma cracks / hive nodes)
 		for bi in range(14):
 			var bx: float = fmod(float(bi * 173 + current_level_id * 89), MAP_WIDTH - 60.0) + 30.0
@@ -2341,23 +2348,23 @@ func _draw_static_layer() -> void:
 			sl.draw_arc(Vector2(bx, by), br, 0.0, TAU, 20, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.14), 1.4)
 		var gx_minor: float = -floorf(extra_left_margin / 40.0) * 40.0
 		while gx_minor <= right_x:
-			sl.draw_line(Vector2(gx_minor, 0.0), Vector2(gx_minor, MAP_HEIGHT), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.08), 1.0)
+			sl.draw_line(Vector2(gx_minor, top_y), Vector2(gx_minor, bot_y), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.08), 1.0)
 			gx_minor += 40.0
-		var gy_minor: float = 40.0
-		while gy_minor < MAP_HEIGHT:
+		var gy_minor: float = -floorf(extra_top_margin / 40.0) * 40.0
+		while gy_minor <= bot_y:
 			sl.draw_line(Vector2(left_x, gy_minor), Vector2(right_x, gy_minor), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.08), 1.0)
 			gy_minor += 40.0
 		var gx: float = -floorf(extra_left_margin / 80.0) * 80.0
 		while gx <= right_x:
-			sl.draw_line(Vector2(gx, 0.0), Vector2(gx, MAP_HEIGHT), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.16), 1.0)
-			var cy: float = 80.0
-			while cy < MAP_HEIGHT:
+			sl.draw_line(Vector2(gx, top_y), Vector2(gx, bot_y), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.16), 1.0)
+			var cy: float = -floorf(extra_top_margin / 80.0) * 80.0
+			while cy <= bot_y:
 				sl.draw_line(Vector2(gx - 3.0, cy), Vector2(gx + 3.0, cy), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.28), 1.0)
 				sl.draw_line(Vector2(gx, cy - 3.0), Vector2(gx, cy + 3.0), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.28), 1.0)
 				cy += 80.0
 			gx += 80.0
-		var gy: float = 80.0
-		while gy < MAP_HEIGHT:
+		var gy: float = -floorf(extra_top_margin / 80.0) * 80.0
+		while gy <= bot_y:
 			sl.draw_line(Vector2(left_x, gy), Vector2(right_x, gy), Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.16), 1.0)
 			gy += 80.0
 

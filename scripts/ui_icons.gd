@@ -286,6 +286,46 @@ static func create_icon(kind: String) -> ImageTexture:
 			_fill_rect(img, 5, 10, 19, 14, Color(0.88, 0.56, 1.0))
 			_fill_circle(img, 12, 12, 3, Color(0.18, 0.06, 0.30))
 			_fill_circle(img, 12, 12, 1, Color(1.0, 0.86, 1.0))
+		"menu":
+			# Crisp 3-bar hamburger menu icon
+			_fill_rect(img, 5, 6, 19, 8, Color(0.92, 0.97, 1.0))
+			_fill_rect(img, 5, 11, 19, 13, Color(0.55, 0.90, 1.0))
+			_fill_rect(img, 5, 16, 19, 18, Color(0.92, 0.97, 1.0))
+		"time_freeze":
+			# Crisp icy cyan stasis snowflake crystal
+			_fill_rect(img, 11, 3, 13, 21, Color(0.55, 0.96, 1.0))
+			_fill_rect(img, 3, 11, 21, 13, Color(0.55, 0.96, 1.0))
+			for d in range(-6, 7):
+				_fill_rect(img, 12 + d, 12 + d, 13 + d, 13 + d, Color(0.80, 0.98, 1.0))
+				_fill_rect(img, 12 + d, 12 - d, 13 + d, 13 - d, Color(0.80, 0.98, 1.0))
+			_fill_circle(img, 12, 12, 3, Color.WHITE)
+		"time_overclock":
+			# Crisp emerald-gold fast-forward overdrive arrows
+			for dy in range(-5, 6):
+				var w: int = 6 - absi(dy)
+				_fill_rect(img, 5, 12 + dy, 5 + w, 13 + dy, Color(0.35, 0.98, 0.72))
+				_fill_rect(img, 12, 12 + dy, 12 + w, 13 + dy, Color(1.0, 0.92, 0.38))
+		"time_rewind":
+			# Crisp violet-cyan double rewind arrows
+			for dy in range(-5, 6):
+				var w: int = 6 - absi(dy)
+				_fill_rect(img, 11 - w, 12 + dy, 11, 13 + dy, Color(0.86, 0.56, 1.0))
+				_fill_rect(img, 18 - w, 12 + dy, 18, 13 + dy, Color(0.52, 0.92, 1.0))
+		"refinery":
+			# Crisp emerald-gold chrono refinery crystal tower
+			_fill_rect(img, 5, 15, 19, 20, Color(0.18, 0.52, 0.38))
+			_stroke_rect(img, 5, 15, 19, 20, Color(0.45, 0.96, 0.72))
+			_fill_rect(img, 7, 9, 11, 15, Color(0.32, 0.88, 0.62))
+			_fill_rect(img, 13, 6, 17, 15, Color(1.0, 0.84, 0.30))
+			_fill_rect(img, 14, 7, 16, 10, Color(1.0, 0.98, 0.76))
+		"save":
+			# Crisp cyan data-disk save icon
+			_fill_rect(img, 4, 4, 20, 20, Color(0.24, 0.58, 0.88))
+			_stroke_rect(img, 4, 4, 20, 20, Color(0.70, 0.94, 1.0))
+			_fill_rect(img, 7, 4, 17, 10, Color(0.90, 0.97, 1.0))
+			_fill_rect(img, 13, 5, 15, 9, Color(0.22, 0.44, 0.68))
+			_fill_rect(img, 7, 13, 17, 19, Color(0.12, 0.20, 0.32))
+			_fill_rect(img, 8, 15, 16, 17, Color(0.45, 0.95, 0.78))
 		_:
 			_fill_rect(img, 6, 6, 18, 18, Color(0.55, 0.75, 0.95))
 
