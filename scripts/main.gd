@@ -57,7 +57,12 @@ func _ready() -> void:
 		map.load_level(GameState.selected_map_level)
 		GameState.reset_mission()
 		on_new_level_started()
-		hud._refresh_all()
+		if hud != null:
+			if GameState.is_sandbox_mode and hud.sandbox_panel != null:
+				hud._sandbox_collapsed = false
+				hud.sandbox_panel.visible = true
+				hud._refresh_sandbox_ui()
+			hud.close_start_menu()
 		return
 
 	# Capture initial wave-start snapshot cleanly

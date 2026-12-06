@@ -565,6 +565,24 @@ func get_next_research_cost(node_key: String) -> int:
 	return int(costs[rank])
 
 
+func buy_meta_research(node_key: String) -> bool:
+	if not Balance.RESEARCH_NODES.has(node_key):
+		return false
+	var cost: int = get_next_research_cost(node_key)
+	if cost < 0 or meta_research < cost:
+		return false
+	if not spend_research(cost):
+		return false
+	var new_rank: int = get_research_rank(node_key) + 1
+	meta_research_ranks[node_key] = new_rank
+	_sync_mission_research_mirror()
+	save_meta_progress()
+	economy_changed.emit()
+	if AnalyticsManager != null:
+		AnalyticsManager.record_research_bought(node_key, new_rank, cost)
+	return true
+
+
 func award_kill_earnings(enemy_type: String, money_gained: int, research_gained: int, world_pos: Vector2, is_replay: bool = false) -> void:
 	add_money(money_gained, true)
 	var actual_r: int = add_research(research_gained, is_replay)

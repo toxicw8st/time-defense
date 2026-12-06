@@ -42,17 +42,17 @@ Master checklist for the Telegram #194–#196 feedback and creator rulings locke
 - [x] Redesign the in-wave Pause Menu cleanly into a 4-tab Game Menu (`Menu`, `Saves (8 Slots)`, `Settings`, `Guide` — zero Research Lab inside waves).
 - [x] Add headless regression test `tests/test_saves.tscn` + `tests/test_saves.gd` covering auto-save, all 8 slots, mid-wave wave-start snapshotting, full restore round-trip, overwrite on level switch, malformed file handling, and Pause Menu tabs.
 
-## Part 6 — Standalone Start Menu Page (Title Hub Outside Levels) [PENDING]
-- [ ] Create dedicated standalone Start Menu scene (`scenes/title_screen.tscn` + `scripts/title_screen.gd`) with opaque sci-fi background and full-page navigation (no battlefield peeking behind it).
-- [ ] Wire Start Menu pages:
-  - Home Hub (Continue from Auto-Save if available, Play / Choose Level, Load Saved Game, Combinations Book, Research Lab, Settings)
-  - Choose Level / Campaign (planet cards, stars, best waves, difficulty, Sandbox toggle, Launch)
-  - Detailed Combinations Book (all 28 visual cards + clickable Damage/Defense Guide)
-  - Research Lab (meta-research spending moved completely outside of levels)
+## Part 6 — Standalone Start Menu Page (Title Hub Outside Levels) [DONE]
+- [x] Create dedicated standalone Start Menu scene (`scenes/title_screen.tscn` + `scripts/title_screen.gd`) with opaque sci-fi background and full-page navigation (no battlefield peeking behind it).
+- [x] Wire Start Menu pages:
+  - Home Hub (Continue from Auto-Save if available, Choose Level, Load Saved Game, Combinations Book, Research Lab, Sandbox Mode, Settings + Commander Vex greeting)
+  - Choose Level / Campaign (planet cards, stars, best waves, planet preview art, difficulty, Launch Mission & Launch Sandbox)
+  - Detailed Combinations Book (search, base-tower filter chips, inline Damage/Defense matchup guide, all 28 visual cards + Tier 4 & Tier 5 Apex upgrade details)
+  - Research Lab (meta-research spending moved completely outside of levels via `GameState.buy_meta_research`)
   - Load Save (8 manual slots + Auto-Save with Load & Delete)
-  - Settings (audio sliders, mute, accessibility, gameplay toggles, App/Download info)
-- [ ] Set `run/main_scene="res://scenes/title_screen.tscn"` in `project.godot` and wire clean scene transitions between `title_screen.tscn` and `main.tscn` (preserving direct `main.tscn` test execution).
-- [ ] Add headless layout/navigation test for `title_screen.tscn` across Desktop, Wide Phone, and Portrait viewports.
+  - Settings (audio sliders, mute, accessibility, gameplay toggles)
+- [x] Set `run/main_scene="res://scenes/title_screen.tscn"` in `project.godot` and wire clean scene transitions between `title_screen.tscn` and `main.tscn` (preserving direct `main.tscn` test execution).
+- [x] Add headless layout/navigation test (`tests/test_title_screen.tscn` + `tests/test_title_screen.gd` — `TITLE_SCREEN_TEST_PASSED`) for `title_screen.tscn` across Desktop, Wide Phone, and Portrait viewports.
 
 ## Part 7 — Full Visual QA Sweep & Regression Verification [PENDING]
 - [ ] Capture and visually inspect rendered screenshots across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`) for Title Screen pages, slim gameplay HUD + expanded map, Citadel tower-style panel, new Pause Menu, and 8-slot Save/Load screen.

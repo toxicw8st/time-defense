@@ -611,6 +611,10 @@ func close_start_menu() -> void:
 
 
 func open_between_levels_screen() -> void:
+	var is_real_root: bool = (get_parent() != null and get_parent().get_parent() == get_tree().root)
+	if is_real_root and ResourceLoader.exists("res://scenes/title_screen.tscn"):
+		return_to_title_screen("lab")
+		return
 	end_overlay.visible = false
 	if start_menu_overlay != null:
 		start_menu_overlay.visible = false
@@ -959,8 +963,8 @@ func _build_start_menu() -> void:
 		end_main_menu_button.custom_minimum_size = Vector2(0.0, 40.0)
 		end_main_menu_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		end_main_menu_button.add_theme_font_size_override("font_size", 12)
-		end_main_menu_button.text = "Main Menu (Planets 1-5)"
-		end_main_menu_button.pressed.connect(open_start_menu)
+		end_main_menu_button.text = "Title Screen"
+		end_main_menu_button.pressed.connect(func() -> void: return_to_title_screen("home"))
 		UIIcons.apply_right_button_theme(end_main_menu_button, Color(0.42, 0.72, 0.96))
 		end_actions_grid.add_child(end_main_menu_button)
 
