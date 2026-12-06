@@ -35,12 +35,12 @@ Master checklist for the Telegram #194–#196 feedback and creator rulings locke
 - [x] Shrink TopBar and BottomBar heights and expand playable map area / camera framing with horizontal + vertical terrain bleed in `scripts/hud.gd` and `scripts/map.gd` across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`).
 - [x] Verify with `test_step5`, `test_step8`, `test_playtest_part2` and visual `qa_capture` screenshots.
 
-## Part 5 — Local Mid-Run Saves (8 Manual Slots + Auto-Save) & Revamped In-Wave Pause Menu [PENDING]
-- [ ] Build `scripts/save_manager.gd` with versioned JSON snapshots under `user://saves/` (`autosave.json` + `slot_1.json`..`slot_8.json`), full schema validation, and corruption resilience.
-- [ ] Capture wave-start snapshots cleanly: auto-save after each wave completes (overwritten when starting a different level), and manual saves always capture the start of the current wave (current BUILD setup if between waves, or wave-start snapshot if mid-wave).
-- [ ] Implement full restore path in `scripts/main.gd` + `scripts/map.gd` + `scripts/game_state.gd` (restores map, wave, lives, cash, placed towers + upgrades/combos/apex/targeting/stats, refineries + tier, Citadel stage + modules, time ability tiers + cooldowns, cleared waves, difficulty, endless flag).
-- [ ] Redesign the in-wave Pause Menu cleanly (Resume, Save / Load 8-slot + Auto-Save screen, Settings, Restart Level, Return to Title Screen — zero Research Lab inside waves).
-- [ ] Add headless regression test `tests/test_saves.tscn` + `tests/test_saves.gd` covering auto-save, all 8 slots, mid-wave wave-start snapshotting, full restore round-trip, overwrite on level switch, and malformed file handling.
+## Part 5 — Local Mid-Run Saves (8 Manual Slots + Auto-Save) & Revamped In-Wave Pause Menu [DONE]
+- [x] Build `scripts/save_manager.gd` with versioned JSON snapshots under `user://saves/` (`autosave.json` + `slot_1.json`..`slot_8.json`), full schema validation, and corruption resilience.
+- [x] Capture wave-start snapshots cleanly: auto-save after each wave completes (and on early-called waves; overwritten when starting a different level), and manual saves always capture the start of the current wave (current BUILD setup if between waves, or wave-start snapshot if mid-wave).
+- [x] Implement full restore path in `scripts/main.gd`, `scripts/map.gd`, `scripts/tower.gd`, and `scripts/game_state.gd` (restores map, wave in BUILD phase, lives, cash, placed towers + upgrades/combos/apex/targeting/stats, refineries + tier, Citadel stage + modules, time ability tiers + cooldowns, cleared waves, difficulty, endless flag).
+- [x] Redesign the in-wave Pause Menu cleanly into a 4-tab Game Menu (`Menu`, `Saves (8 Slots)`, `Settings`, `Guide` — zero Research Lab inside waves).
+- [x] Add headless regression test `tests/test_saves.tscn` + `tests/test_saves.gd` covering auto-save, all 8 slots, mid-wave wave-start snapshotting, full restore round-trip, overwrite on level switch, malformed file handling, and Pause Menu tabs.
 
 ## Part 6 — Standalone Start Menu Page (Title Hub Outside Levels) [PENDING]
 - [ ] Create dedicated standalone Start Menu scene (`scenes/title_screen.tscn` + `scripts/title_screen.gd`) with opaque sci-fi background and full-page navigation (no battlefield peeking behind it).

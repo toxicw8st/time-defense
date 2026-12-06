@@ -1415,6 +1415,21 @@ func build_tower_in_zone(drop_pos: Vector2, tower_type: String, zone_idx: int = 
 	return tower
 
 
+func restore_tower_from_snapshot(td: Dictionary) -> TowerUnit:
+	var ttype: String = str(td.get("tower_type", ""))
+	if not Balance.TOWERS.has(ttype):
+		return null
+	var tower: TowerUnit = tower_scene.instantiate()
+	towers_container.add_child(tower)
+	tower.restore_from_snapshot(next_tower_id, td, self)
+	next_tower_id += 1
+	var p_idx: int = tower.pad_index
+	if p_idx >= 0 and p_idx < pad_occupancy.size() and pad_occupancy[p_idx] == null:
+		pad_occupancy[p_idx] = tower
+	placed_towers.append(tower)
+	return tower
+
+
 func _clear_combine_highlights() -> void:
 	for t in get_all_towers():
 		if t.is_combine_highlighted or t.combine_badge_text != "":

@@ -101,6 +101,7 @@ signal start_wave_requested
 @onready var end_lab_button: Button = $EndOverlay/Margin/VBox/EndLabButton
 @onready var restart_button: Button = $EndOverlay/Margin/VBox/RestartButton
 
+var main_ref: Node = null
 var map_ref: GameMap = null
 var wave_manager_ref: WaveManager = null
 var economy_ref: EconomyManager = null
@@ -140,6 +141,16 @@ var lab_sandbox_button: Button = null
 var pause_main_menu_button: Button = null
 var pause_recipes_button: Button = null
 var pause_analytics_button: Button = null
+var pause_saves_button: Button = null
+var pause_settings_button: Button = null
+var pause_subtitle_label: Label = null
+var pause_tab_buttons: Dictionary = {}
+var pause_tab_pages: Dictionary = {}
+var pause_current_tab: String = "menu"
+var pause_saves_status_label: Label = null
+var pause_saves_list_box: VBoxContainer = null
+var pause_saves_grid: GridContainer = null
+var pause_action_grid: GridContainer = null
 var pause_auto_wave_check: CheckBox = null
 var pause_sfx_mute_check: CheckBox = null
 var pause_dmg_popups_check: CheckBox = null
@@ -861,14 +872,14 @@ func _build_start_menu() -> void:
 	UIIcons.apply_right_button_theme(start_analytics_button, Color(0.28, 0.86, 0.96))
 	start_action_grid.add_child(start_analytics_button)
 
-	# Also add "Main Menu" buttons to PauseOverlay and EndOverlay
+	# Also add "Main Menu" button reference for EndOverlay; PauseOverlay gets a full modern tabbed menu below
 	var pause_btns := get_node_or_null("PauseOverlay/Margin/VBox/PauseButtons") as HBoxContainer
 	if pause_btns != null:
 		pause_main_menu_button = Button.new()
 		pause_main_menu_button.name = "PauseMainMenuButton"
 		pause_main_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pause_main_menu_button.text = "Main Menu"
-		pause_main_menu_button.pressed.connect(open_start_menu)
+		pause_main_menu_button.text = "Title Screen"
+		pause_main_menu_button.pressed.connect(func() -> void: return_to_title_screen("home"))
 		UIIcons.apply_right_button_theme(pause_main_menu_button, Color(0.42, 0.72, 0.96))
 		pause_btns.add_child(pause_main_menu_button)
 
@@ -953,84 +964,210 @@ func _build_start_menu() -> void:
 		UIIcons.apply_right_button_theme(end_main_menu_button, Color(0.42, 0.72, 0.96))
 		end_actions_grid.add_child(end_main_menu_button)
 
-	# Pause Overlay settings (Auto-Wave, Mute SFX, Crit Popups, 21 Recipes)
+	# Revamped In-Wave Game Menu (Tabbed: Menu | Saves (8 Slots + Auto-Save) | Settings | Guide)
 	var pause_vbox := get_node_or_null("PauseOverlay/Margin/VBox") as VBoxContainer
 	if pause_vbox != null:
-		pause_extra_grid = GridContainer.new()
-		pause_extra_grid.name = "PauseExtraOptions"
-		pause_extra_grid.columns = 5
-		pause_extra_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pause_extra_grid.add_theme_constant_override("h_separation", 12)
-		pause_extra_grid.add_theme_constant_override("v_separation", 8)
-		pause_vbox.add_child(pause_extra_grid)
-		pause_vbox.move_child(pause_extra_grid, pause_mute_check.get_index() + 1)
+		pause_vbox.add_theme_constant_override("separation", 10)
+		var p_title := pause_vbox.get_node_or_null("PauseTitle") as Label
+		if p_title != null:
+			p_title.text = "GAME MENU"
+			p_title.add_theme_font_size_override("font_size", 20)
+			p_title.add_theme_color_override("font_color", Color(0.48, 0.92, 1.0))
 
-		pause_auto_wave_check = CheckBox.new()
-		pause_auto_wave_check.name = "PauseAutoWaveCheck"
-		pause_auto_wave_check.text = "Auto-Start Waves"
-		pause_auto_wave_check.button_pressed = GameState.auto_wave_enabled
-		pause_auto_wave_check.toggled.connect(func(on: bool) -> void:
-			GameState.auto_wave_enabled = on
-			GameState.save_meta_progress()
-			_refresh_auto_wave_button()
-		)
-		UIIcons.style_checkbox(pause_auto_wave_check, Color(0.45, 0.88, 1.0))
-		pause_extra_grid.add_child(pause_auto_wave_check)
+		pause_subtitle_label = Label.new()
+		pause_subtitle_label.name = "PauseSubtitleLabel"
+		pause_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pause_subtitle_label.add_theme_font_size_override("font_size", 11)
+		pause_subtitle_label.add_theme_color_override("font_color", Color(0.74, 0.86, 0.96))
+		pause_subtitle_label.text = "Aegis Prime  •  Wave 1  •  Standard"
+		pause_vbox.add_child(pause_subtitle_label)
+		if p_title != null:
+			pause_vbox.move_child(pause_subtitle_label, p_title.get_index() + 1)
 
-		pause_sfx_mute_check = CheckBox.new()
-		pause_sfx_mute_check.name = "PauseSfxMuteCheck"
-		pause_sfx_mute_check.text = "Mute SFX"
-		pause_sfx_mute_check.button_pressed = SfxManager.muted if SfxManager != null else false
-		pause_sfx_mute_check.toggled.connect(func(on: bool) -> void:
-			if SfxManager != null:
-				SfxManager.set_muted(on)
-			GameState.save_meta_progress()
-		)
-		UIIcons.style_checkbox(pause_sfx_mute_check, Color(0.45, 0.88, 1.0))
-		pause_extra_grid.add_child(pause_sfx_mute_check)
+		# Clean Top Tab Bar inside the Game Menu
+		var tab_row := HBoxContainer.new()
+		tab_row.name = "PauseTabRow"
+		tab_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_row.add_theme_constant_override("separation", 8)
+		pause_vbox.add_child(tab_row)
+		pause_vbox.move_child(tab_row, pause_subtitle_label.get_index() + 1)
 
-		pause_dmg_popups_check = CheckBox.new()
-		pause_dmg_popups_check.name = "PauseDmgPopupsCheck"
-		pause_dmg_popups_check.text = "Crit Popups"
-		pause_dmg_popups_check.button_pressed = GameState.show_damage_numbers
-		pause_dmg_popups_check.toggled.connect(func(on: bool) -> void:
-			GameState.show_damage_numbers = on
-			GameState.save_meta_progress()
-		)
-		UIIcons.style_checkbox(pause_dmg_popups_check, Color(0.45, 0.88, 1.0))
-		pause_extra_grid.add_child(pause_dmg_popups_check)
+		var tab_defs: Array[Array] = [
+			["menu", "Menu", Color(0.32, 0.86, 0.68)],
+			["saves", "Saves (8 Slots)", Color(0.36, 0.78, 1.0)],
+			["settings", "Settings", Color(0.68, 0.56, 0.96)],
+			["guide", "Guide", Color(0.95, 0.78, 0.30)],
+		]
+		pause_tab_buttons.clear()
+		pause_tab_pages.clear()
+		for td in tab_defs:
+			var tkey: String = str(td[0])
+			var tbtn := Button.new()
+			tbtn.name = "PauseTab_" + tkey
+			tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tbtn.custom_minimum_size = Vector2(0.0, 34.0)
+			tbtn.text = str(td[1])
+			if tkey == "saves":
+				tbtn.icon = UIIcons.create_icon("save")
+				tbtn.expand_icon = false
+			tbtn.add_theme_font_size_override("font_size", 12)
+			var tk_copy: String = tkey
+			tbtn.pressed.connect(func() -> void: _switch_pause_tab(tk_copy))
+			UIIcons.apply_right_button_theme(tbtn, td[2])
+			tab_row.add_child(tbtn)
+			pause_tab_buttons[tkey] = tbtn
+
+		var tab_sep := HSeparator.new()
+		pause_vbox.add_child(tab_sep)
+		pause_vbox.move_child(tab_sep, tab_row.get_index() + 1)
+
+		# --- TAB 1: MENU (Clean 2x3 action card grid!) ---
+		var menu_page := VBoxContainer.new()
+		menu_page.name = "PauseTabPage_menu"
+		menu_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		menu_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		menu_page.add_theme_constant_override("separation", 12)
+		pause_vbox.add_child(menu_page)
+		pause_tab_pages["menu"] = menu_page
+
+		pause_action_grid = GridContainer.new()
+		pause_action_grid.name = "PauseActionGrid"
+		pause_action_grid.columns = 2
+		pause_action_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pause_action_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		pause_action_grid.add_theme_constant_override("h_separation", 12)
+		pause_action_grid.add_theme_constant_override("v_separation", 12)
+		menu_page.add_child(pause_action_grid)
+
+		pause_resume_button.text = "Resume Game"
+		pause_resume_button.custom_minimum_size = Vector2(0.0, 54.0)
+		pause_resume_button.add_theme_font_size_override("font_size", 14)
+		UIIcons.apply_right_button_theme(pause_resume_button, Color(0.28, 0.90, 0.62), true)
+		pause_resume_button.reparent(pause_action_grid)
+
+		pause_saves_button = Button.new()
+		pause_saves_button.name = "PauseSavesButton"
+		pause_saves_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pause_saves_button.custom_minimum_size = Vector2(0.0, 54.0)
+		pause_saves_button.text = "Save / Load (8 Slots)"
+		pause_saves_button.icon = UIIcons.create_icon("save")
+		pause_saves_button.expand_icon = false
+		pause_saves_button.add_theme_font_size_override("font_size", 13)
+		pause_saves_button.pressed.connect(func() -> void: _switch_pause_tab("saves"))
+		UIIcons.apply_right_button_theme(pause_saves_button, Color(0.36, 0.80, 1.0))
+		pause_action_grid.add_child(pause_saves_button)
 
 		pause_recipes_button = Button.new()
 		pause_recipes_button.name = "PauseRecipesButton"
-		pause_recipes_button.text = "Combinations"
+		pause_recipes_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pause_recipes_button.custom_minimum_size = Vector2(0.0, 54.0)
+		pause_recipes_button.text = "Combinations Book"
 		pause_recipes_button.icon = UIIcons.create_icon("book")
 		pause_recipes_button.expand_icon = false
+		pause_recipes_button.add_theme_font_size_override("font_size", 13)
 		pause_recipes_button.pressed.connect(func() -> void:
 			if pause_overlay.visible:
 				_toggle_pause_menu()
 			open_recipes_overlay()
 		)
 		UIIcons.apply_right_button_theme(pause_recipes_button, Color(0.95, 0.78, 0.30))
-		pause_extra_grid.add_child(pause_recipes_button)
+		pause_action_grid.add_child(pause_recipes_button)
 
-		pause_analytics_button = Button.new()
-		pause_analytics_button.name = "PauseAnalyticsButton"
-		pause_analytics_button.text = "Analytics" if Balance.DEV_TOOLS_ENABLED else "Career"
-		pause_analytics_button.pressed.connect(func() -> void:
-			if pause_overlay.visible:
-				_toggle_pause_menu()
-			open_analytics_overlay()
-		)
-		UIIcons.apply_right_button_theme(pause_analytics_button, Color(0.28, 0.86, 0.96))
-		pause_extra_grid.add_child(pause_analytics_button)
+		pause_settings_button = Button.new()
+		pause_settings_button.name = "PauseSettingsButton"
+		pause_settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pause_settings_button.custom_minimum_size = Vector2(0.0, 54.0)
+		pause_settings_button.text = "Audio & Settings"
+		pause_settings_button.add_theme_font_size_override("font_size", 13)
+		pause_settings_button.pressed.connect(func() -> void: _switch_pause_tab("settings"))
+		UIIcons.apply_right_button_theme(pause_settings_button, Color(0.68, 0.56, 0.96))
+		pause_action_grid.add_child(pause_settings_button)
 
-		# Audio sliders (SFX + Adaptive Music on dedicated squared perceptual dB buses)
+		pause_restart_button.text = "Restart Level"
+		pause_restart_button.custom_minimum_size = Vector2(0.0, 54.0)
+		pause_restart_button.add_theme_font_size_override("font_size", 13)
+		UIIcons.apply_right_button_theme(pause_restart_button, Color(0.96, 0.64, 0.28))
+		pause_restart_button.reparent(pause_action_grid)
+
+		if pause_main_menu_button != null:
+			pause_main_menu_button.text = "Title Screen"
+			pause_main_menu_button.custom_minimum_size = Vector2(0.0, 54.0)
+			pause_main_menu_button.add_theme_font_size_override("font_size", 13)
+			UIIcons.apply_right_button_theme(pause_main_menu_button, Color(0.42, 0.72, 0.96))
+			pause_main_menu_button.reparent(pause_action_grid)
+
+		var old_pbtns := pause_vbox.get_node_or_null("PauseButtons") as Control
+		if old_pbtns != null:
+			old_pbtns.visible = false
+
+		var tip_lbl := Label.new()
+		tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tip_lbl.add_theme_font_size_override("font_size", 11)
+		tip_lbl.add_theme_color_override("font_color", Color(0.68, 0.80, 0.94))
+		tip_lbl.text = "Saves always restore cleanly at the start of your current wave. Research Lab is on the Title Screen."
+		menu_page.add_child(tip_lbl)
+
+		# --- TAB 2: SAVES (Auto-Save + 8 Local Manual Save Slots) ---
+		var saves_page := VBoxContainer.new()
+		saves_page.name = "PauseTabPage_saves"
+		saves_page.visible = false
+		saves_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		saves_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		saves_page.add_theme_constant_override("separation", 8)
+		pause_vbox.add_child(saves_page)
+		pause_tab_pages["saves"] = saves_page
+
+		pause_saves_status_label = Label.new()
+		pause_saves_status_label.name = "PauseSavesStatusLabel"
+		pause_saves_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pause_saves_status_label.add_theme_font_size_override("font_size", 11)
+		pause_saves_status_label.add_theme_color_override("font_color", Color(0.62, 0.96, 0.78))
+		pause_saves_status_label.text = "Auto-saves after every wave. Manual and auto saves resume at the start of the current wave."
+		saves_page.add_child(pause_saves_status_label)
+
+		var saves_scroll := ScrollContainer.new()
+		saves_scroll.name = "PauseSavesScroll"
+		saves_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		saves_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		saves_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		saves_page.add_child(saves_scroll)
+
+		pause_saves_list_box = VBoxContainer.new()
+		pause_saves_list_box.name = "PauseSavesListBox"
+		pause_saves_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pause_saves_list_box.add_theme_constant_override("separation", 8)
+		saves_scroll.add_child(pause_saves_list_box)
+
+		# --- TAB 3: SETTINGS (Clean Audio + Gameplay & Accessibility Cards) ---
+		var settings_page := VBoxContainer.new()
+		settings_page.name = "PauseTabPage_settings"
+		settings_page.visible = false
+		settings_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		settings_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		settings_page.add_theme_constant_override("separation", 10)
+		pause_vbox.add_child(settings_page)
+		pause_tab_pages["settings"] = settings_page
+
+		var audio_card := PanelContainer.new()
+		audio_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		audio_card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.12, 0.20, 0.95), Color(0.32, 0.56, 0.84), 8, 12.0, 10.0))
+		settings_page.add_child(audio_card)
+		var audio_vb := VBoxContainer.new()
+		audio_vb.add_theme_constant_override("separation", 8)
+		audio_card.add_child(audio_vb)
+
+		var audio_hdr := Label.new()
+		audio_hdr.text = "AUDIO"
+		audio_hdr.add_theme_font_size_override("font_size", 11)
+		audio_hdr.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0))
+		audio_vb.add_child(audio_hdr)
+
 		var audio_row := HBoxContainer.new()
 		audio_row.name = "PauseAudioRow"
 		audio_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		audio_row.add_theme_constant_override("separation", 10)
-		pause_vbox.add_child(audio_row)
-		pause_vbox.move_child(audio_row, pause_extra_grid.get_index() + 1)
+		audio_vb.add_child(audio_row)
 
 		pause_sfx_volume_label = Label.new()
 		pause_sfx_volume_label.name = "PauseSfxVolumeLabel"
@@ -1086,13 +1223,64 @@ func _build_start_menu() -> void:
 		)
 		audio_row.add_child(pause_music_volume_slider)
 
-		# Accessibility toggles (Reduce Shake / Reduce Flashes — WCAG 2.3.1)
-		var access_row := HBoxContainer.new()
-		access_row.name = "PauseAudioAccessRow"
-		access_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		access_row.add_theme_constant_override("separation", 16)
-		pause_vbox.add_child(access_row)
-		pause_vbox.move_child(access_row, audio_row.get_index() + 1)
+		var gp_card := PanelContainer.new()
+		gp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gp_card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.12, 0.20, 0.95), Color(0.32, 0.56, 0.84), 8, 12.0, 10.0))
+		settings_page.add_child(gp_card)
+		var gp_vb := VBoxContainer.new()
+		gp_vb.add_theme_constant_override("separation", 8)
+		gp_card.add_child(gp_vb)
+
+		var gp_hdr := Label.new()
+		gp_hdr.text = "GAMEPLAY & ACCESSIBILITY"
+		gp_hdr.add_theme_font_size_override("font_size", 11)
+		gp_hdr.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0))
+		gp_vb.add_child(gp_hdr)
+
+		pause_extra_grid = GridContainer.new()
+		pause_extra_grid.name = "PauseExtraOptions"
+		pause_extra_grid.columns = 2
+		pause_extra_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pause_extra_grid.add_theme_constant_override("h_separation", 16)
+		pause_extra_grid.add_theme_constant_override("v_separation", 8)
+		gp_vb.add_child(pause_extra_grid)
+
+		pause_auto_wave_check = CheckBox.new()
+		pause_auto_wave_check.name = "PauseAutoWaveCheck"
+		pause_auto_wave_check.text = "Auto-Start Waves"
+		pause_auto_wave_check.button_pressed = GameState.auto_wave_enabled
+		pause_auto_wave_check.toggled.connect(func(on: bool) -> void:
+			GameState.auto_wave_enabled = on
+			GameState.save_meta_progress()
+			_refresh_auto_wave_button()
+		)
+		UIIcons.style_checkbox(pause_auto_wave_check, Color(0.45, 0.88, 1.0))
+		pause_extra_grid.add_child(pause_auto_wave_check)
+
+		pause_sfx_mute_check = CheckBox.new()
+		pause_sfx_mute_check.name = "PauseSfxMuteCheck"
+		pause_sfx_mute_check.text = "Mute SFX"
+		pause_sfx_mute_check.button_pressed = SfxManager.muted if SfxManager != null else false
+		pause_sfx_mute_check.toggled.connect(func(on: bool) -> void:
+			if SfxManager != null:
+				SfxManager.set_muted(on)
+			GameState.save_meta_progress()
+		)
+		UIIcons.style_checkbox(pause_sfx_mute_check, Color(0.45, 0.88, 1.0))
+		pause_extra_grid.add_child(pause_sfx_mute_check)
+
+		pause_dmg_popups_check = CheckBox.new()
+		pause_dmg_popups_check.name = "PauseDmgPopupsCheck"
+		pause_dmg_popups_check.text = "Crit Popups"
+		pause_dmg_popups_check.button_pressed = GameState.show_damage_numbers
+		pause_dmg_popups_check.toggled.connect(func(on: bool) -> void:
+			GameState.show_damage_numbers = on
+			GameState.save_meta_progress()
+		)
+		UIIcons.style_checkbox(pause_dmg_popups_check, Color(0.45, 0.88, 1.0))
+		pause_extra_grid.add_child(pause_dmg_popups_check)
+
+		pause_mute_check.reparent(pause_extra_grid)
 
 		pause_reduce_shake_check = CheckBox.new()
 		pause_reduce_shake_check.name = "PauseReduceShakeCheck"
@@ -1103,7 +1291,7 @@ func _build_start_menu() -> void:
 			GameState.save_meta_progress()
 		)
 		UIIcons.style_checkbox(pause_reduce_shake_check, Color(0.45, 0.88, 1.0))
-		access_row.add_child(pause_reduce_shake_check)
+		pause_extra_grid.add_child(pause_reduce_shake_check)
 
 		pause_reduce_flashes_check = CheckBox.new()
 		pause_reduce_flashes_check.name = "PauseReduceFlashesCheck"
@@ -1114,7 +1302,36 @@ func _build_start_menu() -> void:
 			GameState.save_meta_progress()
 		)
 		UIIcons.style_checkbox(pause_reduce_flashes_check, Color(0.45, 0.88, 1.0))
-		access_row.add_child(pause_reduce_flashes_check)
+		pause_extra_grid.add_child(pause_reduce_flashes_check)
+
+		# --- TAB 4: GUIDE (Clean How Time Works + Career/Analytics) ---
+		var guide_page := VBoxContainer.new()
+		guide_page.name = "PauseTabPage_guide"
+		guide_page.visible = false
+		guide_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		guide_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		guide_page.add_theme_constant_override("separation", 10)
+		pause_vbox.add_child(guide_page)
+		pause_tab_pages["guide"] = guide_page
+
+		var how_scroll := pause_vbox.get_node_or_null("HowScroll") as Control
+		if how_scroll != null:
+			how_scroll.reparent(guide_page)
+			how_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+		pause_analytics_button = Button.new()
+		pause_analytics_button.name = "PauseAnalyticsButton"
+		pause_analytics_button.custom_minimum_size = Vector2(0.0, 38.0)
+		pause_analytics_button.text = "Playtest Analytics" if Balance.DEV_TOOLS_ENABLED else "Career & Alien Codex"
+		pause_analytics_button.pressed.connect(func() -> void:
+			if pause_overlay.visible:
+				_toggle_pause_menu()
+			open_analytics_overlay()
+		)
+		UIIcons.apply_right_button_theme(pause_analytics_button, Color(0.28, 0.86, 0.96))
+		guide_page.add_child(pause_analytics_button)
+
+		_switch_pause_tab("menu")
 
 
 func _build_combine_and_sandbox_ui() -> void:
@@ -3988,6 +4205,253 @@ func _refresh_hover_info() -> void:
 		hover_info_label.modulate = Color(0.68, 0.76, 0.88)
 
 
+func set_main_ref(p_main: Node) -> void:
+	main_ref = p_main
+
+
+func close_all_modals() -> void:
+	if pause_overlay != null:
+		pause_overlay.visible = false
+	if between_levels_overlay != null:
+		between_levels_overlay.visible = false
+	if end_overlay != null:
+		end_overlay.visible = false
+	if start_menu_overlay != null:
+		start_menu_overlay.visible = false
+	if recipes_overlay != null:
+		recipes_overlay.visible = false
+	if analytics_overlay != null:
+		analytics_overlay.visible = false
+	if citadel_overlay != null:
+		citadel_overlay.visible = false
+	if type_guide_popover != null:
+		type_guide_popover.visible = false
+	if guide_panel != null:
+		guide_panel.visible = false
+		_guide_paused_game = false
+	get_tree().paused = false
+
+
+func return_to_title_screen(page: String = "home") -> void:
+	GameState.pending_title_page = page
+	close_all_modals()
+	var is_real_root: bool = (get_parent() != null and get_parent().get_parent() == get_tree().root)
+	if is_real_root and ResourceLoader.exists("res://scenes/title_screen.tscn"):
+		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
+		return
+	open_start_menu()
+
+
+func _switch_pause_tab(tab_key: String) -> void:
+	pause_current_tab = tab_key
+	for tk in pause_tab_pages.keys():
+		var pg: Control = pause_tab_pages[tk]
+		if pg != null:
+			pg.visible = (tk == tab_key)
+	for tk in pause_tab_buttons.keys():
+		var tb: Button = pause_tab_buttons[tk]
+		if tb != null:
+			tb.modulate = Color(1.0, 0.98, 0.80) if (tk == tab_key) else Color(0.76, 0.82, 0.90)
+	if tab_key == "saves":
+		_refresh_pause_saves_list()
+
+
+func _get_save_base_dir() -> String:
+	if main_ref != null and "save_base_dir" in main_ref:
+		return str(main_ref.save_base_dir)
+	return SaveManager.DEFAULT_SAVES_DIR
+
+
+func _refresh_pause_saves_list(status_msg: String = "") -> void:
+	if pause_saves_list_box == null:
+		return
+	if pause_saves_status_label != null:
+		if status_msg != "":
+			pause_saves_status_label.text = status_msg
+		else:
+			pause_saves_status_label.text = "Auto-saves after every wave. Manual and auto saves resume at the start of the current wave."
+	for ch in pause_saves_list_box.get_children():
+		pause_saves_list_box.remove_child(ch)
+		ch.queue_free()
+
+	var base_dir: String = _get_save_base_dir()
+	var is_port: bool = (_current_layout_mode == "portrait")
+	var btn_fs: int = 19 if is_port else 11
+	var title_fs: int = 22 if is_port else 12
+	var sub_fs: int = 18 if is_port else 10
+	var btn_h: float = 54.0 if is_port else 28.0
+
+	# 1) Dedicated Auto-Save Card on top
+	var auto_sum: Dictionary = SaveManager.get_slot_summary(SaveManager.AUTOSAVE_SLOT_ID, base_dir)
+	var auto_card := PanelContainer.new()
+	auto_card.name = "PauseAutoSaveCard"
+	auto_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	auto_card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.11, 0.14, 0.08, 0.96), Color(1.0, 0.84, 0.30), 8, 10.0, 8.0))
+	pause_saves_list_box.add_child(auto_card)
+
+	var auto_hb := HBoxContainer.new()
+	auto_hb.add_theme_constant_override("separation", 10)
+	auto_card.add_child(auto_hb)
+
+	var auto_vb := VBoxContainer.new()
+	auto_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	auto_vb.add_theme_constant_override("separation", 2)
+	auto_hb.add_child(auto_vb)
+
+	var auto_t := Label.new()
+	auto_t.text = "AUTO-SAVE (Latest Completed Wave)"
+	auto_t.add_theme_font_size_override("font_size", title_fs)
+	auto_t.add_theme_color_override("font_color", Color(1.0, 0.90, 0.44))
+	auto_vb.add_child(auto_t)
+
+	var auto_s := Label.new()
+	auto_s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	auto_s.add_theme_font_size_override("font_size", sub_fs)
+	if bool(auto_sum.get("exists", false)):
+		auto_s.text = "%s  •  Wave %d  •  $%d  •  %d/%d Lives  •  %d Towers  (%s)" % [
+			str(auto_sum["map_name"]),
+			int(auto_sum["wave_number"]),
+			int(auto_sum["money"]),
+			int(auto_sum["lives"]),
+			Balance.PLAYER_STARTING_LIVES,
+			int(auto_sum["tower_count"]),
+			str(auto_sum["saved_at_text"]),
+		]
+		auto_s.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	else:
+		auto_s.text = "Empty (auto-saves after finishing a wave; resets if you start a different level)"
+		auto_s.add_theme_color_override("font_color", Color(0.68, 0.74, 0.82))
+	auto_vb.add_child(auto_s)
+
+	var auto_load_btn := Button.new()
+	auto_load_btn.name = "PauseLoadAutoButton"
+	auto_load_btn.text = "Load"
+	auto_load_btn.custom_minimum_size = Vector2(110.0 if is_port else 74.0, btn_h)
+	auto_load_btn.add_theme_font_size_override("font_size", btn_fs)
+	auto_load_btn.disabled = not bool(auto_sum.get("exists", false))
+	auto_load_btn.pressed.connect(func() -> void:
+		if main_ref != null and main_ref.has_method("load_run_from_slot"):
+			if main_ref.load_run_from_slot(SaveManager.AUTOSAVE_SLOT_ID):
+				if SfxManager != null:
+					SfxManager.play("ui")
+	)
+	UIIcons.apply_right_button_theme(auto_load_btn, Color(1.0, 0.84, 0.30))
+	auto_hb.add_child(auto_load_btn)
+
+	# 2) 8 Manual Local Save Slots in a clean 2x4 grid
+	pause_saves_grid = GridContainer.new()
+	pause_saves_grid.name = "PauseManualSavesGrid"
+	pause_saves_grid.columns = 1 if is_port else 2
+	pause_saves_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pause_saves_grid.add_theme_constant_override("h_separation", 8)
+	pause_saves_grid.add_theme_constant_override("v_separation", 8)
+	pause_saves_list_box.add_child(pause_saves_grid)
+
+	for i in range(1, SaveManager.MANUAL_SLOT_COUNT + 1):
+		var sid: String = "slot_%d" % i
+		var ssum: Dictionary = SaveManager.get_slot_summary(sid, base_dir)
+		var exists: bool = bool(ssum.get("exists", false))
+
+		var card := PanelContainer.new()
+		card.name = "PauseSaveCard_%d" % i
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.12, 0.19, 0.96), Color(0.36, 0.72, 0.96) if exists else Color(0.22, 0.30, 0.44), 8, 10.0, 7.0))
+		pause_saves_grid.add_child(card)
+
+		var cvb := VBoxContainer.new()
+		cvb.add_theme_constant_override("separation", 4)
+		card.add_child(cvb)
+
+		var top_row := HBoxContainer.new()
+		top_row.add_theme_constant_override("separation", 6)
+		cvb.add_child(top_row)
+
+		var slot_lbl := Label.new()
+		slot_lbl.text = "Slot %d" % i
+		slot_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_lbl.add_theme_font_size_override("font_size", title_fs)
+		slot_lbl.add_theme_color_override("font_color", Color(0.55, 0.94, 1.0) if exists else Color(0.70, 0.78, 0.88))
+		top_row.add_child(slot_lbl)
+
+		if exists:
+			var ts_lbl := Label.new()
+			ts_lbl.text = str(ssum["saved_at_text"])
+			ts_lbl.add_theme_font_size_override("font_size", sub_fs)
+			ts_lbl.add_theme_color_override("font_color", Color(0.62, 0.74, 0.86))
+			top_row.add_child(ts_lbl)
+
+		var info_lbl := Label.new()
+		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info_lbl.add_theme_font_size_override("font_size", sub_fs)
+		if exists:
+			info_lbl.text = "%s  •  Wave %d  •  $%d  •  %d/%d Lives  •  %d Towers" % [
+				str(ssum["map_name"]),
+				int(ssum["wave_number"]),
+				int(ssum["money"]),
+				int(ssum["lives"]),
+				Balance.PLAYER_STARTING_LIVES,
+				int(ssum["tower_count"]),
+			]
+			info_lbl.add_theme_color_override("font_color", Color(0.90, 0.95, 1.0))
+		else:
+			info_lbl.text = "Empty Slot"
+			info_lbl.add_theme_color_override("font_color", Color(0.56, 0.62, 0.72))
+		cvb.add_child(info_lbl)
+
+		var brow := HBoxContainer.new()
+		brow.add_theme_constant_override("separation", 6)
+		cvb.add_child(brow)
+
+		var sid_copy: String = sid
+		var idx_copy: int = i
+		var save_btn := Button.new()
+		save_btn.name = "PauseSaveSlot_%d" % i
+		save_btn.text = "Overwrite" if exists else "Save Here"
+		save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		save_btn.custom_minimum_size = Vector2(0.0, btn_h)
+		save_btn.add_theme_font_size_override("font_size", btn_fs)
+		save_btn.disabled = (GameState.mission == null or GameState.mission.is_over)
+		save_btn.pressed.connect(func() -> void:
+			if main_ref != null and main_ref.has_method("save_run_to_slot"):
+				if main_ref.save_run_to_slot(sid_copy):
+					if SfxManager != null:
+						SfxManager.play("ui")
+					_refresh_pause_saves_list("Saved start of Wave %d to Slot %d." % [GameState.mission.wave_number, idx_copy])
+		)
+		UIIcons.apply_right_button_theme(save_btn, Color(0.28, 0.86, 0.62))
+		brow.add_child(save_btn)
+
+		var load_btn := Button.new()
+		load_btn.name = "PauseLoadSlot_%d" % i
+		load_btn.text = "Load"
+		load_btn.custom_minimum_size = Vector2(96.0 if is_port else 62.0, btn_h)
+		load_btn.add_theme_font_size_override("font_size", btn_fs)
+		load_btn.disabled = not exists
+		load_btn.pressed.connect(func() -> void:
+			if main_ref != null and main_ref.has_method("load_run_from_slot"):
+				if main_ref.load_run_from_slot(sid_copy):
+					if SfxManager != null:
+						SfxManager.play("ui")
+		)
+		UIIcons.apply_right_button_theme(load_btn, Color(0.38, 0.78, 1.0))
+		brow.add_child(load_btn)
+
+		var del_btn := Button.new()
+		del_btn.name = "PauseDeleteSlot_%d" % i
+		del_btn.text = "Del"
+		del_btn.custom_minimum_size = Vector2(76.0 if is_port else 46.0, btn_h)
+		del_btn.add_theme_font_size_override("font_size", btn_fs)
+		del_btn.disabled = not exists
+		del_btn.pressed.connect(func() -> void:
+			if SaveManager.delete_slot(sid_copy, _get_save_base_dir()):
+				if SfxManager != null:
+					SfxManager.play("ui")
+				_refresh_pause_saves_list("Deleted Slot %d." % idx_copy)
+		)
+		UIIcons.apply_right_button_theme(del_btn, Color(0.92, 0.38, 0.40))
+		brow.add_child(del_btn)
+
+
 func set_references(
 	p_map: GameMap,
 	p_wm: WaveManager,
@@ -5820,7 +6284,9 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		if start_analytics_button != null:
 			start_analytics_button.custom_minimum_size.x = 0.0 if is_port else 124.0
 	if pause_extra_grid != null:
-		pause_extra_grid.columns = 2 if is_port else 5
+		pause_extra_grid.columns = 1 if is_port else 2
+	if pause_action_grid != null:
+		pause_action_grid.columns = 1 if is_port else 2
 	if analytics_btns_grid != null:
 		analytics_btns_grid.columns = 2 if (is_port or not Balance.DEV_TOOLS_ENABLED) else 5
 		if analytics_reset_button != null:
@@ -6525,6 +6991,10 @@ func _toggle_pause_menu() -> void:
 	pause_overlay.visible = next_paused
 	get_tree().paused = next_paused or (_guide_paused_game and guide_panel != null and guide_panel.visible)
 	if next_paused:
+		if pause_subtitle_label != null:
+			var cur_pname: String = str(GameState.get_level_cfg().get("planet_name", "Planet %d" % GameState.selected_map_level))
+			var diff_name: String = str(GameState.get_difficulty_cfg().get("name", "Standard"))
+			pause_subtitle_label.text = "%s  •  Wave %d  •  %s" % [cur_pname, GameState.mission.wave_number, diff_name]
 		if pause_sfx_volume_slider != null:
 			pause_sfx_volume_slider.set_value_no_signal(round(GameState.sfx_volume * 100.0))
 		if pause_sfx_volume_label != null:
@@ -6537,6 +7007,9 @@ func _toggle_pause_menu() -> void:
 			pause_reduce_shake_check.set_pressed_no_signal(GameState.reduce_screen_shake)
 		if pause_reduce_flashes_check != null:
 			pause_reduce_flashes_check.set_pressed_no_signal(GameState.reduce_flashes)
+		_switch_pause_tab("menu")
+		if pause_resume_button != null:
+			pause_resume_button.grab_focus()
 		_reapply_overlay_bounds()
 		call_deferred("_reapply_overlay_bounds")
 	_refresh_wave_intel_card()

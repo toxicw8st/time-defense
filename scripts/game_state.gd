@@ -113,6 +113,12 @@ var sandbox_instant_build: bool = true
 var sandbox_no_loss: bool = true
 var sandbox_leaks: int = 0
 
+# --- Scene Handoff State (Standalone Title Screen <-> Active Level / Save Loading) ---
+var launched_from_title: bool = false
+var pending_load_slot: String = ""
+var pending_load_base_dir: String = ""
+var pending_title_page: String = "home"
+
 
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":

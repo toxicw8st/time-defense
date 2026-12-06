@@ -476,6 +476,40 @@ func setup(p_id: int, p_type: String, p_pad_index: int, p_pos: Vector2, p_map: G
 	queue_redraw()
 
 
+func restore_from_snapshot(p_id: int, td: Dictionary, p_map: GameMap) -> void:
+	tower_id = p_id
+	tower_type = str(td.get("tower_type", "blaster"))
+	if not Balance.TOWERS.has(tower_type):
+		tower_type = "blaster"
+	pad_index = int(td.get("pad_index", -1))
+	position = Vector2(float(td.get("pos_x", 0.0)), float(td.get("pos_y", 0.0)))
+	map_ref = p_map
+	var cfg: Dictionary = Balance.TOWERS[tower_type]
+	total_spent = maxi(int(cfg.get("cost", 0)), int(td.get("total_spent", int(cfg.get("cost", 0)))))
+	target_mode = str(td.get("target_mode", str(cfg.get("targeting", "first"))))
+	var lv_in: Dictionary = td.get("levels", {}) if td.get("levels", {}) is Dictionary else {}
+	levels = {
+		"damage": clampi(int(lv_in.get("damage", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
+		"range": clampi(int(lv_in.get("range", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
+		"fire_rate": clampi(int(lv_in.get("fire_rate", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
+	}
+	apex_tier = clampi(int(td.get("apex_tier", 0)), 0, 2)
+	placed_wave = maxi(1, int(td.get("placed_wave", 1)))
+	placed_during_build_phase = false
+	current_job = null
+	is_built = true
+	fire_cooldown = 0.0
+	_shot_counter = 0
+	_ramp_target_id = -1
+	_ramp_stacks = 0
+	_opened_enemy_ids.clear()
+	total_damage_dealt = maxf(0.0, float(td.get("total_damage_dealt", 0.0)))
+	total_kills = maxi(0, int(td.get("total_kills", 0)))
+	total_enemies_slowed = maxi(0, int(td.get("total_enemies_slowed", 0)))
+	_sync_turret_sprite()
+	queue_redraw()
+
+
 func can_combine() -> bool:
 	return is_built and current_job == null and not GameState.mission.is_over and not Balance.is_combo_tower(tower_type)
 
