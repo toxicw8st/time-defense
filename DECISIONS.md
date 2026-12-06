@@ -34,3 +34,29 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
 - **Pixel 11 Pro `20:9` Full-Bleed Responsive Layout (`aspect="expand"`, `SCREEN_SENSOR_LANDSCAPE`)**: Enabled `window/stretch/aspect="expand"` and `window/handheld/orientation=4` in `project.godot`, plus `HUD.apply_responsive_layout(vp_size)` in `scripts/hud.gd` and extended arena margins in `scripts/map.gd`. Preserves fixed `1280×720` (`RightPanel` `340×480`) on desktop `16:9`, eliminates black pillarbox bars on Pixel 11 Pro `20:9` widescreen (`~1603×720`, centering the map with extended grid/corridor margins and cutout-safe bar padding), and stacks all panels full-width in `9:20` portrait fallback (`1280×2844`) with a tappable landscape/fullscreen pill.
 - **Touch Ergonomics Without Keyboard or Mouse Hover**: Added on-screen `Menu`, `Dbg`, `Full`, and `DL / App` buttons in `TopBar` (with `Full` calling `ttdToggleLandscapeFullscreen()` on Web), expanded `_find_pad_at` touch hit radius to `34 px`, and wired `gui_input` tap-to-inspect on both enabled and disabled buttons.
 - **Fullscreen PWA + Auto-Updating Service Worker + Download Modal (`TimeDefense-Web.zip` + `TimeDefense.apk`)**: Configured `progressive_web_app/display=0` (`fullscreen`) and `orientation=1` (`landscape`) with SHA-stamped `CACHE_VERSION`, `skipWaiting()`/`clients.claim()`, and `controllerchange` auto-reload so installed Pixel 11 Pro PWAs pick up updates automatically.
+
+## v3.2 UI Streamline, Citadel Rework, Wave Economy, Local Saves & Standalone Start Menu (Locked 2026-12-05)
+1. **Citadel Upgrades (Option C — No Tower Sacrifices)**:
+   - Removed the bottom-bar Citadel button and full-screen Sacrifice popup. Players click the Citadel building on the map to inspect and upgrade it in the same right-hand side panel style as towers.
+   - Base Citadel upgrade adds a defense turret first (`Add Defense Turret`), followed by Citadel tier upgrades and paid weapon/economy modules inside the same panel instead of sacrificing towers.
+2. **Mid-Run Local Save System (8 Manual Slots + 1 Auto-Save Slot)**:
+   - Stored locally under `user://saves/` (`autosave.json` and `slot_1.json`..`slot_8.json`) with a versioned JSON schema.
+   - Auto-save writes automatically after each wave completes and resets/overwrites when starting a different level.
+   - Both manual saves and auto-saves restore cleanly to the **start of the current wave** (in BUILD phase, saving captures the current setup ready for the upcoming wave; mid-wave, saving captures the wave-start snapshot so enemies/projectiles never deserialize mid-flight).
+3. **Wave Economy Shift (80% Kill Bounty / 20% Wave Completion Award + 10% Scaling Early-Call)**:
+   - Alien kill bounties are reduced by 20%, and that 20% is paid out as a lump-sum Wave Completion Award when the wave clears (preserving total wave income).
+   - Early next-wave call bonus scales to ~10% of the wave's total income instead of a flat `$5-$35` clamp.
+4. **Compact Gameplay HUD & Map Space Expansion**:
+   - Removed the top red progress bar, the in-wave Research readout, the Fullscreen button, and the bottom-bar Citadel button.
+   - Replaced the 4 speed buttons with a single cycling button (`Pause -> 0.5x -> 1x -> 1.5x`, starting at `1x`).
+   - Turned Menu into an icon button with the Combinations (book) icon button right next to it.
+   - Turned Time Freeze, Overclock, and Temporal Rewind into compact icon buttons; moved Build Refinery into the build panel alongside towers.
+   - Reclaimed the freed top and bottom bar height to expand the playable map area across Desktop, Wide Phone, and Portrait layouts.
+5. **Standalone Start Menu Page & Revamped In-Wave Pause Menu**:
+   - Replaced the translucent start overlay on top of the level with a dedicated standalone Start Menu page (`scenes/title_screen.tscn`) containing Continue/Saves, Choose Level, Detailed Combinations Book, Research Lab (moved fully outside of levels), and Settings.
+   - Revamped the in-wave Pause Menu to stay focused on Resume, Save/Load (8 slots + Auto-Save), Settings, Restart Level, and Return to Title Screen.
+
+## Deferred Backlog Notes (For Later Passes)
+- Edit the maps later to better fill the expanded play space freed up by the slimmer HUD.
+- Upgrade and polish UI icons in a dedicated art pass.
+- Increase tower pad area/spacing on maps so placed towers stop overlapping each other.

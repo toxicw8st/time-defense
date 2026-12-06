@@ -1,0 +1,67 @@
+# TimeDefense v3.2 Overhaul Tracker (HUD, Citadel, Economy, Local Saves & Start Menu)
+
+Master checklist for the Telegram #194–#196 feedback and creator rulings locked on 2026-12-05 (see `DECISIONS.md`). Broken into 7 self-contained, committable parts so any session can resume cleanly from the first unchecked part.
+
+> **Important:** Do NOT stage, revert, or edit the owner's in-progress uncommitted files (`default_bus_layout.tres`, `scripts/sfx_manager.gd`, `tests/test_step4.gd`, `skills-lock.json`). Always stage only files modified by each part by name.
+
+---
+
+## Part 1 — Design Rulings, Backlog Notes & Master Tracker [DONE]
+- [x] Record all locked design rulings in `DECISIONS.md` (Citadel Option C, 8-slot + auto-save wave-start local saves, 20% bounty-to-wave-clear shift + 10% early-call bonus, slim HUD + icon controls, standalone Start Menu page, Research Lab outside levels).
+- [x] Record deferred backlog notes in `DECISIONS.md` (map redraw/space usage, icon polish pass, larger tower pad spacing to stop overlap).
+- [x] Create this master tracker (`UI_SAVES_CITADEL_OVERHAUL_TRACKER.md`).
+
+## Part 2 — Wave Economy Rebalance (20% Bounty Shift + 10% Scaling Early-Call) [PENDING]
+- [ ] Add centralized economy constants in `data/balance.gd` (`KILL_BOUNTY_SHARE = 0.80`, `WAVE_CLEAR_BOUNTY_SHARE = 0.20`, `EARLY_CALL_INCOME_PCT = 0.10`).
+- [ ] Reduce per-alien kill bounty by 20% and pay that 20% out as a Wave Completion Award on wave clear (and properly on early wave call so total wave income stays balanced).
+- [ ] Scale `WaveManager.get_early_call_bonus()` to ~10% of the wave's expected income instead of the old `$5-$35` cap.
+- [ ] Update Next Wave Briefing "Approx. Income" display if needed to show total expected wave income cleanly.
+- [ ] Verify with `test_step2`, `test_step8`, `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`) and update affected wave-economy test assertions.
+
+## Part 3 — Citadel Upgrades Rework (Option C: Tower-Style Side Panel, Base Turret Add, Paid Modules) [PENDING]
+- [ ] Remove the bottom-bar Citadel button (`ChargeButton`) and stop launching the full-screen `CitadelCommandOverlay` Sacrifice modal. Clicking the Citadel building on the map opens its upgrades in the right-hand panel.
+- [ ] Rework Citadel upgrades in `data/balance.gd`, `scripts/base_attack.gd`, and `scripts/hud.gd` so the base upgrade is **Add Defense Turret**, followed by Citadel tier upgrades and paid weapon/economy modules (no tower sacrificing), presented in the same compact side-panel style as tower upgrades.
+- [ ] Ensure Citadel upgrade hover/tap details display cleanly in the fixed `HoverInfoPanel` with zero clipping across Desktop, Wide Phone, and Portrait.
+- [ ] Verify with `test_step7`, `test_step8`, `test_step9`, `test_playtest_part2` and update affected Citadel assertions.
+
+## Part 4 — Compact Gameplay HUD & Expanded Map Area [PENDING]
+- [ ] Remove the top red progress bar (`EnemyBaseBar` / `EnemyBaseBox`).
+- [ ] Remove `ResearchLabel` and `Levels / Lab` button from the in-wave TopBar (Research Lab lives outside levels).
+- [ ] Remove the `FullscreenButton` (`Full`) from TopBar.
+- [ ] Turn `MenuButton` into a compact icon button, and place a `Combinations` (book) icon button directly beside it in TopBar.
+- [ ] Replace the 4 speed buttons (`||`, `0.5x`, `1x`, `1.5x`) with one cycling button (`Pause -> 0.5x -> 1x -> 1.5x -> Pause`, starting at `1x`).
+- [ ] Turn Time Freeze, Overclock, and Temporal Rewind in BottomBar into compact icon buttons (with cost/cooldown badges and HoverInfoPanel tooltips).
+- [ ] Move **Build Refinery** out of BottomBar into the RightPanel build menu alongside towers (plus accessible Refinery Tech upgrade).
+- [ ] Shrink TopBar and BottomBar heights and expand playable map area / camera framing in `scripts/hud.gd` and `scripts/map.gd` across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`).
+- [ ] Verify with `test_step5`, `test_step8`, `test_playtest_part2` and visual `qa_capture` screenshots.
+
+## Part 5 — Local Mid-Run Saves (8 Manual Slots + Auto-Save) & Revamped In-Wave Pause Menu [PENDING]
+- [ ] Build `scripts/save_manager.gd` with versioned JSON snapshots under `user://saves/` (`autosave.json` + `slot_1.json`..`slot_8.json`), full schema validation, and corruption resilience.
+- [ ] Capture wave-start snapshots cleanly: auto-save after each wave completes (overwritten when starting a different level), and manual saves always capture the start of the current wave (current BUILD setup if between waves, or wave-start snapshot if mid-wave).
+- [ ] Implement full restore path in `scripts/main.gd` + `scripts/map.gd` + `scripts/game_state.gd` (restores map, wave, lives, cash, placed towers + upgrades/combos/apex/targeting/stats, refineries + tier, Citadel stage + modules, time ability tiers + cooldowns, cleared waves, difficulty, endless flag).
+- [ ] Redesign the in-wave Pause Menu cleanly (Resume, Save / Load 8-slot + Auto-Save screen, Settings, Restart Level, Return to Title Screen — zero Research Lab inside waves).
+- [ ] Add headless regression test `tests/test_saves.tscn` + `tests/test_saves.gd` covering auto-save, all 8 slots, mid-wave wave-start snapshotting, full restore round-trip, overwrite on level switch, and malformed file handling.
+
+## Part 6 — Standalone Start Menu Page (Title Hub Outside Levels) [PENDING]
+- [ ] Create dedicated standalone Start Menu scene (`scenes/title_screen.tscn` + `scripts/title_screen.gd`) with opaque sci-fi background and full-page navigation (no battlefield peeking behind it).
+- [ ] Wire Start Menu pages:
+  - Home Hub (Continue from Auto-Save if available, Play / Choose Level, Load Saved Game, Combinations Book, Research Lab, Settings)
+  - Choose Level / Campaign (planet cards, stars, best waves, difficulty, Sandbox toggle, Launch)
+  - Detailed Combinations Book (all 28 visual cards + clickable Damage/Defense Guide)
+  - Research Lab (meta-research spending moved completely outside of levels)
+  - Load Save (8 manual slots + Auto-Save with Load & Delete)
+  - Settings (audio sliders, mute, accessibility, gameplay toggles, App/Download info)
+- [ ] Set `run/main_scene="res://scenes/title_screen.tscn"` in `project.godot` and wire clean scene transitions between `title_screen.tscn` and `main.tscn` (preserving direct `main.tscn` test execution).
+- [ ] Add headless layout/navigation test for `title_screen.tscn` across Desktop, Wide Phone, and Portrait viewports.
+
+## Part 7 — Full Visual QA Sweep & Regression Verification [PENDING]
+- [ ] Capture and visually inspect rendered screenshots across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`) for Title Screen pages, slim gameplay HUD + expanded map, Citadel tower-style panel, new Pause Menu, and 8-slot Save/Load screen.
+- [ ] Run full regression suite: `test_step0` through `test_step9`, `test_playtest_part2`, `test_saves`, and title screen tests.
+- [ ] Mark all parts done and commit cleanly.
+
+---
+
+## Deferred Backlog Notes (For Future Sessions)
+- Edit the maps to use the newly expanded play area better.
+- Upgrade/polish UI icons in a dedicated art pass.
+- Increase tower pad area/spacing on maps so placed towers do not overlap each other.
