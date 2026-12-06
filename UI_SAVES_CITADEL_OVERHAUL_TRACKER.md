@@ -54,10 +54,10 @@ Master checklist for the Telegram #194–#196 feedback and creator rulings locke
 - [x] Set `run/main_scene="res://scenes/title_screen.tscn"` in `project.godot` and wire clean scene transitions between `title_screen.tscn` and `main.tscn` (preserving direct `main.tscn` test execution).
 - [x] Add headless layout/navigation test (`tests/test_title_screen.tscn` + `tests/test_title_screen.gd` — `TITLE_SCREEN_TEST_PASSED`) for `title_screen.tscn` across Desktop, Wide Phone, and Portrait viewports.
 
-## Part 7 — Full Visual QA Sweep & Regression Verification [PENDING]
-- [ ] Capture and visually inspect rendered screenshots across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`) for Title Screen pages, slim gameplay HUD + expanded map, Citadel tower-style panel, new Pause Menu, and 8-slot Save/Load screen.
-- [ ] Run full regression suite: `test_step0` through `test_step9`, `test_playtest_part2`, `test_saves`, and title screen tests.
-- [ ] Mark all parts done and commit cleanly.
+## Part 7 — Full Visual QA Sweep & Regression Verification [DONE]
+- [x] Capture and visually inspect rendered screenshots across Desktop (`1280x720`), Wide Phone (`1608x720`), and Portrait (`720x1600`) for Title Screen pages, slim gameplay HUD + expanded map, Citadel tower-style panel, new Pause Menu, and 8-slot Save/Load screen (fixed Wide Phone Citadel button height clipping, cleaned up Combinations Book filter pills & Apex label formatting, and added Portrait phone scaling on the Start Menu).
+- [x] Run full regression suite: `test_step0` through `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`), `test_playtest_part2`, `test_saves`, and `test_title_screen` — all 13/13 passed.
+- [x] Mark all parts done and commit cleanly.
 
 ---
 

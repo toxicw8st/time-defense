@@ -6337,15 +6337,15 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		if sb != null:
 			sb.custom_minimum_size.y = shop_btn_h
 			sb.add_theme_font_size_override("font_size", shop_btn_fs)
-	var cit_btn_h: float = 76.0 if is_port else (38.0 if is_wide else 28.0)
-	var cit_ab_fs: int = 20 if is_port else (12 if is_wide else 10)
+	var cit_btn_h: float = 76.0 if is_port else (31.0 if is_wide else 28.0)
+	var cit_ab_fs: int = 20 if is_port else (11 if is_wide else 10)
 	if citadel_panel_modules_grid != null:
 		citadel_panel_modules_grid.columns = 2
 		citadel_panel_modules_grid.add_theme_constant_override("h_separation", 12 if is_port else (6 if is_wide else 4))
-		citadel_panel_modules_grid.add_theme_constant_override("v_separation", 10 if is_port else (5 if is_wide else 4))
+		citadel_panel_modules_grid.add_theme_constant_override("v_separation", 10 if is_port else (3 if is_wide else 4))
 	if citadel_panel_abilities_grid != null:
 		citadel_panel_abilities_grid.columns = 1
-		citadel_panel_abilities_grid.add_theme_constant_override("v_separation", 10 if is_port else (5 if is_wide else 4))
+		citadel_panel_abilities_grid.add_theme_constant_override("v_separation", 10 if is_port else (3 if is_wide else 4))
 	for mk in citadel_panel_module_btns.keys():
 		var mb: Button = citadel_panel_module_btns[mk]
 		if mb != null:

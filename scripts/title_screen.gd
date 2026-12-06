@@ -344,6 +344,8 @@ func _build_home_page() -> void:
 	home_continue_btn.custom_minimum_size = Vector2(0.0, 56.0)
 	home_continue_btn.icon = UIIcons.create_icon("save")
 	home_continue_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	home_continue_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	home_continue_btn.add_theme_constant_override("h_separation", 10)
 	home_continue_btn.add_theme_font_size_override("font_size", 16)
 	UIIcons.apply_right_button_theme(home_continue_btn, Color(0.34, 0.98, 0.70), true)
 	home_continue_btn.pressed.connect(func() -> void:
@@ -859,10 +861,19 @@ func _build_recipes_page() -> void:
 	filter_flow.add_child(all_btn)
 	recipes_filter_buttons["all"] = all_btn
 
+	var filter_names := {
+		"blaster": "Blaster",
+		"mortar": "Mortar",
+		"laser": "Laser",
+		"slow": "Slow",
+		"railgun": "Railgun",
+		"annihilator": "Annihilator",
+		"relay": "Relay",
+	}
 	for bk in Balance.BASE_TOWER_KEYS:
 		var bbtn := Button.new()
 		bbtn.name = "FilterBtn_" + bk
-		var short_n: String = str(Balance.TOWERS[bk]["name"]).split(" ")[0]
+		var short_n: String = str(filter_names.get(bk, bk.capitalize()))
 		bbtn.text = " " + short_n
 		bbtn.icon = UIIcons.create_icon(bk)
 		bbtn.custom_minimum_size = Vector2(0.0, 34.0)
@@ -1159,8 +1170,11 @@ func _make_recipe_detail_card(ba: String, bb: String, ck: String, cfg: Dictionar
 		vb.add_child(t4_lbl)
 
 	if not t5.is_empty():
+		var t5_desc: String = str(t5.get("desc", ""))
+		if t5_desc.begins_with("Apex: "):
+			t5_desc = t5_desc.substr(6)
 		var t5_lbl := Label.new()
-		t5_lbl.text = "★ Apex · %s ($%d): %s" % [str(t5.get("name", "")), int(t5.get("cost", 0)), str(t5.get("desc", ""))]
+		t5_lbl.text = "★ Apex · %s ($%d): %s" % [str(t5.get("name", "")), int(t5.get("cost", 0)), t5_desc]
 		t5_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t5_lbl.add_theme_font_size_override("font_size", 11)
 		t5_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36))
@@ -1501,6 +1515,8 @@ func open_page(page_key: String) -> void:
 			_refresh_lab_page()
 		"settings":
 			_refresh_settings_page()
+	if _font_scale > 1.01 and pages.has(page_key):
+		_apply_ui_scale_tree(pages[page_key], _font_scale)
 	_grab_page_focus(page_key)
 
 
@@ -1568,7 +1584,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		return
 	_is_portrait = (vp_size.y > vp_size.x)
 	var is_wide: bool = (not _is_portrait) and (vp_size.x / maxf(1.0, vp_size.y) >= 1.95)
-	_font_scale = 1.25 if (_is_portrait and vp_size.x >= 1000.0) else 1.0
+	_font_scale = 1.50 if (_is_portrait and vp_size.x >= 1000.0) else 1.0
 
 	var max_content_w: float = 1280.0 if is_wide else (1140.0 if not _is_portrait else vp_size.x - 32.0)
 	var side_pad: int = maxi(40 if is_wide else (18 if _is_portrait else 24), int(floorf((vp_size.x - max_content_w) * 0.5)))
@@ -1601,5 +1617,29 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 	if levels_split_box != null:
 		levels_split_box.vertical = _is_portrait
 	if levels_preview_tex != null:
-		levels_preview_tex.custom_minimum_size = Vector2(0.0, 200.0 if _is_portrait else 145.0)
+		levels_preview_tex.custom_minimum_size = Vector2(0.0, 260.0 if _is_portrait else 145.0)
+	_apply_ui_scale_tree(shell_vbox, _font_scale)
 	queue_redraw()
+
+
+func _apply_ui_scale_tree(node: Node, scale_f: float) -> void:
+	if node == null:
+		return
+	if node is Control:
+		var ctrl := node as Control
+		if ctrl is Label or ctrl is Button or ctrl is LineEdit:
+			if not ctrl.has_meta("_ts_base_fs"):
+				var base_fs: int = ctrl.get_theme_font_size("font_size")
+				if base_fs <= 0:
+					base_fs = 14
+				ctrl.set_meta("_ts_base_fs", base_fs)
+			var b_fs: int = int(ctrl.get_meta("_ts_base_fs"))
+			ctrl.add_theme_font_size_override("font_size", int(round(float(b_fs) * scale_f)))
+		if ctrl is Button or ctrl is LineEdit:
+			if not ctrl.has_meta("_ts_base_min_h"):
+				ctrl.set_meta("_ts_base_min_h", ctrl.custom_minimum_size.y)
+			var b_h: float = float(ctrl.get_meta("_ts_base_min_h"))
+			if b_h > 0.0:
+				ctrl.custom_minimum_size.y = roundf(b_h * (1.35 if scale_f > 1.01 else 1.0))
+	for ch in node.get_children():
+		_apply_ui_scale_tree(ch, scale_f)
