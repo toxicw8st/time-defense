@@ -21,41 +21,39 @@ func _ready() -> void:
 	# 1) Starting $200 cannot afford Stage 1 ($1,500)
 	assert(not ba.can_ascend_citadel())
 
-	# 2) Stage 1: Fortified Citadel ($1,500) restores +3 lives & fires Point-Defense Cannons!
+	# 2) Stage 1: Defense Turret ($1,500) restores +3 lives & fires Point-Defense Turrets!
 	GameState.mission.lives = 14
-	GameState.mission.economy["money"] = 30000
+	GameState.mission.economy["money"] = 40000
+	assert(not ba.can_buy_module("energy"), "Paid Citadel modules must require Defense Turret (Stage 1) first!")
 	assert(ba.ascend_citadel())
-	assert(GameState.mission.citadel_stage == 1 and GameState.mission.lives == 17, "Stage 1 must heal +3 lives (14 -> 17)")
+	assert(GameState.mission.citadel_stage == 1 and GameState.mission.lives == 17, "Stage 1 Defense Turret must heal +3 lives (14 -> 17)")
 	GameState.is_wave_active = true
 	var near_e: EnemyUnit = map.spawn_enemy("brute", 5)
 	near_e.distance_along_path = maxf(0.0, map.get_path_length() - 90.0)
 	near_e._sync_transform_to_path()
 	var hp_b1: float = near_e.hp
 	ba.step_base_attack(0.6)
-	assert(near_e.hp < hp_b1 and GameState.mission.citadel_total_damage > 0.0, "Stage 1 Point-Defense Cannons must damage enemies near Citadel")
+	assert(near_e.hp < hp_b1 and GameState.mission.citadel_total_damage > 0.0, "Stage 1 Defense Turret must damage enemies near Citadel")
 	map.clear_all_enemies()
 
-	# 3) Stage 2: Chrono-Dreadnought ($6,500) + Opt-In Sun-God Tower Sacrifices (keeps unchosen towers safe!)
+	# 3) Option C Paid Citadel Weapon Modules (NO tower sacrifices — all player towers stay untouched!)
 	var t_keep: TowerUnit = map.build_tower_on_pad(0, "blaster")
 	t_keep.current_job = null; t_keep.is_built = true
-	var t_sac_laser: TowerUnit = map.build_tower_on_pad(1, "laser")
-	t_sac_laser.current_job = null; t_sac_laser.is_built = true; t_sac_laser.total_spent = 1350
-	var t_sac_kin: TowerUnit = map.build_tower_on_pad(2, "annihilator")
-	t_sac_kin.current_job = null; t_sac_kin.is_built = true; t_sac_kin.total_spent = 1400
-	var prev_sac: Dictionary = ba.preview_sacrifice_unlocks([t_sac_laser, t_sac_kin], false)
-	assert(bool(prev_sac["unlocked"]["energy"]) and bool(prev_sac["unlocked"]["kinetic"]) and not bool(prev_sac["unlocked"]["explosive"]))
-	assert(ba.ascend_citadel([t_sac_laser, t_sac_kin], false))
+	var t_keep2: TowerUnit = map.build_tower_on_pad(1, "laser")
+	t_keep2.current_job = null; t_keep2.is_built = true
+	assert(ba.can_buy_module("energy") and ba.buy_module("energy"), "Should buy Sunbeam Array module directly with cash after Defense Turret")
+	assert(ba.can_buy_module("kinetic") and ba.buy_module("kinetic"), "Should buy Sabot Cannons module directly with cash after Defense Turret")
+	assert(ba.ascend_citadel([], false))
 	assert(GameState.mission.citadel_stage == 2)
-	assert(is_instance_valid(t_keep) and map.get_all_towers().has(t_keep), "Unchosen towers MUST NOT be sacrificed!")
-	assert(not map.get_all_towers().has(t_sac_laser) and not map.get_all_towers().has(t_sac_kin), "Chosen sacrifice towers must be absorbed!")
-	assert(int(GameState.mission.citadel_sacrifices["energy"]) == 1 and int(GameState.mission.citadel_sacrifices["kinetic"]) == 1)
-	assert(GameState.has_global_camo_reveal() and t_keep.can_detect_cloaked(), "Energy sacrifice must grant GLOBAL Camo Reveal to all towers!")
+	assert(is_instance_valid(t_keep) and map.get_all_towers().has(t_keep) and map.get_all_towers().has(t_keep2), "Option C must NEVER sacrifice player towers!")
+	assert(ba.get_module_level("energy") == 1 and ba.get_module_level("kinetic") == 1)
+	assert(GameState.has_global_camo_reveal() and t_keep.can_detect_cloaked(), "Sunbeam Array module must grant global Cloak reveal to all towers!")
 	assert(is_equal_approx(GameState.get_tower_attack_speed_multiplier(), 1.15), "Stage 2 Citadel must grant +15%% global tower attack speed!")
 
-	# 4) Stage 3: ★ True Chrono-Singularity ("Time God", $18,000) — +30% Global Speed, Hyper-Apex Grafts, <15% Boss Execute Pulse!
+	# 4) Stage 3: Chrono-Singularity ($18,000) — +30% Global Speed, promotes Lv 1 modules to Lv 2, <15% Boss Execute Pulse!
 	assert(ba.ascend_citadel([], false))
 	assert(GameState.mission.citadel_stage == 3 and GameState.mission.lives == 20)
-	assert(int(GameState.mission.citadel_sacrifices["energy"]) == 2 and int(GameState.mission.citadel_sacrifices["kinetic"]) == 2, "Stage 3 must promote grafted weapons to Hyper-Apex (Lv2)")
+	assert(ba.get_module_level("energy") == 2 and ba.get_module_level("kinetic") == 2, "Stage 3 must promote purchased Lv 1 modules to Lv 2")
 	assert(is_equal_approx(GameState.get_tower_attack_speed_multiplier(), 1.30), "Stage 3 Citadel must grant +30%% global tower attack speed!")
 	var low_boss: EnemyUnit = map.spawn_enemy("juggernaut", 30)
 	low_boss.hp = low_boss.max_hp * 0.12 # <15% HP execute threshold!

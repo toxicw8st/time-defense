@@ -197,6 +197,9 @@ var citadel_overlay: PanelContainer = null
 var citadel_panel_box: VBoxContainer = null
 var citadel_panel_header: Label = null
 var citadel_panel_status: Label = null
+var citadel_panel_modules_grid: GridContainer = null
+var citadel_panel_module_btns: Dictionary = {}
+var citadel_panel_abilities_grid: GridContainer = null
 var citadel_panel_ability_btns: Dictionary = {}
 var citadel_panel_ascend_btn: Button = null
 var citadel_panel_close_btn: Button = null
@@ -3062,7 +3065,7 @@ func _build_citadel_overlay_ui() -> void:
 	UIIcons.apply_right_button_theme(citadel_ascend_button, Color(1.0, 0.84, 0.28), true)
 	body.add_child(citadel_ascend_button)
 
-	# Inline Citadel Inspector inside the RightPanel (matches tower upgrade flow when clicking the Citadel on map!)
+	# Tower-style inline Citadel Inspector inside the RightPanel (click Citadel building on map to upgrade!)
 	if tower_panel_box != null and tower_panel_box.get_parent() != null and citadel_panel_box == null:
 		citadel_panel_box = VBoxContainer.new()
 		citadel_panel_box.name = "CitadelPanelBox"
@@ -3074,7 +3077,7 @@ func _build_citadel_overlay_ui() -> void:
 		content_parent.move_child(citadel_panel_box, 0)
 
 		citadel_panel_header = Label.new()
-		citadel_panel_header.text = "Chrono-Citadel"
+		citadel_panel_header.text = "Chrono-Citadel (Base)"
 		citadel_panel_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		citadel_panel_header.add_theme_font_size_override("font_size", 12)
 		citadel_panel_header.add_theme_color_override("font_color", Color(1.0, 0.90, 0.48))
@@ -3086,31 +3089,7 @@ func _build_citadel_overlay_ui() -> void:
 		citadel_panel_status.add_theme_color_override("font_color", Color(0.76, 0.90, 0.98))
 		citadel_panel_box.add_child(citadel_panel_status)
 
-		var time_hdr := Label.new()
-		time_hdr.text = "TIME ABILITIES & CITADEL"
-		time_hdr.add_theme_font_size_override("font_size", 9)
-		time_hdr.add_theme_color_override("font_color", Color(0.55, 0.86, 1.0))
-		citadel_panel_box.add_child(time_hdr)
-
-		for ak in ["pause", "haste", "rewind"]:
-			var ab_btn := Button.new()
-			ab_btn.name = "CitadelInlineAbility_" + ak
-			ab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			ab_btn.custom_minimum_size = Vector2(0.0, 28.0)
-			ab_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			ab_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			ab_btn.add_theme_font_size_override("font_size", 10)
-			var ak_copy: String = ak
-			ab_btn.pressed.connect(func() -> void:
-				if time_powers_ref != null and time_powers_ref.upgrade_ability(ak_copy):
-					_refresh_all()
-			)
-			var acc: Color = Color(0.45, 0.86, 1.0) if ak == "pause" else (Color(0.38, 0.96, 0.72) if ak == "haste" else Color(0.84, 0.56, 1.0))
-			var ic_kind: String = "slow" if ak == "pause" else ("fire_rate" if ak == "haste" else "manipulator")
-			_init_styled_button(ab_btn, UIIcons.create_icon(ic_kind), acc)
-			citadel_panel_box.add_child(ab_btn)
-			citadel_panel_ability_btns[ak] = ab_btn
-
+		# 1) Primary Base Upgrade button (Stage 0 -> Add Defense Turret, then Dreadnought, then Singularity)
 		citadel_panel_ascend_btn = Button.new()
 		citadel_panel_ascend_btn.name = "CitadelInlineAscendButton"
 		citadel_panel_ascend_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3119,8 +3098,42 @@ func _build_citadel_overlay_ui() -> void:
 		citadel_panel_ascend_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		citadel_panel_ascend_btn.add_theme_font_size_override("font_size", 10)
 		citadel_panel_ascend_btn.pressed.connect(_on_citadel_inline_ascend_pressed)
-		_init_styled_button(citadel_panel_ascend_btn, UIIcons.create_icon("hive_breaker"), Color(1.0, 0.84, 0.28))
+		_init_styled_button(citadel_panel_ascend_btn, UIIcons.create_icon("blaster"), Color(1.0, 0.84, 0.28))
 		citadel_panel_box.add_child(citadel_panel_ascend_btn)
+
+		# 2) Paid Citadel Weapon & Economy Modules (Option C: tower-style upgrades, zero tower sacrificing!)
+		var mod_hdr := Label.new()
+		mod_hdr.name = "CitadelModulesHeader"
+		mod_hdr.text = "CITADEL WEAPONS"
+		mod_hdr.add_theme_font_size_override("font_size", 9)
+		mod_hdr.add_theme_color_override("font_color", Color(1.0, 0.82, 0.42))
+		citadel_panel_box.add_child(mod_hdr)
+
+		citadel_panel_modules_grid = GridContainer.new()
+		citadel_panel_modules_grid.name = "CitadelModulesGrid"
+		citadel_panel_modules_grid.columns = 2
+		citadel_panel_modules_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		citadel_panel_modules_grid.add_theme_constant_override("h_separation", 4)
+		citadel_panel_modules_grid.add_theme_constant_override("v_separation", 3)
+		citadel_panel_box.add_child(citadel_panel_modules_grid)
+
+		for mk in Balance.CITADEL_MODULES_ORDER:
+			var mcfg: Dictionary = Balance.CITADEL_MODULES[mk]
+			var mbtn := Button.new()
+			mbtn.name = "CitadelModule_" + mk
+			mbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mbtn.custom_minimum_size = Vector2(0.0, 26.0)
+			mbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			mbtn.clip_text = true
+			mbtn.add_theme_font_size_override("font_size", 10)
+			var mk_copy: String = mk
+			mbtn.pressed.connect(func() -> void:
+				if base_attack_ref != null and base_attack_ref.buy_module(mk_copy):
+					_refresh_all()
+			)
+			_init_styled_button(mbtn, UIIcons.create_icon(str(mcfg.get("icon", "hive_breaker"))), mcfg.get("accent", Color(0.45, 0.86, 1.0)))
+			citadel_panel_modules_grid.add_child(mbtn)
+			citadel_panel_module_btns[mk] = mbtn
 
 		citadel_panel_close_btn = Button.new()
 		citadel_panel_close_btn.name = "CitadelInlineBackButton"
@@ -3135,7 +3148,42 @@ func _build_citadel_overlay_ui() -> void:
 				_on_selection_cleared()
 		)
 		UIIcons.apply_right_button_theme(citadel_panel_close_btn, Color(0.45, 0.62, 0.82))
-		citadel_panel_box.add_child(citadel_panel_close_btn)
+		citadel_panel_modules_grid.add_child(citadel_panel_close_btn)
+
+		# 3) Time Ability Tier Upgrades (compact 3-column row inside the same Citadel panel!)
+		var time_hdr := Label.new()
+		time_hdr.name = "CitadelTimePowersHeader"
+		time_hdr.text = "TIME POWER UPGRADES"
+		time_hdr.add_theme_font_size_override("font_size", 9)
+		time_hdr.add_theme_color_override("font_color", Color(0.55, 0.86, 1.0))
+		citadel_panel_box.add_child(time_hdr)
+
+		citadel_panel_abilities_grid = GridContainer.new()
+		citadel_panel_abilities_grid.name = "CitadelAbilitiesGrid"
+		citadel_panel_abilities_grid.columns = 3
+		citadel_panel_abilities_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		citadel_panel_abilities_grid.add_theme_constant_override("h_separation", 4)
+		citadel_panel_abilities_grid.add_theme_constant_override("v_separation", 3)
+		citadel_panel_box.add_child(citadel_panel_abilities_grid)
+
+		for ak in ["pause", "haste", "rewind"]:
+			var ab_btn := Button.new()
+			ab_btn.name = "CitadelInlineAbility_" + ak
+			ab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ab_btn.custom_minimum_size = Vector2(0.0, 30.0)
+			ab_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			ab_btn.clip_text = true
+			ab_btn.add_theme_font_size_override("font_size", 9)
+			var ak_copy: String = ak
+			ab_btn.pressed.connect(func() -> void:
+				if time_powers_ref != null and time_powers_ref.upgrade_ability(ak_copy):
+					_refresh_all()
+			)
+			var acc: Color = Color(0.45, 0.86, 1.0) if ak == "pause" else (Color(0.38, 0.96, 0.72) if ak == "haste" else Color(0.84, 0.56, 1.0))
+			var ic_kind: String = "slow" if ak == "pause" else ("fire_rate" if ak == "haste" else "manipulator")
+			_init_styled_button(ab_btn, UIIcons.create_icon(ic_kind), acc)
+			citadel_panel_abilities_grid.add_child(ab_btn)
+			citadel_panel_ability_btns[ak] = ab_btn
 
 
 func _on_citadel_selected() -> void:
@@ -3154,13 +3202,6 @@ func _on_citadel_selected() -> void:
 func _on_citadel_inline_ascend_pressed() -> void:
 	if base_attack_ref == null:
 		return
-	var nxt_stage: int = base_attack_ref.get_next_citadel_stage()
-	if nxt_stage < 0:
-		return
-	var scfg: Dictionary = Balance.CITADEL_STAGES[nxt_stage]
-	if bool(scfg.get("supports_sacrifice", false)):
-		open_citadel_overlay()
-		return
 	if base_attack_ref.ascend_citadel([], false):
 		_refresh_all()
 
@@ -3170,18 +3211,72 @@ func _refresh_citadel_inline_panel(money: int) -> void:
 		return
 	var m := GameState.mission
 	var stage: int = m.citadel_stage
-	var stage_name: String = "Stage 0: Base Citadel" if stage == 0 else ("Stage %d: %s" % [stage, str(Balance.CITADEL_STAGES[stage]["name"])])
-	citadel_panel_header.text = "Chrono-Citadel (%s)" % stage_name
-	citadel_panel_status.text = "Upgrade Time Abilities or ascend your Citadel."
+	var stage_name: String = "Base" if stage == 0 else str(Balance.CITADEL_STAGES[stage]["name"])
+	citadel_panel_header.text = "Chrono-Citadel  •  %s" % stage_name
+	if stage == 0:
+		citadel_panel_status.text = "Add a Defense Turret first to unlock Citadel weapons."
+	elif stage == 1:
+		citadel_panel_status.text = "Twin Defense Turret active (250px). Add weapons or upgrade."
+	elif stage == 2:
+		citadel_panel_status.text = "Dreadnought active: map-wide lance + faster towers."
+	else:
+		citadel_panel_status.text = "Chrono-Singularity active: full power and 10s pulse."
+
+	var nxt_stage: int = base_attack_ref.get_next_citadel_stage() if base_attack_ref != null else -1
+	if nxt_stage < 0:
+		citadel_panel_ascend_btn.text = "Citadel Core MAX (Stage 3)"
+		citadel_panel_ascend_btn.disabled = true
+		citadel_panel_ascend_btn.modulate = Color(1.0, 0.90, 0.42)
+		_set_button_description(citadel_panel_ascend_btn, "Chrono-Singularity is at maximum tier.")
+	else:
+		var scfg: Dictionary = Balance.CITADEL_STAGES[nxt_stage]
+		var scost: int = int(scfg["cost"])
+		var can_asc: bool = base_attack_ref != null and base_attack_ref.can_ascend_citadel()
+		if nxt_stage == 1:
+			citadel_panel_ascend_btn.text = "Add Defense Turret ($%d)" % scost
+		else:
+			citadel_panel_ascend_btn.text = "Upgrade: %s ($%d)" % [str(scfg["name"]), scost]
+		citadel_panel_ascend_btn.disabled = not can_asc
+		citadel_panel_ascend_btn.modulate = Color(1.0, 0.92, 0.44) if can_asc else Color(0.96, 0.72, 0.68)
+		_set_button_description(citadel_panel_ascend_btn, "%s ($%d): %s" % [str(scfg["name"]), scost, str(scfg["desc"])])
+
+	var is_compact: bool = (_current_layout_mode == "desktop")
+	for mk in Balance.CITADEL_MODULES_ORDER:
+		var mbtn: Button = citadel_panel_module_btns.get(mk, null)
+		if mbtn == null:
+			continue
+		var mcfg: Dictionary = Balance.CITADEL_MODULES[mk]
+		var mlvl: int = base_attack_ref.get_module_level(mk) if base_attack_ref != null else 0
+		var mcost: int = base_attack_ref.get_module_next_cost(mk) if base_attack_ref != null else -1
+		var mlabel: String = str(mcfg["short_name"]) if is_compact else str(mcfg["name"])
+		if mcost < 0:
+			mbtn.text = "%s MAX" % mlabel
+			mbtn.disabled = true
+			mbtn.modulate = Color(0.62, 0.96, 0.78)
+			_set_button_description(mbtn, "%s MAX (Lv 2/2): %s" % [str(mcfg["name"]), str(mcfg["desc"])])
+		elif stage < 1:
+			mbtn.text = "%s (Turret)" % mlabel
+			mbtn.disabled = true
+			mbtn.modulate = Color(0.66, 0.72, 0.80)
+			_set_button_description(mbtn, "%s ($%d): Add the Defense Turret first. %s" % [str(mcfg["name"]), mcost, str(mcfg["desc"])])
+		else:
+			var can_m: bool = base_attack_ref != null and base_attack_ref.can_buy_module(mk)
+			mbtn.text = "%s L%d %s" % [mlabel, mlvl + 1, _fmt_cash_short(mcost)]
+			mbtn.disabled = not can_m
+			mbtn.modulate = Color(0.84, 1.0, 0.88) if can_m else Color(0.96, 0.72, 0.70)
+			_set_button_description(mbtn, "%s Lv %d ($%d): %s" % [str(mcfg["name"]), mlvl + 1, mcost, str(mcfg["desc"])])
+
+	var short_ab := {"pause": "Freeze", "haste": "Haste", "rewind": "Rewind"}
 	for ak in ["pause", "haste", "rewind"]:
 		var btn: Button = citadel_panel_ability_btns.get(ak, null)
 		if btn == null:
 			continue
 		var ab: Dictionary = Balance.TIME_ABILITIES[ak]
 		var cur_t: int = GameState.get_ability_level(ak)
+		var albl: String = str(short_ab.get(ak, ab["name"]))
 		if cur_t >= Balance.TIME_ABILITY_MAX_TIER:
 			var cur_cfg: Dictionary = Balance.get_time_ability_tier_cfg(ak, cur_t)
-			btn.text = "%s [MAX T5]" % str(ab["name"])
+			btn.text = "%s MAX" % albl
 			btn.disabled = true
 			btn.modulate = Color(0.60, 0.96, 0.78)
 			_set_button_description(btn, "%s MAX: %s" % [str(cur_cfg["title"]), str(cur_cfg["desc"])])
@@ -3189,25 +3284,10 @@ func _refresh_citadel_inline_panel(money: int) -> void:
 			var nxt_cfg: Dictionary = Balance.get_time_ability_tier_cfg(ak, cur_t + 1)
 			var ucost: int = int(nxt_cfg["upgrade_cost"])
 			var can_u: bool = time_powers_ref != null and time_powers_ref.can_upgrade_ability(ak)
-			btn.text = "%s T%d->T%d ($%d)" % [str(ab["name"]), cur_t, cur_t + 1, ucost]
+			btn.text = "%s T%d %s" % [albl, cur_t + 1, _fmt_cash_short(ucost)]
 			btn.disabled = not can_u
 			btn.modulate = Color(0.70, 1.0, 0.86) if can_u else Color(0.95, 0.72, 0.72)
-			_set_button_description(btn, "%s ($%d): %s" % [str(nxt_cfg["title"]), ucost, str(nxt_cfg["desc"])])
-	var nxt_stage: int = base_attack_ref.get_next_citadel_stage() if base_attack_ref != null else -1
-	if nxt_stage < 0:
-		citadel_panel_ascend_btn.text = "Citadel Stage 3 MAX"
-		citadel_panel_ascend_btn.disabled = true
-		citadel_panel_ascend_btn.modulate = Color(1.0, 0.90, 0.42)
-		_set_button_description(citadel_panel_ascend_btn, "True Chrono-Singularity is online.")
-	else:
-		var scfg: Dictionary = Balance.CITADEL_STAGES[nxt_stage]
-		var scost: int = int(scfg["cost"])
-		var can_asc: bool = base_attack_ref != null and base_attack_ref.can_ascend_citadel()
-		var sac_hint: String = " (Options...)" if bool(scfg.get("supports_sacrifice", false)) else ""
-		citadel_panel_ascend_btn.text = "Stage %d: %s ($%d)%s" % [nxt_stage, str(scfg["name"]), scost, sac_hint]
-		citadel_panel_ascend_btn.disabled = (not can_asc) and (not bool(scfg.get("supports_sacrifice", false)))
-		citadel_panel_ascend_btn.modulate = Color(1.0, 0.92, 0.44) if can_asc else Color(0.96, 0.72, 0.68)
-		_set_button_description(citadel_panel_ascend_btn, "Stage %d ($%d): %s" % [nxt_stage, scost, str(scfg["desc"])])
+			_set_button_description(btn, "%s T%d ($%d): %s" % [str(nxt_cfg["title"]), cur_t + 1, ucost, str(nxt_cfg["desc"])])
 
 
 func open_citadel_overlay() -> void:
@@ -4755,37 +4835,17 @@ func _fmt_cash_short(amount: int) -> String:
 
 
 func _refresh_charge_button() -> void:
-	if base_attack_ref == null:
+	# Citadel upgrades removed from BottomBar: players click the Citadel building on the map directly.
+	if charge_button != null:
+		charge_button.visible = false
 		charge_button.disabled = true
-		return
-	var nxt_s: int = base_attack_ref.get_next_citadel_stage()
-	var can_asc: bool = base_attack_ref.can_ascend_citadel()
-	var can_ab_u: bool = time_powers_ref != null and (
-		time_powers_ref.can_upgrade_ability("pause") or
-		time_powers_ref.can_upgrade_ability("haste") or
-		time_powers_ref.can_upgrade_ability("rewind")
-	)
-	var money_now: int = int(GameState.mission.economy.get("money", 0))
-	if nxt_s > 0:
-		var ncost: int = int(Balance.CITADEL_STAGES[nxt_s]["cost"])
-		var nname: String = "TIME GOD S3" if nxt_s >= 3 else ("CITADEL S%d" % nxt_s)
-		if can_asc:
-			charge_button.text = "* READY: %s (%s)!\nTap to Ascend + Sacrifices" % [nname, _fmt_cash_short(ncost)]
-		else:
-			charge_button.text = "* %s (%s / %s)\nAbilities & Citadel" % [nname, _fmt_cash_short(money_now), _fmt_cash_short(ncost)]
-	else:
-		charge_button.text = "* TIME GOD MAX\nUpgrade Time Abilities"
-	charge_button.disabled = GameState.mission.is_over
-	if can_asc:
-		charge_button.modulate = Color(1.0, 0.94, 0.44)
-	elif can_ab_u:
-		charge_button.modulate = Color(0.55, 0.96, 1.0)
-	else:
-		charge_button.modulate = Color(0.86, 0.90, 0.96)
 
 
 func _on_charge_button_pressed() -> void:
-	open_citadel_overlay()
+	if map_ref != null:
+		map_ref.select_citadel()
+	else:
+		_on_citadel_selected()
 
 
 func _refresh_refinery_button() -> void:
@@ -5020,7 +5080,10 @@ func _activate_power(power_name: String) -> void:
 
 
 func _on_manip_upgrade_pressed() -> void:
-	open_citadel_overlay()
+	if map_ref != null:
+		map_ref.select_citadel()
+	else:
+		_on_citadel_selected()
 
 
 func _on_surge_banner_triggered(banner_text: String) -> void:
@@ -5682,17 +5745,30 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		if sb != null:
 			sb.custom_minimum_size.y = shop_btn_h
 			sb.add_theme_font_size_override("font_size", shop_btn_fs)
-	var cit_btn_h: float = 84.0 if is_port else (40.0 if is_wide else 28.0)
+	var cit_btn_h: float = 76.0 if is_port else (38.0 if is_wide else 26.0)
+	var cit_ab_fs: int = 19 if is_port else (12 if is_wide else 9)
+	if citadel_panel_modules_grid != null:
+		citadel_panel_modules_grid.columns = 2
+		citadel_panel_modules_grid.add_theme_constant_override("h_separation", 12 if is_port else (6 if is_wide else 4))
+		citadel_panel_modules_grid.add_theme_constant_override("v_separation", 10 if is_port else (5 if is_wide else 3))
+	if citadel_panel_abilities_grid != null:
+		citadel_panel_abilities_grid.columns = 3
+		citadel_panel_abilities_grid.add_theme_constant_override("h_separation", 10 if is_port else (6 if is_wide else 4))
+	for mk in citadel_panel_module_btns.keys():
+		var mb: Button = citadel_panel_module_btns[mk]
+		if mb != null:
+			mb.custom_minimum_size.y = cit_btn_h
+			mb.add_theme_font_size_override("font_size", shop_btn_fs)
 	for ak in citadel_panel_ability_btns.keys():
 		var cb: Button = citadel_panel_ability_btns[ak]
 		if cb != null:
-			cb.custom_minimum_size.y = cit_btn_h
-			cb.add_theme_font_size_override("font_size", shop_btn_fs)
+			cb.custom_minimum_size.y = cit_btn_h + (8.0 if is_port else 2.0)
+			cb.add_theme_font_size_override("font_size", cit_ab_fs)
 	if citadel_panel_ascend_btn != null:
-		citadel_panel_ascend_btn.custom_minimum_size.y = cit_btn_h + 2.0
+		citadel_panel_ascend_btn.custom_minimum_size.y = cit_btn_h + (12.0 if is_port else 4.0)
 		citadel_panel_ascend_btn.add_theme_font_size_override("font_size", shop_btn_fs)
 	if citadel_panel_close_btn != null:
-		citadel_panel_close_btn.custom_minimum_size.y = 68.0 if is_port else (34.0 if is_wide else 24.0)
+		citadel_panel_close_btn.custom_minimum_size.y = cit_btn_h
 		citadel_panel_close_btn.add_theme_font_size_override("font_size", shop_btn_fs)
 	if citadel_panel_header != null:
 		citadel_panel_header.add_theme_font_size_override("font_size", 24 if is_port else (14 if is_wide else 12))

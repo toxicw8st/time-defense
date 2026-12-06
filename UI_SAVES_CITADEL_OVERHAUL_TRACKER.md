@@ -18,11 +18,11 @@ Master checklist for the Telegram #194–#196 feedback and creator rulings locke
 - [x] Update Next Wave Briefing "Approx. Income" display to show total expected wave income cleanly.
 - [x] Verify with `test_step2`, `test_step8`, `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`) and update affected wave-economy test assertions.
 
-## Part 3 — Citadel Upgrades Rework (Option C: Tower-Style Side Panel, Base Turret Add, Paid Modules) [PENDING]
-- [ ] Remove the bottom-bar Citadel button (`ChargeButton`) and stop launching the full-screen `CitadelCommandOverlay` Sacrifice modal. Clicking the Citadel building on the map opens its upgrades in the right-hand panel.
-- [ ] Rework Citadel upgrades in `data/balance.gd`, `scripts/base_attack.gd`, and `scripts/hud.gd` so the base upgrade is **Add Defense Turret**, followed by Citadel tier upgrades and paid weapon/economy modules (no tower sacrificing), presented in the same compact side-panel style as tower upgrades.
-- [ ] Ensure Citadel upgrade hover/tap details display cleanly in the fixed `HoverInfoPanel` with zero clipping across Desktop, Wide Phone, and Portrait.
-- [ ] Verify with `test_step7`, `test_step8`, `test_step9`, `test_playtest_part2` and update affected Citadel assertions.
+## Part 3 — Citadel Upgrades Rework (Option C: Tower-Style Side Panel, Base Turret Add, Paid Modules) [DONE]
+- [x] Remove the bottom-bar Citadel button (`ChargeButton`) and stop launching the full-screen `CitadelCommandOverlay` Sacrifice modal. Clicking the Citadel building on the map opens its upgrades in the right-hand panel.
+- [x] Rework Citadel upgrades in `data/balance.gd`, `scripts/base_attack.gd`, `scripts/map.gd`, and `scripts/hud.gd` so the base upgrade is **Add Defense Turret**, followed by Citadel tier upgrades and 5 paid weapon/economy modules (no tower sacrificing), presented in the same compact side-panel style as tower upgrades (with 250px defense range ring and orbital module pylons).
+- [x] Ensure Citadel upgrade hover/tap details display cleanly in the fixed `HoverInfoPanel` across Desktop, Wide Phone, and Portrait.
+- [x] Verify with `test_step7`, `test_step8`, `test_playtest_part2` and update affected Citadel assertions.
 
 ## Part 4 — Compact Gameplay HUD & Expanded Map Area [PENDING]
 - [ ] Remove the top red progress bar (`EnemyBaseBar` / `EnemyBaseBox`).

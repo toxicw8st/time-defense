@@ -1992,33 +1992,78 @@ const TIME_POWERS: Dictionary = {
 	},
 }
 
-# --- v3.0 3-Stage Chrono-Citadel Ascension ("Sun God" Base Super-Weapon) ---
+# --- v3.2 Tower-Style Chrono-Citadel Upgrades (Base Defense Turret + Paid Weapon Modules, No Sacrifices) ---
 const CITADEL_MAX_STAGE: int = 3
-const CITADEL_SACRIFICE_THRESHOLD: int = 1200 # $1,200+ tower value sacrificed in a category unlocks its super-weapon!
+const CITADEL_MODULE_MAX_LEVEL: int = 2
+const CITADEL_SACRIFICE_THRESHOLD: int = 1200 # Legacy constant kept for compatibility
 const CITADEL_STAGES: Dictionary = {
 	1: {
-		"name": "Fortified Citadel",
+		"name": "Defense Turret",
 		"cost": 1500,
 		"heal_lives": 3,
 		"global_speed_bonus": 0.0,
 		"supports_sacrifice": false,
-		"desc": "Deploys twin Point-Defense Pulse Cannons (240px) + restores +3 Lives!",
+		"desc": "Adds twin point-defense turrets to your Citadel (250px range) and restores 3 lives.",
 	},
 	2: {
 		"name": "Chrono-Dreadnought",
 		"cost": 6500,
 		"heal_lives": 5,
 		"global_speed_bonus": 0.15,
-		"supports_sacrifice": true,
-		"desc": "Global Orbital Chrono-Lance, +15% global tower speed, +5 Lives + absorbs optional Tower Sacrifices!",
+		"supports_sacrifice": false,
+		"desc": "Adds a map-wide Chrono-Lance, speeds up all towers, and restores 5 lives.",
 	},
 	3: {
-		"name": "* True Chrono-Singularity",
+		"name": "Chrono-Singularity",
 		"cost": 18000,
 		"heal_lives": 20,
 		"global_speed_bonus": 0.30,
-		"supports_sacrifice": true,
-		"desc": "1.75x base / 2.4x Sacrificed Super-Weapons, +30% global tower speed, full heal & 10s Singularity Pulse (<15% Boss Execute)!",
+		"supports_sacrifice": false,
+		"desc": "Upgrades all Citadel weapons, speeds up all towers, restores full lives, and pushes aliens back every 10s.",
+	},
+}
+
+const CITADEL_MODULES_ORDER: Array[String] = ["kinetic", "explosive", "energy", "chrono", "economy"]
+const CITADEL_MODULES: Dictionary = {
+	"kinetic": {
+		"name": "Sabot Cannons",
+		"short_name": "Sabot",
+		"costs": [1600, 3800],
+		"icon": "dmg_piercing",
+		"accent": Color(1.0, 0.72, 0.28),
+		"desc": "Fires armor-shredding sabot rounds at the strongest alien anywhere on the map.",
+	},
+	"explosive": {
+		"name": "Cluster Barrage",
+		"short_name": "Cluster",
+		"costs": [1700, 4000],
+		"icon": "dmg_normal",
+		"accent": Color(1.0, 0.48, 0.24),
+		"desc": "Drops explosive shells across the path to clear grouped swarms.",
+	},
+	"energy": {
+		"name": "Sunbeam Array",
+		"short_name": "Sunbeam",
+		"costs": [1800, 4200],
+		"icon": "dmg_laser",
+		"accent": Color(1.0, 0.44, 0.92),
+		"desc": "Chains laser beams across targets and reveals Cloaked enemies map-wide.",
+	},
+	"chrono": {
+		"name": "Time Field",
+		"short_name": "Time Field",
+		"costs": [1500, 3600],
+		"icon": "dmg_time",
+		"accent": Color(0.36, 0.94, 1.0),
+		"desc": "Slows all aliens on the map and deals steady Time Decay damage.",
+	},
+	"economy": {
+		"name": "Chrono-Mint",
+		"short_name": "Mint",
+		"costs": [1600, 3400],
+		"icon": "sell",
+		"accent": Color(0.38, 0.96, 0.64),
+		"desc": "Pays bonus cash every time you clear a wave (+$350 at Lv 1, +$700 at Lv 2).",
 	},
 }
 

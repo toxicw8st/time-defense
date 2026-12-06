@@ -85,7 +85,7 @@ func step_base_attack(delta: float) -> void:
 	var spd_mult: float = GameState.get_tower_attack_speed_multiplier()
 	var sacs: Dictionary = GameState.mission.citadel_sacrifices
 
-	# 1) Stage 1+: Twin Point-Defense Pulse Cannons (240px local defense covering final approach)
+	# 1) Stage 1+: Twin Point-Defense Turrets (250px local defense covering final approach)
 	pd_cooldown = maxf(0.0, pd_cooldown - delta * spd_mult)
 	if pd_cooldown <= 0.0:
 		var pd_tgt: EnemyUnit = _pick_enemy(enemies, pb_pos, 250.0, "first")
@@ -97,23 +97,21 @@ func step_base_attack(delta: float) -> void:
 			_fire_citadel_beam(pb_pos, pd_tgt, pd_dmg, pd_dtype, Color(0.38, 0.96, 1.0), 3.0)
 			pd_cooldown = 0.45
 
-	if stage < 2:
-		return
-
 	# 2) Stage 2+: Global Orbital Chrono-Lance (map-wide sniper!)
-	lance_cooldown = maxf(0.0, lance_cooldown - delta * spd_mult)
-	if lance_cooldown <= 0.0:
-		var l_tgt: EnemyUnit = _pick_enemy(enemies, pb_pos, 99999.0, "strongest")
-		if l_tgt != null:
-			aim_angle = (l_tgt.position - pb_pos).angle()
-			muzzle_flash_timer = 0.22
-			var l_dmg: float = 165.0 * core_mult
-			if l_tgt.is_cloaked_type:
-				l_tgt.reveal_cloak(4.0)
-			_fire_citadel_beam(pb_pos, l_tgt, l_dmg, "Time", Color(1.0, 0.88, 0.36), 4.8, true)
-			lance_cooldown = 0.95
+	if stage >= 2:
+		lance_cooldown = maxf(0.0, lance_cooldown - delta * spd_mult)
+		if lance_cooldown <= 0.0:
+			var l_tgt: EnemyUnit = _pick_enemy(enemies, pb_pos, 99999.0, "strongest")
+			if l_tgt != null:
+				aim_angle = (l_tgt.position - pb_pos).angle()
+				muzzle_flash_timer = 0.22
+				var l_dmg: float = 165.0 * core_mult
+				if l_tgt.is_cloaked_type:
+					l_tgt.reveal_cloak(4.0)
+				_fire_citadel_beam(pb_pos, l_tgt, l_dmg, "Time", Color(1.0, 0.88, 0.36), 4.8, true)
+				lance_cooldown = 0.95
 
-	# 3) Grafted Kinetic Sacrifice: Quad Sabot Boss-Shredder Autocannons
+	# 3) Paid Weapon Module (Kinetic): Quad Sabot Boss-Shredder Autocannons
 	var kin_lvl: int = int(sacs.get("kinetic", 0))
 	if kin_lvl > 0:
 		kinetic_cooldown = maxf(0.0, kinetic_cooldown - delta * spd_mult)
@@ -260,7 +258,60 @@ func can_ascend_citadel() -> bool:
 	return GameState.is_sandbox_mode or GameState.mission.economy["money"] >= cost
 
 
-## Computes which Sacrifice Super-Weapons would unlock/upgrade given a chosen set of towers & refinery option.
+func get_pd_range() -> float:
+	return 250.0
+
+
+func get_module_level(mod_key: String) -> int:
+	if GameState.mission == null:
+		return 0
+	return clampi(int(GameState.mission.citadel_sacrifices.get(mod_key, 0)), 0, Balance.CITADEL_MODULE_MAX_LEVEL)
+
+
+func get_module_next_cost(mod_key: String) -> int:
+	if not Balance.CITADEL_MODULES.has(mod_key):
+		return -1
+	var cur: int = get_module_level(mod_key)
+	var costs: Array = Balance.CITADEL_MODULES[mod_key]["costs"]
+	if cur >= costs.size():
+		return -1
+	return int(costs[cur])
+
+
+func can_buy_module(mod_key: String) -> bool:
+	if GameState.mission == null or GameState.mission.is_over:
+		return false
+	if GameState.mission.citadel_stage < 1:
+		return false
+	var cost: int = get_module_next_cost(mod_key)
+	if cost < 0:
+		return false
+	return GameState.is_sandbox_mode or int(GameState.mission.economy.get("money", 0)) >= cost
+
+
+func buy_module(mod_key: String) -> bool:
+	if not can_buy_module(mod_key):
+		return false
+	var cost: int = get_module_next_cost(mod_key)
+	if not GameState.spend_money(cost, true):
+		return false
+	var new_lvl: int = get_module_level(mod_key) + 1
+	GameState.mission.citadel_sacrifices[mod_key] = new_lvl
+	var mcfg: Dictionary = Balance.CITADEL_MODULES[mod_key]
+	if SfxManager != null:
+		SfxManager.play("combine")
+	if map_ref != null:
+		var mcol: Color = mcfg.get("accent", Color(0.45, 0.96, 1.0))
+		map_ref.spawn_apex_shockwave(map_ref.active_player_base_pos, mcol, 110.0 + float(new_lvl) * 35.0, 0.65)
+		map_ref.spawn_floater(map_ref.active_player_base_pos + Vector2(-64.0, -46.0), "%s LV %d!" % [str(mcfg["name"]).to_upper(), new_lvl], mcol)
+		map_ref.queue_redraw()
+	GameState.event_logged.emit("Citadel %s upgraded to Lv %d ($%d)." % [str(mcfg["name"]), new_lvl, cost])
+	GameState.citadel_upgraded.emit(GameState.mission.citadel_stage)
+	GameState.economy_changed.emit()
+	return true
+
+
+## Legacy helper kept for compatibility; Option C uses direct paid weapon modules instead of sacrificing towers.
 func preview_sacrifice_unlocks(selected_towers: Array, sacrifice_refinery: bool = false) -> Dictionary:
 	var spent_by_cat: Dictionary = {"kinetic": 0, "explosive": 0, "energy": 0, "chrono": 0}
 	for t in selected_towers:
@@ -279,7 +330,7 @@ func preview_sacrifice_unlocks(selected_towers: Array, sacrifice_refinery: bool 
 	}
 
 
-func ascend_citadel(selected_towers: Array = [], sacrifice_refinery: bool = false) -> bool:
+func ascend_citadel(_selected_towers: Array = [], _sacrifice_refinery: bool = false) -> bool:
 	if not can_ascend_citadel():
 		return false
 	var next_stage: int = get_next_citadel_stage()
@@ -288,24 +339,10 @@ func ascend_citadel(selected_towers: Array = [], sacrifice_refinery: bool = fals
 	if not GameState.spend_money(cost, true):
 		return false
 
-	# Process opt-in tower sacrifices for Stage 2 & Stage 3!
-	var unlocked_cats: Array[String] = []
-	if bool(scfg.get("supports_sacrifice", false)):
-		var prev: Dictionary = preview_sacrifice_unlocks(selected_towers, sacrifice_refinery)
-		var unl: Dictionary = prev["unlocked"]
-		for t in selected_towers:
-			if t != null and is_instance_valid(t) and map_ref != null:
-				if map_ref.has_method("absorb_tower_into_citadel"):
-					map_ref.absorb_tower_into_citadel(t)
-		if sacrifice_refinery and int(GameState.mission.economy.get("refineries_owned", 0)) > 0:
-			GameState.mission.economy["refineries_owned"] = maxi(0, int(GameState.mission.economy["refineries_owned"]) - 1)
-		for c in ["kinetic", "explosive", "energy", "chrono", "economy"]:
-			if bool(unl.get(c, false)):
-				var target_lvl: int = 2 if next_stage >= 3 else 1
-				GameState.mission.citadel_sacrifices[c] = maxi(int(GameState.mission.citadel_sacrifices.get(c, 0)), target_lvl)
-				unlocked_cats.append(c)
-			elif next_stage >= 3 and int(GameState.mission.citadel_sacrifices.get(c, 0)) >= 1:
-				# Stage 3 automatically promotes previously grafted Stage-2 weapons to Hyper-Apex!
+	# Stage 3 promotes any purchased Lv 1 Citadel modules to Lv 2 automatically (no towers are ever sacrificed!)
+	if next_stage >= 3:
+		for c in Balance.CITADEL_MODULES_ORDER:
+			if int(GameState.mission.citadel_sacrifices.get(c, 0)) == 1:
 				GameState.mission.citadel_sacrifices[c] = 2
 
 	GameState.mission.citadel_stage = next_stage
@@ -324,8 +361,7 @@ func ascend_citadel(selected_towers: Array = [], sacrifice_refinery: bool = fals
 		map_ref.spawn_floater(map_ref.active_player_base_pos + Vector2(-72.0, -48.0), "%s ONLINE!" % str(scfg["name"]).to_upper(), sw_col)
 		map_ref.queue_redraw()
 
-	var sac_str: String = (" | Grafted: " + ", ".join(unlocked_cats)) if not unlocked_cats.is_empty() else ""
-	GameState.event_logged.emit("CITADEL ASCENDED -> Stage %d %s ($%d)%s!" % [next_stage, str(scfg["name"]), cost, sac_str])
+	GameState.event_logged.emit("Citadel upgraded to Stage %d %s ($%d)." % [next_stage, str(scfg["name"]), cost])
 	GameState.citadel_upgraded.emit(next_stage)
 	citadel_ascended.emit(next_stage, GameState.mission.citadel_sacrifices.duplicate())
 	return true

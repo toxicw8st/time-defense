@@ -3149,6 +3149,10 @@ func _draw_player_base(font: Font) -> void:
 	# Base shadow & Player Citadel custom sprite (with procedural octagonal hull fallback)
 	if selected_citadel:
 		var sel_pulse: float = 0.65 + 0.35 * sin(visual_time * 5.5)
+		var c_stage_sel: int = GameState.mission.citadel_stage if GameState.mission != null else 0
+		if c_stage_sel >= 1:
+			draw_circle(pb_pos, 250.0, Color(0.38, 0.92, 1.0, 0.055))
+			draw_arc(pb_pos, 250.0, 0.0, TAU, 72, Color(0.42, 0.94, 1.0, 0.42), 1.6)
 		draw_circle(pb_pos, 50.0, Color(1.0, 0.86, 0.32, 0.14 * sel_pulse))
 		draw_arc(pb_pos, 48.0, 0.0, TAU, 48, Color(1.0, 0.90, 0.38, 0.88), 2.8)
 	draw_circle(pb_pos + Vector2(2, 3), 42.0, Color(0.0, 0.0, 0.0, 0.48))
@@ -3226,7 +3230,15 @@ func _draw_player_base(font: Font) -> void:
 		draw_circle(pb_pos, aura_rad, Color(1.0, 0.86, 0.32, (0.16 if c_stage >= 3 else 0.09) * god_pulse))
 		draw_arc(pb_pos, aura_rad, visual_time * 1.4, visual_time * 1.4 + PI * 1.65, 42, Color(1.0, 0.88, 0.34, 0.90), 3.0 if c_stage >= 3 else 2.2)
 		draw_arc(pb_pos, aura_rad - 6.0, -visual_time * 2.1, -visual_time * 2.1 + PI * 1.5, 36, Color(0.42, 0.96, 1.0, 0.86), 2.4)
-		# Grafted Sacrifice Weapon Orbital Pylons!
+		# Stage 3 * True Chrono-Singularity crackling golden lightning arcs!
+		if c_stage >= 3:
+			for b_i in range(6):
+				var b_ang: float = float(b_i) * TAU / 6.0 + visual_time * 1.6
+				var b_end: Vector2 = pb_pos + Vector2(cos(b_ang), sin(b_ang)) * 52.0
+				_draw_lightning_bolt(pb_pos, b_end, Color(1.0, 0.90, 0.38, 0.85) if b_i % 2 == 0 else Color(0.45, 0.98, 1.0, 0.85), 2.0, float(b_i) * 2.1, true)
+
+	# Purchased Citadel Weapon Module Orbital Pylons (visible from Stage 1+ as soon as bought!)
+	if c_stage >= 1:
 		var sac_cols := {
 			"kinetic": Color(1.0, 0.72, 0.28),
 			"explosive": Color(1.0, 0.48, 0.24),
@@ -3240,17 +3252,12 @@ func _draw_player_base(font: Font) -> void:
 				active_sacs.append(sk)
 		for si in range(active_sacs.size()):
 			var sk: String = active_sacs[si]
+			var mlvl: int = int(sacs.get(sk, 1))
 			var sa: float = visual_time * 1.9 + float(si) * TAU / float(maxi(1, active_sacs.size()))
 			var sp: Vector2 = pb_pos + Vector2(cos(sa), sin(sa)) * (44.0 if c_stage >= 3 else 38.0)
 			var scol: Color = sac_cols[sk]
-			draw_circle(sp, 5.2 if c_stage >= 3 else 4.0, scol)
+			draw_circle(sp, 5.4 if mlvl >= 2 else 4.0, scol)
 			draw_circle(sp, 2.2, Color.WHITE)
-		# Stage 3 * True Chrono-Singularity crackling golden lightning arcs!
-		if c_stage >= 3:
-			for b_i in range(6):
-				var b_ang: float = float(b_i) * TAU / 6.0 + visual_time * 1.6
-				var b_end: Vector2 = pb_pos + Vector2(cos(b_ang), sin(b_ang)) * 52.0
-				_draw_lightning_bolt(pb_pos, b_end, Color(1.0, 0.90, 0.38, 0.85) if b_i % 2 == 0 else Color(0.45, 0.98, 1.0, 0.85), 2.0, float(b_i) * 2.1, true)
 
 	draw_arc(pb_pos, 16.5, visual_time * 1.8 * spin_mult, visual_time * 1.8 * spin_mult + PI * 1.35, 24, manip_col, 2.2)
 	draw_arc(pb_pos, 11.5, -visual_time * 2.5 * spin_mult, -visual_time * 2.5 * spin_mult + PI * 1.35, 20, Color(0.75, 0.55, 1.0, 0.90), 2.0)
