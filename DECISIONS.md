@@ -70,5 +70,10 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
 3. **Fabricator Build-Time Lore:**
    - Standard/Hard print towers immediately via the lunchbox-wired main core; Nightmare takes ~3s per build/upgrade because the overheated printer is running flat out.
 4. **Enemy Expansion & Silly Retheme:**
-   - Re-theme the existing 10 enemies into silly/gritty industrial Space Termites with new sprites in a dedicated art pass, and expand the late-game roster so late waves stop spamming Colossus (adding a time-skipping termite that jumps forward/back/forward, 1–2 extra Carrier variants, and other temporal termite mutations).
+   - Re-theme the existing 10 enemies into silly/gritty industrial Space Termites with remade sprites where needed to fit Rock 42, and add all 6 locked new late-game Space Termites: **Stutter-Hopper** (forward/back/forward time-skipper), **Thermos Hauler** (Carrier #2 with Time Echo), **Scrap-Barge Queen** (Carrier #3 late-game boss), **Rust-Belcher** (rare tower-aging debuffer), **Rewind-Beetle** (self-rewinding tank), and **Freezer-Moth** (rare tower-freezing pest).
+   - **Tower-disruptor guardrail:** Keep tower-affecting enemies rare (only Rust-Belcher and Freezer-Moth, never spammed) so defenses stay fun and responsive.
+5. **Canonical Cast & Personality (Locked 2026-12-07):**
+   - **Mechanic:** **Earl** — clumsy and unsure of himself, then overly proud when a wild tower works, and immediately embarrassed when things break or mutate because H.E.L.P.E.R. actually built the crazy physics behind his napkin doodle.
+   - **Station AI (Player):** **H.E.L.P.E.R.**
+   - **Asteroid:** **Rock 42**
    - Full story bible saved in `docs/STORY_BIBLE.md`.

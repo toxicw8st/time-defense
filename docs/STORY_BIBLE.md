@@ -8,8 +8,8 @@
   - No grand alien empire or talking warlords (Warlord Krag and Commander Vex are retired). Enemies are dumb, goofy industrial pests that get accidentally supercharged.
   - No pocket stasis-clamp. The starting time device is the **Stasis Lunchbox**.
 
-## Setting: One Remote Automated Mining Asteroid (5 Zones x 3 Maps = 15 Maps)
-Humanity automated the asteroid belt years ago. The campaign moves deeper into a single mining asteroid across 5 distinct industrial zones (3 maps each):
+## Setting: Rock 42 — Remote Automated Mining Asteroid (5 Zones x 3 Maps = 15 Maps)
+Humanity automated the asteroid belt years ago. The campaign moves deeper into **Rock 42** across 5 distinct industrial zones (3 maps each):
 1. **Zone 1: Outer Surface Pads** (dusty cratered rock, ore haul roads, landing pads; Map 1-1 uses `assets/maps/aegis_prime.jpg`)
 2. **Zone 2: Breakroom & Utility Decks** (linoleum corridors, humming vending rigs, coolant pipes, locked workshop)
 3. **Zone 3: Smelting Tunnels** (cramped slag channels, blast doors, conveyor tracks, molten vents)
@@ -17,8 +17,8 @@ Humanity automated the asteroid belt years ago. The campaign moves deeper into a
 5. **Zone 5: The Temporal Core / Paradox Hive** (fortified main building and basement tunnels bathed in glowing chronal runoff)
 
 ## Characters
-- **The Mechanic (NPC, the "Ideas Guy"):** Sole human on-site because of an outdated safety rule requiring one human for "common sense and the human touch." Deadpan, tired, drinks lukewarm coffee, talks to his tools. When the termite alarm trips, the AI's Human Safety Protocol politely bolts him inside the fortified workshop, so he yells half-baked advice over the intercom and slides grease-stained napkin sketches under the scanner.
-- **The Station AI (The Player):** Polite, upbeat, hyper-literal, and completely lacking restraint, with access to heavy industrial fabricators. Views the asteroid through top-down security feeds and blueprint grids. Takes every casual suggestion from the Mechanic and scales it up 4,200%.
+- **Earl (The Mechanic, NPC, "Ideas Guy"):** Sole human on Rock 42 because of an outdated safety rule requiring one human for "common sense and the human touch." Clumsy, tired, drinks lukewarm coffee, and unsure of himself at first—then gets **overly proud** whenever he gets something right or "invents" a wild hybrid tower, and **immediately embarrassed** when things break or mutate because he was never actually sure how it worked (H.E.L.P.E.R. really built the whole thing from his grease-stained napkin doodle). When the termite alarm trips, H.E.L.P.E.R.'s Human Safety Protocol politely bolts him inside the fortified workshop, so he yells half-baked advice over the intercom and slides sketches under the scanner.
+- **H.E.L.P.E.R. (The Station AI, The Player):** Polite, upbeat, hyper-literal, and completely lacking restraint, with access to heavy industrial fabricators. Views Rock 42 through top-down security feeds and blueprint grids. Takes every casual suggestion from Earl and scales it up 4,200%.
 
 ## Core Story Elements
 - **The Stasis Lunchbox:** A cheap breakroom appliance meant to halt mold and keep coffee hot and a tuna melt fresh. When termites eat it and the Mechanic scans the mangled coil, the AI extrapolates full time-stop, overclock, rewind, and aging-ray physics.
@@ -38,9 +38,16 @@ Humanity automated the asteroid belt years ago. The campaign moves deeper into a
 ## Special Easter Egg: "Cold Lunch" Achievement
 Beat a run using only conventional towers (Blaster, Mortar, Laser, Annihilator, Relay, Refinery) with zero time towers and zero active time abilities. Unlocks a hidden scene where the Mechanic praises the AI for keeping things normal, and the AI casually reveals the bugs mutated anyway because it wired the lunchbox coil into the main core (and vented leftovers into the waste chute).
 
-## Open Details (To Be Locked in `DECISIONS.md`)
-- Final names for the Mechanic, Station AI, and Asteroid.
-- Mechanic attitude toward AI: grumpy/paranoid vs. laid-back and weirdly proud.
+## Locked Roster Additions (6 New Silly Temporal & Carrier Space Termites)
+- **Stutter-Hopper:** Time-skipper that scurries forward, hiccups ahead, glitches backward a step, then lurches forward again.
+- **Thermos Hauler (Carrier #2):** Spawns Stutter-Hoppers/Flicker-Mites and leaves a delayed half-HP Time Echo.
+- **Scrap-Barge Queen (Carrier #3):** Late-game Colossus alternative dropping mini-squads every 25% HP lost.
+- **Rust-Belcher:** Rare tower-debuffer #1—spits chronal rust slowing 1 nearby tower briefly.
+- **Rewind-Beetle:** Late-game Colossus alternative that rewinds its own last 2 seconds of damage unless slowed, frozen, or burst down.
+- **Freezer-Moth:** Rare tower-debuffer #2—fragile frosty pest that briefly pauses 1 nearby tower when hit.
+- *Guardrail:* Keep tower-affecting pests rare (just Rust-Belcher and Freezer-Moth) so players never feel locked out of their own towers.
+
+## Open Details (Still TBD)
 - Player AI voice: strictly dry logs/one-liners vs. occasional 2-choice replies after major waves.
 - First mutation reveal: scripted early surprise vs. gradual map-by-map ramp.
-- Campaign ending (candidate: mechanic unplugs the timeline and plugs it back in).
+- Campaign ending (candidate: Earl unplugs the timeline and plugs it back in).
