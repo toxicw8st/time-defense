@@ -78,6 +78,16 @@ var splash_mark_pct: float = 0.0
 var splash_mark_timer: float = 0.0
 var last_killer_bounty_bonus: float = 0.0
 
+# Phase 5B: 6 New Space Termite mechanic state
+var is_time_echo: bool = false
+var _stutter_timer: float = 0.0
+var _stutter_step: int = 0 # 0 = walk -> blink +48px, 1 = short walk -> glitch -20px
+var _frost_pulse_used: bool = false
+var _rewind_timer: float = 0.0
+var _rewind_sample_accum: float = 0.0
+var _rewind_hp_history: Array[float] = [] # ~2.0s HP ring buffer (8 samples at 0.25s)
+var _drop_pods_triggered: int = 0 # Scrap-Barge Queen: drops at 75%, 50%, 25% HP
+
 # v3.3.1 High-FPS Sprite2D child & dirty-only redraw tracking
 var _body_sprite: Sprite2D = null
 var _body_base_scale: Vector2 = Vector2.ONE
@@ -158,6 +168,14 @@ func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node
 	splash_mark_pct = 0.0
 	splash_mark_timer = 0.0
 	last_killer_bounty_bonus = 0.0
+	is_time_echo = false
+	_stutter_timer = 0.0
+	_stutter_step = 0
+	_frost_pulse_used = false
+	_rewind_timer = 0.0
+	_rewind_sample_accum = 0.0
+	_rewind_hp_history.clear()
+	_drop_pods_triggered = 0
 	_last_draw_sig = -1
 	_fx_redraw_accum = 0.0
 	_setup_body_sprite()
@@ -192,6 +210,24 @@ func _setup_body_sprite() -> void:
 		"conduit":
 			_body_target_max = 50.0
 			z_index = 6
+		"stutter_hopper":
+			_body_target_max = 32.0
+			z_index = 4
+		"freezer_moth":
+			_body_target_max = 36.0
+			z_index = 5
+		"rust_belcher":
+			_body_target_max = 46.0
+			z_index = 6
+		"thermos_hauler":
+			_body_target_max = 66.0
+			z_index = 8
+		"rewind_beetle":
+			_body_target_max = 74.0
+			z_index = 9
+		"scrap_barge_queen":
+			_body_target_max = 92.0
+			z_index = 9
 		"brute":
 			_body_target_max = 56.0
 			z_index = 7
@@ -527,6 +563,30 @@ func step_status_effects(delta: float) -> void:
 	if regen_pct_per_sec > 0.0 and regen_suppressed_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0 and not GameState.is_enemies_frozen and hp < max_hp:
 		hp = minf(max_hp, hp + max_hp * regen_pct_per_sec * delta)
 
+	# Rewind-Beetle: tracks 2.0s HP history and rewinds recent damage every 5.5s unless slowed, frozen, stunned, or Time-Decaying!
+	if enemy_type == "rewind_beetle" and not GameState.is_enemies_frozen:
+		_rewind_sample_accum += delta
+		while _rewind_sample_accum >= 0.25:
+			_rewind_sample_accum -= 0.25
+			_rewind_hp_history.append(hp)
+			if _rewind_hp_history.size() > 8:
+				_rewind_hp_history.pop_front()
+		_rewind_timer += delta
+		var rw_int: float = float(Balance.ENEMIES["rewind_beetle"].get("rewind_interval", 5.5))
+		if _rewind_timer >= rw_int:
+			_rewind_timer = 0.0
+			var suppressed: bool = (slow_pct > 0.05 or stun_remaining > 0.0 or decay_ticks_remaining > 0)
+			if not suppressed and not _rewind_hp_history.is_empty():
+				var hp_2s_ago: float = float(_rewind_hp_history[0])
+				var lost_recent: float = maxf(0.0, hp_2s_ago - hp)
+				if lost_recent > 40.0:
+					var restore_ratio: float = float(Balance.ENEMIES["rewind_beetle"].get("rewind_restore_ratio", 0.50))
+					var heal_amt: float = minf(lost_recent * restore_ratio, max_hp * 0.15)
+					hp = minf(max_hp, hp + heal_amt)
+					if map_ref != null and map_ref.has_method("spawn_floater"):
+						map_ref.spawn_floater(position + Vector2(-24.0, -24.0), "REWIND +%d!" % int(round(heal_amt)), Color(1.0, 0.84, 0.34))
+					queue_redraw()
+
 	if decay_ticks_remaining > 0 and decay_base_pct > 0.0:
 		decay_tick_timer -= delta
 		while decay_ticks_remaining > 0 and decay_tick_timer <= 0.0 and not is_dead_or_leaked:
@@ -550,6 +610,17 @@ func apply_time_decay_tick(raw_flat_dmg: float) -> float:
 	var dealt: float = minf(hp, dmg)
 	hp -= dmg
 	var killed: bool = false
+	# Scrap-Barge Queen: drops a mini-squad pod every 25% HP lost (75%, 50%, 25% thresholds -> 3 drop pods!)
+	if enemy_type == "scrap_barge_queen" and hp > 0.0 and max_hp > 0.0 and map_ref != null and map_ref.has_method("spawn_barge_drop_pod"):
+		var hp_pct_now: float = hp / max_hp
+		while _drop_pods_triggered < 3 and hp_pct_now <= (0.75 - 0.25 * float(_drop_pods_triggered)):
+			_drop_pods_triggered += 1
+			map_ref.spawn_barge_drop_pod(self)
+	# Rare Freezer-Moth: single-use frost puff when damaged below 50% HP (or on death), pausing 1 nearby tower briefly
+	if enemy_type == "freezer_moth" and not _frost_pulse_used and (hp <= max_hp * 0.50):
+		_frost_pulse_used = true
+		if map_ref != null and map_ref.has_method("trigger_freezer_moth_pulse"):
+			map_ref.trigger_freezer_moth_pulse(position, null)
 	# Execute rule: if remaining HP < 1.0 after a tick, kill immediately!
 	if hp < 1.0:
 		hp = 0.0
@@ -593,6 +664,25 @@ func advance_along_path(delta: float) -> void:
 	if eff_speed <= 0.0:
 		return
 	distance_along_path += eff_speed * delta
+	# Stutter-Hopper time-skip cycle: scurry forward -> blink +48px ahead -> glitch -20px back -> repeat (suppressed by Slow/Stun!)
+	if enemy_type == "stutter_hopper" and slow_pct <= 0.05 and stun_remaining <= 0.0:
+		_stutter_timer += delta
+		if _stutter_step == 0 and _stutter_timer >= 2.0:
+			_stutter_timer = 0.0
+			_stutter_step = 1
+			var old_pos: Vector2 = position
+			distance_along_path = minf(path_length - 12.0, distance_along_path + 48.0)
+			_sync_transform_to_path()
+			if map_ref != null and map_ref.has_method("spawn_rewind_trail"):
+				map_ref.spawn_rewind_trail(old_pos, position)
+		elif _stutter_step == 1 and _stutter_timer >= 0.65:
+			_stutter_timer = 0.0
+			_stutter_step = 0
+			var old_pos2: Vector2 = position
+			distance_along_path = maxf(0.0, distance_along_path - 20.0)
+			_sync_transform_to_path()
+			if map_ref != null and map_ref.has_method("spawn_rewind_trail"):
+				map_ref.spawn_rewind_trail(old_pos2, position)
 	if distance_along_path >= path_length:
 		distance_along_path = path_length
 		_sync_transform_to_path()
@@ -740,6 +830,13 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 	if not ignores_aura and is_shielded_by_conduit():
 		var sh_red: float = clampf(_cached_conduit_reduction, 0.10, 0.60)
 		dmg *= (1.0 - sh_red)
+	# Rust-Belcher death rust-cloud DR (+30% damage resistance inside lingering rust cloud; bypassed by shield-strip, softened by Shred!)
+	if not ignores_aura and map_ref != null and map_ref.has_method("get_rust_cloud_dr_at"):
+		var rust_dr: float = float(map_ref.get_rust_cloud_dr_at(position))
+		if rust_dr > 0.001:
+			if armor_shred_stacks > 0:
+				rust_dr = maxf(0.0, rust_dr - 0.05 * float(armor_shred_stacks))
+			dmg *= (1.0 - clampf(rust_dr, 0.0, 0.45))
 	if GameState.is_enemies_frozen:
 		var brittle_bonus: float = GameState.get_freeze_brittle_bonus()
 		if brittle_bonus > 0.0:
@@ -751,6 +848,17 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 	var dealt: float = minf(hp, dmg)
 	hp -= dmg
 	var killed: bool = false
+	# Scrap-Barge Queen: drops a mini-squad pod every 25% HP lost (75%, 50%, 25% thresholds -> 3 drop pods!)
+	if enemy_type == "scrap_barge_queen" and hp > 0.0 and max_hp > 0.0 and map_ref != null and map_ref.has_method("spawn_barge_drop_pod"):
+		var hp_pct_now: float = hp / max_hp
+		while _drop_pods_triggered < 3 and hp_pct_now <= (0.75 - 0.25 * float(_drop_pods_triggered)):
+			_drop_pods_triggered += 1
+			map_ref.spawn_barge_drop_pod(self)
+	# Rare Freezer-Moth: single-use frost puff when damaged below 50% HP (or on death), pausing 1 nearby tower briefly
+	if enemy_type == "freezer_moth" and not _frost_pulse_used and (hp <= max_hp * 0.50):
+		_frost_pulse_used = true
+		if map_ref != null and map_ref.has_method("trigger_freezer_moth_pulse"):
+			map_ref.trigger_freezer_moth_pulse(position, source_tower)
 	# Tier-5 Apex or Dreadnought War-Core Execute threshold
 	if hp > 0.0 and dealt > 0.0 and exec_pct > 0.0:
 		if (hp / maxf(1.0, max_hp)) <= exec_pct:
@@ -790,6 +898,12 @@ func get_visual_radius() -> float:
 		"mender": return 12.5
 		"carrier": return 20.0
 		"conduit": return 15.0
+		"stutter_hopper": return 10.0
+		"freezer_moth": return 11.5
+		"rust_belcher": return 14.5
+		"thermos_hauler": return 19.5
+		"rewind_beetle": return 22.0
+		"scrap_barge_queen": return 26.5
 	return 9.5
 
 
@@ -836,6 +950,24 @@ func _draw() -> void:
 		"conduit":
 			radius = 15.0
 			fill_color = Color(0.28, 0.88, 0.98)
+		"stutter_hopper":
+			radius = 10.0
+			fill_color = Color(0.22, 0.95, 0.88)
+		"rust_belcher":
+			radius = 14.5
+			fill_color = Color(0.84, 0.40, 0.16)
+		"thermos_hauler":
+			radius = 19.5
+			fill_color = Color(0.32, 0.82, 0.96) if is_time_echo else Color(0.88, 0.50, 0.18)
+		"freezer_moth":
+			radius = 11.5
+			fill_color = Color(0.55, 0.92, 1.0)
+		"rewind_beetle":
+			radius = 22.0
+			fill_color = Color(0.92, 0.72, 0.24)
+		"scrap_barge_queen":
+			radius = 26.5
+			fill_color = Color(0.76, 0.44, 0.22)
 
 	var ang: float = last_tangent.angle()
 	var fwd: Vector2 = last_tangent.normalized()
@@ -1073,6 +1205,76 @@ func _draw() -> void:
 				draw_circle(Vector2.ZERO, 6.2 + 1.0 * sin(anim_time * 6.5), Color(0.45, 0.98, 1.0))
 				draw_circle(Vector2.ZERO, 2.8, Color.WHITE)
 
+			"stutter_hopper":
+				# Glitchy locust-termite with jittering cyan ghost silhouette & hopped antennae
+				var jx: float = sin(anim_time * 28.0) * 1.8
+				var ghost := [Vector2(7.0, 0.0), Vector2(-4.0, -7.5), Vector2(-12.0, 0.0), Vector2(-4.0, 7.5)]
+				_draw_poly_oriented(ghost, ang, Color(0.25, 0.95, 1.0, 0.32))
+				var body_sh := [Vector2(12.5 + jx, 0.0), Vector2(2.0, -7.0), Vector2(-9.5, -5.0), Vector2(-11.0, 0.0), Vector2(-9.5, 5.0), Vector2(2.0, 7.0)]
+				_draw_poly_oriented(body_sh, ang, Color(0.46, 0.34, 0.24))
+				draw_circle(fwd * 2.0, 4.2, fill_color)
+				draw_line(fwd * 7.0 + side * 3.5, fwd * 14.5 + side * 6.0, Color(1.0, 0.84, 0.30), 1.6)
+				draw_line(fwd * 7.0 - side * 3.5, fwd * 14.5 - side * 6.0, Color(1.0, 0.84, 0.30), 1.6)
+
+			"rust_belcher":
+				# Bulbous oxide-bloated termite with pressurized rust-orange dorsal blister
+				var rb_hull := [Vector2(12.5, -4.5), Vector2(12.5, 4.5), Vector2(2.0, 12.5), Vector2(-12.0, 10.0), Vector2(-14.0, 0.0), Vector2(-12.0, -10.0), Vector2(2.0, -12.5)]
+				_draw_poly_oriented(rb_hull, ang, Color(0.38, 0.22, 0.14))
+				var blister_r: float = 8.2 + 1.2 * sin(anim_time * 7.5)
+				draw_circle(-fwd * 2.5, blister_r, fill_color)
+				draw_circle(-fwd * 2.5, blister_r * 0.55, Color(1.0, 0.64, 0.26))
+				draw_line(fwd * 9.0 + side * 4.5, fwd * 15.0 + side * 2.0, Color(0.75, 0.72, 0.68), 2.2)
+				draw_line(fwd * 9.0 - side * 4.5, fwd * 15.0 - side * 2.0, Color(0.75, 0.72, 0.68), 2.2)
+
+			"thermos_hauler":
+				# Carrier #2 lugging Earl's dented blue-and-steel Stasis Thermos (or ghostly Time Echo!)
+				var ea: float = 0.56 if is_time_echo else 1.0
+				var th_hull := [Vector2(16.0, -6.5), Vector2(16.0, 6.5), Vector2(4.0, 15.5), Vector2(-13.5, 13.5), Vector2(-16.5, 0.0), Vector2(-13.5, -13.5), Vector2(4.0, -15.5)]
+				_draw_poly_oriented(th_hull, ang, Color(fill_color.r, fill_color.g, fill_color.b, ea).darkened(0.28))
+				var thermos := [Vector2(9.0, -6.0), Vector2(9.0, 6.0), Vector2(-10.0, 6.0), Vector2(-10.0, -6.0)]
+				_draw_poly_oriented(thermos, ang, Color(0.24, 0.66, 0.88, ea))
+				var cap := [Vector2(11.5, -5.0), Vector2(11.5, 5.0), Vector2(8.0, 5.0), Vector2(8.0, -5.0)]
+				_draw_poly_oriented(cap, ang, Color(0.88, 0.90, 0.95, ea))
+				draw_circle(Vector2.ZERO, 4.5 + 0.8 * sin(anim_time * 8.0), Color(0.42, 0.98, 1.0, ea))
+
+			"freezer_moth":
+				# Rare frosty pest with jagged ice wings & cryo-valve thorax
+				var flap: float = 1.0 + 0.16 * sin(anim_time * 18.0)
+				var wing_l := [Vector2(5.0, -2.0), Vector2(-2.0, -14.5 * flap), Vector2(-10.5, -9.0 * flap), Vector2(-6.0, -2.0)]
+				var wing_r := [Vector2(5.0, 2.0), Vector2(-2.0, 14.5 * flap), Vector2(-10.5, 9.0 * flap), Vector2(-6.0, 2.0)]
+				_draw_poly_oriented(wing_l, ang, Color(0.55, 0.92, 1.0, 0.86))
+				_draw_poly_oriented(wing_r, ang, Color(0.55, 0.92, 1.0, 0.86))
+				draw_circle(Vector2.ZERO, 5.2, Color(0.86, 0.98, 1.0))
+				if not _frost_pulse_used:
+					draw_arc(Vector2.ZERO, 13.5, 0.0, TAU, 16, Color(0.60, 0.96, 1.0, 0.65), 1.5)
+
+			"rewind_beetle":
+				# Heavy armored beetle carrying a backwards breakroom wall clock on its back!
+				var rw_hull := [Vector2(17.5, -8.0), Vector2(17.5, 8.0), Vector2(5.0, 18.5), Vector2(-13.5, 16.0), Vector2(-18.5, 0.0), Vector2(-13.5, -16.0), Vector2(5.0, -18.5)]
+				_draw_poly_oriented(rw_hull, ang, Color(0.32, 0.26, 0.20))
+				draw_circle(Vector2.ZERO, 12.2, Color(0.94, 0.92, 0.82))
+				draw_arc(Vector2.ZERO, 12.2, 0.0, TAU, 24, Color(0.96, 0.74, 0.24), 2.4)
+				var h1: float = -anim_time * 4.2
+				var h2: float = -anim_time * 1.1
+				draw_line(Vector2.ZERO, Vector2(cos(h1), sin(h1)) * 9.5, Color(0.14, 0.16, 0.22), 2.2)
+				draw_line(Vector2.ZERO, Vector2(cos(h2), sin(h2)) * 6.5, Color(0.85, 0.24, 0.18), 2.6)
+				draw_circle(Vector2.ZERO, 2.2, Color(0.96, 0.74, 0.24))
+
+			"scrap_barge_queen":
+				# Colossal rusty dumpster-barge queen carrying 3 detachable drop-pod crates
+				var sb_hull := [Vector2(22.0, -10.5), Vector2(22.0, 10.5), Vector2(8.0, 21.0), Vector2(-17.0, 19.5), Vector2(-23.0, 0.0), Vector2(-17.0, -19.5), Vector2(8.0, -21.0)]
+				_draw_poly_oriented(sb_hull, ang, Color(0.42, 0.25, 0.15))
+				var deck := [Vector2(15.0, -7.5), Vector2(15.0, 7.5), Vector2(-14.0, 13.5), Vector2(-14.0, -13.5)]
+				_draw_poly_oriented(deck, ang, Color(0.56, 0.50, 0.44))
+				var pods_left: int = maxi(0, 3 - _drop_pods_triggered)
+				for pi in range(pods_left):
+					var py: float = (float(pi) - 1.0) * 8.5
+					var pod_c: Vector2 = fwd * (-4.0) + side * py
+					draw_circle(pod_c, 4.4, Color(1.0, 0.72, 0.24))
+					draw_arc(pod_c, 4.4, 0.0, TAU, 10, Color(0.18, 0.14, 0.10), 1.4)
+				draw_line(fwd * 15.0 + side * 8.0, fwd * 26.0 + side * 4.0, Color(0.88, 0.84, 0.74), 3.4)
+				draw_line(fwd * 15.0 - side * 8.0, fwd * 26.0 - side * 4.0, Color(0.88, 0.84, 0.74), 3.4)
+
 	# Visual indicators for Conduit protection & Concussive Stun
 	if is_shielded_by_conduit():
 		draw_arc(Vector2.ZERO, radius + 3.2, 0.0, TAU, 14, Color(1.0, 0.88, 0.38, 0.78), 1.6)
@@ -1116,11 +1318,12 @@ func _draw() -> void:
 				var da: float = -anim_time * 4.0 + float(d_i) * TAU / 3.0
 				draw_circle(Vector2(cos(da), sin(da)) * (radius + 4.2), 2.2, Color(0.95, 0.65, 1.0))
 
-	# Framed color-graded mini HP bar (scales proportionally with dramatic alien size ladder!)
-	var bar_w: float = clampf(radius * 2.25, 20.0, 68.0)
-	var bar_h: float = 7.0 if enemy_type == "colossus" else (5.8 if enemy_type == "juggernaut" else 4.2)
-	var bar_pos := Vector2(-bar_w * 0.5, -radius - 11.0)
-	draw_rect(Rect2(bar_pos - Vector2(1, 1), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(0.04, 0.06, 0.10, 0.92))
-	var ratio: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
-	var hp_col := Color(0.28, 0.95, 0.48) if ratio > 0.5 else (Color(0.98, 0.78, 0.24) if ratio > 0.25 else Color(0.98, 0.28, 0.28))
-	draw_rect(Rect2(bar_pos, Vector2(bar_w * ratio, bar_h)), hp_col)
+	# Framed color-graded mini HP bar (skip when GameMap batched overlay already renders it!)
+	if map_ref == null or not map_ref.has_method("uses_batched_unit_overlays") or not map_ref.uses_batched_unit_overlays():
+		var bar_w: float = clampf(radius * 2.25, 20.0, 68.0)
+		var bar_h: float = 7.0 if (enemy_type == "colossus" or enemy_type == "scrap_barge_queen") else (5.8 if (enemy_type == "juggernaut" or enemy_type == "rewind_beetle") else 4.2)
+		var bar_pos := Vector2(-bar_w * 0.5, -radius - 11.0)
+		draw_rect(Rect2(bar_pos - Vector2(1, 1), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(0.04, 0.06, 0.10, 0.92))
+		var ratio: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+		var hp_col := Color(0.28, 0.95, 0.48) if ratio > 0.5 else (Color(0.98, 0.78, 0.24) if ratio > 0.25 else Color(0.98, 0.28, 0.28))
+		draw_rect(Rect2(bar_pos, Vector2(bar_w * ratio, bar_h)), hp_col)

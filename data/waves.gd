@@ -183,29 +183,39 @@ const EXAM_WAVES: Dictionary = {
 	28: {
 		"wave": 28,
 		"exam_title": "EXAM: BIO-REGEN TIDE",
-		"note": "EXAM W28: Bio-Regen Tide — Massive Regenerators + Splitters (BTD5 R76 Homage)",
+		"note": "EXAM W28: Bio-Regen Tide — Menders, Rewind-Beetles, Thermos Haulers & Scrap-Barge Queens",
 		"target_s_dollars": 1977,
 		"tracks": [
-			{"type": "mender", "count": 36, "interval": 0.85, "group_size": 6, "group_delay": 2.8, "start_delay": 0.0},
-			{"type": "stalker", "count": 18, "interval": 1.75, "group_size": 0, "group_delay": 0.0, "start_delay": 1.8},
-			{"type": "carrier", "count": 7, "interval": 4.80, "group_size": 0, "group_delay": 0.0, "start_delay": 3.5},
-			{"type": "conduit", "count": 3, "interval": 8.50, "group_size": 0, "group_delay": 0.0, "start_delay": 4.2},
-			{"type": "juggernaut", "count": 6, "interval": 5.20, "group_size": 0, "group_delay": 0.0, "start_delay": 5.0},
-			{"type": "colossus", "count": 4, "interval": 7.80, "group_size": 0, "group_delay": 0.0, "start_delay": 8.0},
+			{"type": "mender", "count": 28, "interval": 0.95, "group_size": 7, "group_delay": 2.6, "start_delay": 0.0},
+			{"type": "stutter_hopper", "count": 12, "interval": 2.00, "group_size": 0, "group_delay": 0.0, "start_delay": 1.2},
+			{"type": "stalker", "count": 14, "interval": 1.90, "group_size": 0, "group_delay": 0.0, "start_delay": 1.8},
+			{"type": "rust_belcher", "count": 5, "interval": 5.00, "group_size": 0, "group_delay": 0.0, "start_delay": 2.5},
+			{"type": "thermos_hauler", "count": 3, "interval": 8.00, "group_size": 0, "group_delay": 0.0, "start_delay": 3.5},
+			{"type": "carrier", "count": 4, "interval": 6.20, "group_size": 0, "group_delay": 0.0, "start_delay": 4.0},
+			{"type": "conduit", "count": 3, "interval": 8.50, "group_size": 0, "group_delay": 0.0, "start_delay": 4.6},
+			{"type": "rewind_beetle", "count": 3, "interval": 8.20, "group_size": 0, "group_delay": 0.0, "start_delay": 5.5},
+			{"type": "scrap_barge_queen", "count": 2, "interval": 11.5, "group_size": 0, "group_delay": 0.0, "start_delay": 7.0},
+			{"type": "colossus", "count": 2, "interval": 12.0, "group_size": 0, "group_delay": 0.0, "start_delay": 9.0},
 		],
 	},
 	35: {
 		"wave": 35,
-		"exam_title": "EXAM: AEGIS ARMADA",
-		"note": "EXAM W35: Aegis Armada — Shield Conduits Protecting Boss Columns",
+		"exam_title": "EXAM: PARADOX ARMADA",
+		"note": "EXAM W35: Paradox Armada — Full Mutated Termite Roster (Conduits, Rewind-Beetles, Barges & Haulers)",
 		"target_s_dollars": 4067,
 		"tracks": [
-			{"type": "conduit", "count": 12, "interval": 3.80, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
-			{"type": "stalker", "count": 24, "interval": 1.50, "group_size": 0, "group_delay": 0.0, "start_delay": 1.0},
-			{"type": "mender", "count": 20, "interval": 1.90, "group_size": 0, "group_delay": 0.0, "start_delay": 1.8},
-			{"type": "carrier", "count": 10, "interval": 4.20, "group_size": 0, "group_delay": 0.0, "start_delay": 2.6},
-			{"type": "juggernaut", "count": 12, "interval": 3.60, "group_size": 0, "group_delay": 0.0, "start_delay": 3.4},
-			{"type": "colossus", "count": 19, "interval": 2.50, "group_size": 0, "group_delay": 0.0, "start_delay": 4.5},
+			{"type": "conduit", "count": 9, "interval": 4.20, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "stutter_hopper", "count": 16, "interval": 1.90, "group_size": 0, "group_delay": 0.0, "start_delay": 0.8},
+			{"type": "stalker", "count": 20, "interval": 1.65, "group_size": 0, "group_delay": 0.0, "start_delay": 1.2},
+			{"type": "rust_belcher", "count": 8, "interval": 4.00, "group_size": 0, "group_delay": 0.0, "start_delay": 1.6},
+			{"type": "mender", "count": 16, "interval": 2.10, "group_size": 0, "group_delay": 0.0, "start_delay": 2.0},
+			{"type": "freezer_moth", "count": 2, "interval": 14.0, "group_size": 0, "group_delay": 0.0, "start_delay": 4.5},
+			{"type": "thermos_hauler", "count": 5, "interval": 6.50, "group_size": 0, "group_delay": 0.0, "start_delay": 3.0},
+			{"type": "carrier", "count": 5, "interval": 6.20, "group_size": 0, "group_delay": 0.0, "start_delay": 3.2},
+			{"type": "juggernaut", "count": 8, "interval": 4.20, "group_size": 0, "group_delay": 0.0, "start_delay": 3.8},
+			{"type": "rewind_beetle", "count": 6, "interval": 5.20, "group_size": 0, "group_delay": 0.0, "start_delay": 4.4},
+			{"type": "scrap_barge_queen", "count": 5, "interval": 6.00, "group_size": 0, "group_delay": 0.0, "start_delay": 5.2},
+			{"type": "colossus", "count": 6, "interval": 5.40, "group_size": 0, "group_delay": 0.0, "start_delay": 6.2},
 		],
 	},
 	45: {
@@ -242,36 +252,71 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 	var is_boss_wave: bool = (w % 10 == 0)
 
 	var colossus_count: int = 0
+	var scrap_barge_count: int = 0
+	var rewind_beetle_count: int = 0
+	var thermos_hauler_count: int = 0
 	var conduit_count: int = 0
 	var carrier_count: int = 0
+	var freezer_moth_count: int = 0
+	var rust_belcher_count: int = 0
 	var jugg_count: int = 0
 	var blitzer_count: int = 0
+	var stutter_hopper_count: int = 0
 	var mender_count: int = 0
 	var stalker_count: int = 0
 	var brute_count: int = 0
 	var rusher_count: int = 0
 	var crawler_count: int = 0
 
+	# Phase 5B: Split late-game heavy threat across Colossus, Scrap-Barge Queen, Rewind-Beetle & Thermos Hauler (no Colossus-only spam!)
 	if w >= 16:
-		var col_share: float = 0.50 if is_boss_wave else 0.30
+		var col_share: float = 0.24 if is_boss_wave else 0.16
 		colossus_count = maxi(1, int(floor(float(remaining_s) * col_share / 95.0)))
+		if w < Balance.ENDLESS_RIFT_START_WAVE:
+			colossus_count = mini(colossus_count, 8 if is_boss_wave else 6)
 		remaining_s = maxi(0, remaining_s - colossus_count * 95)
 
+	if w >= 27:
+		var sb_share: float = 0.22 if is_boss_wave else 0.18
+		scrap_barge_count = clampi(int(floor(float(remaining_s) * sb_share / 92.0)), 1, 6)
+		remaining_s = maxi(0, remaining_s - scrap_barge_count * 92)
+
+	if w >= 24:
+		var rw_share: float = 0.20 if is_boss_wave else 0.17
+		rewind_beetle_count = clampi(int(floor(float(remaining_s) * rw_share / 82.0)), 1, 7)
+		remaining_s = maxi(0, remaining_s - rewind_beetle_count * 82)
+
+	if w >= 18:
+		thermos_hauler_count = clampi(int(floor(float(remaining_s) * 0.14 / 68.0)), 1, 6)
+		remaining_s = maxi(0, remaining_s - thermos_hauler_count * 68)
+
+	if w >= 21 and (w % 2 == 1 or is_boss_wave):
+		# Guardrail: tower-affecting Freezer-Moths stay strictly rare (1-3 max per wave, never spammed!)
+		freezer_moth_count = 1 if w < 29 else (2 if w < 37 else 3)
+		remaining_s = maxi(0, remaining_s - freezer_moth_count * 38)
+
+	if w >= 17:
+		rust_belcher_count = clampi(int(floor(float(remaining_s) * 0.13 / 30.0)), 2, 8)
+		remaining_s = maxi(0, remaining_s - rust_belcher_count * 30)
+
 	if w >= 22:
-		conduit_count = clampi(int(floor(float(remaining_s) * 0.14 / 48.0)), 1, 10)
+		conduit_count = clampi(int(floor(float(remaining_s) * 0.13 / 48.0)), 1, 9)
 		remaining_s = maxi(0, remaining_s - conduit_count * 48)
 
 	if w >= 15:
-		carrier_count = clampi(int(floor(float(remaining_s) * 0.16 / 55.0)), 1, 10)
+		carrier_count = clampi(int(floor(float(remaining_s) * 0.14 / 55.0)), 1, 8)
 		remaining_s = maxi(0, remaining_s - carrier_count * 55)
 
 	if is_boss_wave:
-		# Boss waves (30, 40, 50...): heavy Juggernaut + Colossus + specialist escort assault
-		jugg_count = maxi(4, int(floor(float(remaining_s) * 0.45 / 40.0)))
+		jugg_count = maxi(4, int(floor(float(remaining_s) * 0.40 / 40.0)))
 		remaining_s = maxi(0, remaining_s - jugg_count * 40)
 	else:
-		jugg_count = maxi(2, int(floor(float(remaining_s) * 0.34 / 40.0)))
+		jugg_count = maxi(2, int(floor(float(remaining_s) * 0.30 / 40.0)))
 		remaining_s = maxi(0, remaining_s - jugg_count * 40)
+
+	if w >= 14:
+		stutter_hopper_count = clampi(int(floor(float(remaining_s) * 0.22 / 18.0)), 3, 14)
+		remaining_s = maxi(0, remaining_s - stutter_hopper_count * 18)
 
 	if w >= 13:
 		mender_count = clampi(int(floor(float(remaining_s) * 0.22 / 16.0)), 2, 18)
@@ -294,8 +339,14 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 	# while compounding species-specific Rift Mutations (Hyper-Speed Blitzers, Titanium DR Brutes, Apex Colossi) drive difficulty!
 	var is_endless_rift: bool = (w >= Balance.ENDLESS_RIFT_START_WAVE)
 	if is_endless_rift:
-		colossus_count = mini(colossus_count, 40 if is_boss_wave else 30)
-		jugg_count = mini(jugg_count, 44 if is_boss_wave else 32)
+		colossus_count = mini(colossus_count, 24 if is_boss_wave else 18)
+		scrap_barge_count = mini(scrap_barge_count, 8)
+		rewind_beetle_count = mini(rewind_beetle_count, 10)
+		thermos_hauler_count = mini(thermos_hauler_count, 8)
+		freezer_moth_count = mini(freezer_moth_count, 3)
+		rust_belcher_count = mini(rust_belcher_count, 10)
+		stutter_hopper_count = mini(stutter_hopper_count, 18)
+		jugg_count = mini(jugg_count, 40 if is_boss_wave else 28)
 		carrier_count = mini(carrier_count, 12)
 		conduit_count = mini(conduit_count, 10)
 		mender_count = mini(mender_count, 22)
@@ -398,6 +449,60 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 			"group_size": 0,
 			"group_delay": 0.0,
 			"start_delay": 7.5,
+		})
+	if stutter_hopper_count > 0:
+		tracks.append({
+			"type": "stutter_hopper",
+			"count": stutter_hopper_count,
+			"interval": clampf(spawn_span / float(maxi(1, stutter_hopper_count)), 1.40, 4.80),
+			"group_size": 0,
+			"group_delay": 0.0,
+			"start_delay": 1.6,
+		})
+	if rust_belcher_count > 0:
+		tracks.append({
+			"type": "rust_belcher",
+			"count": rust_belcher_count,
+			"interval": clampf(spawn_span / float(maxi(1, rust_belcher_count)), 2.80, 7.20),
+			"group_size": 0,
+			"group_delay": 0.0,
+			"start_delay": 2.4,
+		})
+	if freezer_moth_count > 0:
+		tracks.append({
+			"type": "freezer_moth",
+			"count": freezer_moth_count,
+			"interval": clampf(spawn_span / float(maxi(1, freezer_moth_count)), 8.00, 18.00),
+			"group_size": 0,
+			"group_delay": 0.0,
+			"start_delay": 4.8,
+		})
+	if thermos_hauler_count > 0:
+		tracks.append({
+			"type": "thermos_hauler",
+			"count": thermos_hauler_count,
+			"interval": clampf(spawn_span / float(maxi(1, thermos_hauler_count)), 4.20, 11.00),
+			"group_size": 0,
+			"group_delay": 0.0,
+			"start_delay": 4.5,
+		})
+	if rewind_beetle_count > 0:
+		tracks.append({
+			"type": "rewind_beetle",
+			"count": rewind_beetle_count,
+			"interval": clampf(spawn_span / float(maxi(1, rewind_beetle_count)), 3.60, 10.50),
+			"group_size": 0,
+			"group_delay": 0.0,
+			"start_delay": 5.8,
+		})
+	if scrap_barge_count > 0:
+		tracks.append({
+			"type": "scrap_barge_queen",
+			"count": scrap_barge_count,
+			"interval": clampf(spawn_span / float(maxi(1, scrap_barge_count)), 4.20, 12.00),
+			"group_size": 0,
+			"group_delay": 0.0,
+			"start_delay": 6.8,
 		})
 
 	var surge_tag: String = (" [RIFT SURGE T%d]" % Balance.get_rift_surge_tier(w)) if is_endless_rift else ""

@@ -24,13 +24,13 @@ const SPEAKERS: Dictionary = {
 
 # --- All 35 Tower Flavor Taglines (7 Base + 28 Combined) ---
 const TOWER_FLAVOR: Dictionary = {
-	"blaster": "Rivet gun. Pointy scrap metal, delivered fast.",
-	"mortar": "Ore-blaster. Accuracy is optional with big craters.",
-	"laser": "Rock-cutter beam. Melts bugs, hates shiny shells.",
-	"slow": "Earl's lunchbox coil. Pauses mold and bugs alike.",
-	"railgun": "Lunchbox coil x4,200%. Front half arrives tomorrow.",
-	"annihilator": "Ore-cracker cannon. Earl asked for a bigger hole.",
-	"relay": "Workshop intercom. Yells helpful math at nearby guns.",
+	"blaster": "Asteroid defense gun. Cracks space rocks and pests.",
+	"mortar": "Short-range freight launcher. Now lobs blast pods.",
+	"laser": "Mining rock-cutter. Melts bugs, hates shiny shells.",
+	"slow": "Scaled-up lunchbox cooler. Pauses mold and pests.",
+	"railgun": "Express mail rail + lunchbox coil. Hits next week.",
+	"annihilator": "MAC parcel cannon. Mails unpadded slugs at Mach 20.",
+	"relay": "Shift intercom hub. Broadcasts aim math to turrets.",
 	"blaster+blaster": "Earl drew two barrels on a napkin. I removed the safety latch to save weight.",
 	"blaster+mortar": "Fast shrapnel shells for when Earl cannot decide between holes and craters.",
 	"blaster+laser": "Switches between slugs and rock-cutter beams on its own. Earl claims he wired it.",
@@ -73,6 +73,12 @@ const ENEMY_FLAVOR: Dictionary = {
 	"mender": "Oozes lukewarm stasis goo that patches its shell back together. Burn or shred it down.",
 	"carrier": "Waddling brood bug crammed like a pinata with smaller pests. Bring splash damage.",
 	"conduit": "Got a spare shield coil wedged sideways in its back. Snipe it first to drop its bubble.",
+	"stutter_hopper": "Chewed a breakroom relay wire. Blinks ahead, hiccups backward, and lurches forward again.",
+	"rust_belcher": "Swallowed half an iron hopper. Bursts into a rust cloud on death that toughens nearby bugs.",
+	"thermos_hauler": "Lugging Earl's stolen stasis thermos. Spills hoppers and leaves a half-health Time Echo behind.",
+	"freezer_moth": "Ate a leaky cryo-valve. Rare pest that briefly frosts one nearby turret when damaged.",
+	"rewind_beetle": "Wearing the breakroom wall clock upside down. Undoes recent damage unless slowed or frozen.",
+	"scrap_barge_queen": "Massive salvage barge bug. Dumps a fresh termite squad every time it loses a quarter of its hull.",
 }
 
 # --- Asteroid Sector Maintenance Logs (Rock 42 Zones 1-5) ---

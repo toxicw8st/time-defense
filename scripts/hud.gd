@@ -1960,7 +1960,7 @@ func _refresh_analytics_overlay() -> void:
 				"                  Laser (150% Standard, 135% Mutated, 10% Reflective)  |  Time (150% Reflective, 30% Mutated)",
 				"",
 			]
-			for ek in ["crawler", "rusher", "brute", "blitzer", "stalker", "mender", "carrier", "conduit", "juggernaut", "colossus"]:
+			for ek in ["crawler", "rusher", "brute", "blitzer", "stalker", "mender", "stutter_hopper", "carrier", "rust_belcher", "thermos_hauler", "freezer_moth", "conduit", "rewind_beetle", "scrap_barge_queen", "juggernaut", "colossus"]:
 				var ecfg: Dictionary = Balance.ENEMIES[ek]
 				var tags: String = "+".join(ecfg["armour_tags"])
 				blines.append("• %s [W%d+ | %d HP | %s] — %s" % [
@@ -2817,11 +2817,35 @@ func _get_enemy_trait_badge(utype: String) -> Dictionary:
 			return {"tag": "SPLITS x6", "color": Color(1.0, 0.68, 0.28)}
 		"conduit":
 			return {"tag": "SHIELD -35%", "color": Color(0.38, 0.94, 1.0)}
+		"stutter_hopper":
+			return {"tag": "TIME-SKIP", "color": Color(0.28, 0.98, 0.90)}
+		"rust_belcher":
+			return {"tag": "RUST CLOUD", "color": Color(0.98, 0.54, 0.22)}
+		"thermos_hauler":
+			return {"tag": "ECHO CARRIER", "color": Color(0.42, 0.92, 1.0)}
+		"freezer_moth":
+			return {"tag": "RARE • FROST", "color": Color(0.68, 0.96, 1.0)}
+		"rewind_beetle":
+			return {"tag": "REWIND • SLOW IT", "color": Color(1.0, 0.80, 0.30)}
+		"scrap_barge_queen":
+			return {"tag": "3x DROP PODS", "color": Color(0.96, 0.58, 0.26)}
 		_:
 			return {"tag": "Alien", "color": Color(0.85, 0.90, 0.96)}
 
 
 func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String:
+	if counts.has("scrap_barge_queen"):
+		return "Earl: Scrap-Barge Queen drops fresh termites every quarter hull! Bring Piercing and Mortar splash."
+	if counts.has("rewind_beetle"):
+		return "Earl: That bug stole the breakroom wall clock and undoes damage! Slow or Freeze it to jam its clock."
+	if counts.has("freezer_moth"):
+		return "Earl: Rare Freezer-Moth ahead—it frosts nearby guns on hit. Snipe it long-range or clear frost with Overclock."
+	if counts.has("thermos_hauler"):
+		return "Earl: That one stole my good thermos! Watch for spilled hoppers and its half-health Time Echo."
+	if counts.has("rust_belcher"):
+		return "Earl: Rust-Belchers burst into tough dust clouds on death. Pop them early or shred armor through the haze."
+	if counts.has("stutter_hopper"):
+		return "Earl: Glitchy hoppers blink forward and hiccup back. A Chrono Slow bubble pins them right down."
 	if counts.has("stalker"):
 		return "Earl: Cloaked termites ate a stasis spring! Bring a Laser, Chrono Slow, or Railgun, or push Range to Lv 2."
 	if counts.has("conduit"):
@@ -2861,7 +2885,7 @@ func _refresh_wave_intel_card() -> void:
 	var is_boss_wave: bool = counts.has("juggernaut") or counts.has("colossus") or exam_title != ""
 
 	var new_enemies: Array[String] = []
-	for utype in ["colossus", "juggernaut", "conduit", "carrier", "mender", "stalker", "blitzer", "brute", "rusher", "crawler"]:
+	for utype in ["colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
 		if counts.has(utype) and int(Balance.ENEMIES[utype].get("first_wave", 999)) == target_w and target_w > 1:
 			new_enemies.append(utype)
 
@@ -2947,7 +2971,7 @@ func _refresh_wave_intel_card() -> void:
 	var icon_px: int = 32 if is_port else (22 if is_wide else 18)
 	var chip_fs: int = 16 if is_port else (11 if is_wide else 10)
 	var sub_fs: int = 13 if is_port else (9 if is_wide else 9)
-	for utype in ["colossus", "juggernaut", "conduit", "carrier", "mender", "stalker", "blitzer", "brute", "rusher", "crawler"]:
+	for utype in ["colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
 		if not counts.has(utype):
 			continue
 		var cnt: int = int(counts[utype])
@@ -5033,7 +5057,7 @@ func _refresh_preview_panel() -> void:
 
 	var counts: Dictionary = preview["counts"]
 	var unit_parts: PackedStringArray = []
-	for utype in ["colossus", "juggernaut", "conduit", "carrier", "mender", "stalker", "blitzer", "brute", "rusher", "crawler"]:
+	for utype in ["colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
 		if counts.has(utype):
 			var uname: String = Balance.ENEMIES[utype]["name"]
 			unit_parts.append("%d %s (HP %d)" % [counts[utype], uname, GameState.get_enemy_wave_hp(utype, wave_num)])
@@ -5042,6 +5066,18 @@ func _refresh_preview_panel() -> void:
 		counter_tags.append("SHIELD AURA: Snipe Conduit!")
 	if counts.has("carrier"):
 		counter_tags.append("SPLIT: AoE!")
+	if counts.has("scrap_barge_queen"):
+		counter_tags.append("DROP PODS: Splash+Piercing")
+	if counts.has("rewind_beetle"):
+		counter_tags.append("REWIND: Slow/Freeze")
+	if counts.has("freezer_moth"):
+		counter_tags.append("FROST: Snipe/Overclock")
+	if counts.has("thermos_hauler"):
+		counter_tags.append("TIME ECHO: AoE")
+	if counts.has("rust_belcher"):
+		counter_tags.append("RUST CLOUD: Shred/Snipe")
+	if counts.has("stutter_hopper"):
+		counter_tags.append("TIME-SKIP: Slow")
 	if counts.has("stalker"):
 		counter_tags.append("CLOAK: Time/Laser/Rng2+")
 	if counts.has("mender"):

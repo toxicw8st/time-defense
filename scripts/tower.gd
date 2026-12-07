@@ -93,6 +93,17 @@ var aura_armor_crack: bool = false
 var aura_laser_echo_pct: float = 0.0
 var aura_ignore_reflective: bool = false
 var aura_source_count: int = 0
+var frost_pause_timer: float = 0.0 # Phase 5B: brief pause from rare Freezer-Moth frost pulse (cleared by Overclock)
+
+
+func apply_frost_pause(duration: float) -> bool:
+	if duration <= 0.0 or GameState.is_haste_active:
+		return false
+	frost_pause_timer = maxf(frost_pause_timer, duration)
+	if map_ref != null and map_ref.has_method("spawn_floater"):
+		map_ref.spawn_floater(position + Vector2(-24.0, -26.0), "FROSTED!", Color(0.55, 0.92, 1.0))
+	queue_redraw()
+	return true
 
 
 func reset_aura_buffs() -> void:
@@ -560,6 +571,8 @@ func is_constructing() -> bool:
 
 func can_fire() -> bool:
 	if is_pure_support_tower():
+		return false
+	if frost_pause_timer > 0.0 and not GameState.is_haste_active:
 		return false
 	return is_built and current_job == null and not GameState.mission.is_over
 
@@ -1047,6 +1060,15 @@ func advance_tower(delta: float) -> void:
 			construction_completed.emit(self)
 			queue_redraw()
 		return
+
+	if frost_pause_timer > 0.0:
+		if GameState.is_haste_active:
+			frost_pause_timer = 0.0
+			queue_redraw()
+		else:
+			frost_pause_timer = maxf(0.0, frost_pause_timer - delta)
+			if frost_pause_timer <= 0.0:
+				queue_redraw()
 
 	if not can_fire():
 		return
@@ -1666,6 +1688,15 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(-13, 8), Vector2(26, 11)), Color(0.05, 0.08, 0.13, 0.88))
 	draw_rect(Rect2(Vector2(-13, 8), Vector2(26, 11)), accent_col.darkened(0.2), false, 1.0)
 	draw_string(font, Vector2(-10, 17), tgt_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.38, 1.0, 0.90) if is_pure_support_tower() else Color(0.98, 0.95, 0.68))
+
+	# Phase 5B: Icy frost ring while briefly paused by a rare Freezer-Moth
+	if frost_pause_timer > 0.0:
+		draw_circle(Vector2.ZERO, 20.5, Color(0.52, 0.90, 1.0, 0.28))
+		draw_arc(Vector2.ZERO, 20.5, 0.0, TAU, 20, Color(0.72, 0.96, 1.0, 0.90), 2.2)
+		for fi in range(6):
+			var fa: float = float(fi) * TAU / 6.0 + anim_time * 0.4
+			var fp: Vector2 = Vector2(cos(fa), sin(fa)) * 16.0
+			draw_line(fp * 0.65, fp * 1.25, Color(0.82, 0.98, 1.0, 0.92), 1.8)
 
 	# Command Relay linked-buff uplink pip on buffed combat towers!
 	if aura_source_count > 0:

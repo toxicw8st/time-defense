@@ -22,6 +22,14 @@ Humanity automated the asteroid belt years ago. The campaign moves deeper into *
 
 ## Core Story Elements
 - **The Stasis Lunchbox:** A cheap breakroom appliance meant to halt mold and keep coffee hot and a tuna melt fresh. When termites eat it and the Mechanic scans the mangled coil, the AI extrapolates full time-stop, overclock, rewind, and aging-ray physics.
+- **Repurposed Industrial Base Towers (None of Them Were Meant to Be Weapons):**
+  - **Blaster Turret:** Standard micrometeorite / small-asteroid defense turret already mounted on Rock 42's outer hull (why it is the first tower available).
+  - **Laser Spire:** Industrial ore-cutting mining laser with the safety governor bypassed.
+  - **Cluster Mortar:** Short-range asteroid-to-asteroid supply/freight pod launcher, refitted with demolition canisters instead of shipping foam.
+  - **Gauss Annihilator (MAC Accelerator):** Heavy magnetic mass-driver originally built to mail bulk ore/supply packages across the belt—now launching unpadded heavy slugs at Mach 20.
+  - **Chrono Slow Tower:** Upscaled Stasis Lunchbox cooling coil bolted onto a turret stand.
+  - **Time Decay Rail Gun:** Express magnetic mail rail wired straight into a cracked lunchbox coil, aging targets decades on impact.
+  - **Command Relay:** Station shift-intercom and optical relay mast boosting nearby turret timing and sharing camera feeds.
 - **Space Termites (Silly & Gritty Industrial Pests):** Cosmic raccoons that chew ore and hull wiring. Early bugs look clunky, rusty, and goofy; later waves absorb ambient chronal runoff and develop absurd glowing cracks, time hiccups, and mutated abilities.
 
 ## Campaign Plot Arc

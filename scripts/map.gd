@@ -107,6 +107,7 @@ var placed_towers: Array[TowerUnit] = []
 var floating_texts: Array[Dictionary] = []
 var apex_shockwaves: Array[Dictionary] = []
 var death_bursts: Array[Dictionary] = []
+var rust_clouds: Array[Dictionary] = [] # Phase 5B: Rust-Belcher lingering DR dust clouds
 var citadel_beams: Array[Dictionary] = []
 var rewind_trails: Array[Dictionary] = []
 var active_relay_links: Array[Dictionary] = []
@@ -1079,6 +1080,13 @@ func _process(delta: float) -> void:
 			if float(rewind_trails[i]["timer"]) <= 0.0:
 				rewind_trails.remove_at(i)
 
+	if not rust_clouds.is_empty():
+		var sim_dt_rc: float = GameState.get_sim_delta(delta)
+		for i in range(rust_clouds.size() - 1, -1, -1):
+			rust_clouds[i]["timer"] = float(rust_clouds[i]["timer"]) - maxf(delta * 0.35, sim_dt_rc)
+			if float(rust_clouds[i]["timer"]) <= 0.0:
+				rust_clouds.remove_at(i)
+
 	if has_live_conduits():
 		_conduit_refresh_accum += delta
 		if _conduit_refresh_accum >= 0.10:
@@ -1807,6 +1815,7 @@ func _on_mission_reset() -> void:
 	floating_texts.clear()
 	apex_shockwaves.clear()
 	death_bursts.clear()
+	rust_clouds.clear()
 	citadel_beams.clear()
 	rewind_trails.clear()
 	leak_flash_timer = 0.0
@@ -2031,6 +2040,12 @@ func spawn_death_burst(world_pos: Vector2, enemy_type: String) -> void:
 		"conduit": col = Color(0.38, 0.92, 1.0)
 		"juggernaut": col = Color(1.0, 0.58, 0.24)
 		"colossus": col = Color(1.0, 0.38, 0.32)
+		"stutter_hopper": col = Color(0.25, 0.96, 0.90)
+		"rust_belcher": col = Color(0.92, 0.44, 0.16)
+		"thermos_hauler": col = Color(0.32, 0.86, 1.0)
+		"freezer_moth": col = Color(0.60, 0.96, 1.0)
+		"rewind_beetle": col = Color(0.98, 0.78, 0.28)
+		"scrap_barge_queen": col = Color(0.86, 0.48, 0.20)
 	var shard_cnt: int = 12 if is_boss else 5
 	var shards: Array[Dictionary] = []
 	for si in range(shard_cnt):
@@ -2075,6 +2090,65 @@ func spawn_rewind_trail(old_pos: Vector2, new_pos: Vector2) -> void:
 	})
 
 
+func spawn_rust_cloud(world_pos: Vector2, radius: float = 85.0, duration: float = 6.0, dr_pct: float = 0.30) -> void:
+	if rust_clouds.size() >= 10:
+		rust_clouds.remove_at(0)
+	rust_clouds.append({
+		"pos": world_pos,
+		"radius": radius,
+		"dr_pct": dr_pct,
+		"timer": duration,
+		"max_timer": duration,
+	})
+	spawn_apex_shockwave(world_pos, Color(0.92, 0.46, 0.16), radius * 0.85, 0.45)
+
+
+func get_rust_cloud_dr_at(world_pos: Vector2) -> float:
+	if rust_clouds.is_empty():
+		return 0.0
+	var best_dr: float = 0.0
+	for rc in rust_clouds:
+		if float(rc["timer"]) <= 0.0:
+			continue
+		var r: float = float(rc["radius"])
+		if world_pos.distance_squared_to(rc["pos"]) <= r * r:
+			best_dr = maxf(best_dr, float(rc["dr_pct"]))
+	return best_dr
+
+
+func spawn_barge_drop_pod(queen: EnemyUnit) -> void:
+	if queen == null or enemy_path == null or enemy_path.curve == null:
+		return
+	var pod_children: Array = Balance.ENEMIES["scrap_barge_queen"].get("drop_pod_children", ["stutter_hopper", "rusher", "crawler", "crawler"])
+	for ci in range(pod_children.size()):
+		var off_d: float = (float(ci) - float(pod_children.size() - 1) * 0.5) * 7.5
+		spawn_enemy_at_distance(str(pod_children[ci]), queen.spawn_wave, queen.distance_along_path + off_d, 0.35)
+	spawn_apex_shockwave(queen.position, Color(1.0, 0.72, 0.24), 48.0, 0.35)
+	spawn_floater(queen.position + Vector2(-28.0, -28.0), "DROP POD!", Color(1.0, 0.78, 0.28))
+
+
+func trigger_freezer_moth_pulse(world_pos: Vector2, attacker: Node = null) -> void:
+	var cfg: Dictionary = Balance.ENEMIES["freezer_moth"]
+	var max_r: float = float(cfg.get("frost_range", 150.0))
+	var dur: float = float(cfg.get("frost_duration", 1.6))
+	var target_tower: TowerUnit = null
+	if attacker != null and is_instance_valid(attacker) and attacker is TowerUnit:
+		if world_pos.distance_to((attacker as TowerUnit).position) <= max_r:
+			target_tower = attacker as TowerUnit
+	if target_tower == null:
+		var best_d2: float = max_r * max_r
+		for t in get_all_towers():
+			if not is_instance_valid(t) or t.is_pure_support_tower() or not t.is_built:
+				continue
+			var d2: float = world_pos.distance_squared_to(t.position)
+			if d2 <= best_d2:
+				best_d2 = d2
+				target_tower = t
+	if target_tower != null and target_tower.has_method("apply_frost_pause"):
+		if target_tower.apply_frost_pause(dur):
+			spawn_apex_shockwave(world_pos, Color(0.55, 0.94, 1.0), 60.0, 0.35)
+
+
 func absorb_tower_into_citadel(tower: TowerUnit) -> void:
 	if tower == null or not is_instance_valid(tower):
 		return
@@ -2117,6 +2191,26 @@ func _on_unit_died(enemy: EnemyUnit) -> void:
 			spawn_enemy_at_distance(str(children[ci]), enemy.spawn_wave, enemy.distance_along_path + offset_d, 0.5)
 		spawn_apex_shockwave(enemy.position, Color(1.0, 0.58, 0.22), 54.0, 0.38)
 		spawn_floater(enemy.position + Vector2(-34.0, -24.0), "BROOD SPLIT!" if enemy.rift_extra_split_rushers <= 0 else "MUTANT SPLIT!", Color(1.0, 0.62, 0.25))
+
+	# Phase 5B: Thermos Hauler (Carrier #2) spills hoppers + spawns a half-HP Time Echo behind it!
+	if enemy.enemy_type == "thermos_hauler" and not enemy.is_time_echo and enemy_path != null and enemy_path.curve != null:
+		var th_children: Array = Balance.ENEMIES["thermos_hauler"].get("split_children", [])
+		for ci in range(th_children.size()):
+			var offset_d: float = (float(ci) - float(th_children.size() - 1) * 0.5) * 8.0
+			spawn_enemy_at_distance(str(th_children[ci]), enemy.spawn_wave, enemy.distance_along_path + offset_d, 0.45)
+		var echo: EnemyUnit = spawn_enemy_at_distance("thermos_hauler", enemy.spawn_wave, maxf(0.0, enemy.distance_along_path - 26.0), 0.35)
+		echo.is_time_echo = true
+		echo.max_hp = maxf(100.0, enemy.max_hp * 0.50)
+		echo.hp = echo.max_hp
+		echo.leak_cost = maxi(1, int(ceil(float(enemy.leak_cost) * 0.5)))
+		spawn_rewind_trail(enemy.position, echo.position)
+		spawn_floater(enemy.position + Vector2(-34.0, -26.0), "TIME ECHO!", Color(0.42, 0.96, 1.0))
+
+	# Phase 5B: Rust-Belcher explodes into a lingering rust cloud that gives nearby termites damage resistance
+	if enemy.enemy_type == "rust_belcher":
+		var rc_cfg: Dictionary = Balance.ENEMIES["rust_belcher"]
+		spawn_rust_cloud(enemy.position, float(rc_cfg.get("rust_cloud_radius", 85.0)), float(rc_cfg.get("rust_cloud_duration", 6.0)), float(rc_cfg.get("rust_cloud_dr", 0.30)))
+		spawn_floater(enemy.position + Vector2(-32.0, -24.0), "RUST CLOUD!", Color(0.96, 0.52, 0.20))
 
 	# Tier-5 Apex Slag Nova death detonation (when marked by Solaris / Helios / Slag-Nova Crucible)
 	if enemy._slag_nova_dmg > 0.0:
@@ -2171,6 +2265,7 @@ func clear_all_enemies() -> void:
 	_enemies_cache_dirty = true
 	_active_enemies_cache.clear()
 	_live_conduits_cache.clear()
+	rust_clouds.clear()
 	if enemies_container == null:
 		return
 	for child in enemies_container.get_children():
@@ -2933,6 +3028,15 @@ func _draw() -> void:
 	# 8b) Time Ability Explosion / Detonation Animations (Pause Stasis Blast, Haste Overdrive Surge, Rewind Vortex)
 	if ability_fx_timer > 0.0:
 		_draw_ability_fx()
+
+	# 8b.5) Phase 5B: Rust-Belcher lingering oxide clouds (+30% DR to enemies inside)
+	for rc in rust_clouds:
+		var rc_a: float = clampf(float(rc["timer"]) / maxf(0.1, float(rc["max_timer"])), 0.0, 1.0)
+		var rc_r: float = float(rc["radius"])
+		var rc_p: Vector2 = rc["pos"]
+		draw_circle(rc_p, rc_r, Color(0.84, 0.38, 0.14, 0.16 * rc_a))
+		draw_circle(rc_p, rc_r * 0.62, Color(0.95, 0.50, 0.18, 0.14 * rc_a))
+		draw_arc(rc_p, rc_r, visual_time * 0.9, visual_time * 0.9 + TAU * 0.85, 28, Color(0.96, 0.54, 0.22, 0.62 * rc_a), 2.0)
 
 	# 8c) Combine / Tier-4 / Tier-5 Apex Overdrive, Death Bursts, Citadel Beams & Rewind Trails
 	for sw in apex_shockwaves:

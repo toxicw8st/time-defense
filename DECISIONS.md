@@ -88,4 +88,6 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
    - **Mechanic:** **Earl** — clumsy and unsure of himself, then overly proud when a wild tower works, and immediately embarrassed when things break or mutate because H.E.L.P.E.R. actually built the crazy physics behind his napkin doodle.
    - **Station AI (Player):** **H.E.L.P.E.R.** — **dry, clipped, straightforward older-AI log style** (clinical, deadpan, matter-of-fact; no bubbly exclamation marks or forced quips).
    - **Asteroid:** **Rock 42**
+7. **Repurposed Industrial Base-Tower Backstories (Locked 2026-12-07):**
+   - None of Rock 42's base towers started as military hardware: **Blaster** = micrometeorite / small-asteroid defense shooter (first tower available), **Laser** = ore-cutting mining laser, **Mortar** = short-range supply/package pod launcher between nearby rocks, **Gauss Annihilator (MAC)** = magnetic parcel-mail mass accelerator, **Slow** = upscaled Stasis Lunchbox emitter, **Railgun** = express mail rail wired to a lunchbox coil, **Relay** = shift-intercom & sensor repeater.
    - Full story bible saved in `docs/STORY_BIBLE.md`.

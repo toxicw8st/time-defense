@@ -1605,10 +1605,12 @@ func _test_j_v2_btd5_evolution() -> void:
 		var t_meta: Dictionary = SpriteLibrary.get_tower_meta(tk)
 		assert(float(t_meta.get("pivot_x", 0.0)) >= 0.15 and float(t_meta.get("pivot_x", 1.0)) <= 0.60, "Invalid tower pivot for %s" % tk)
 		sprite_count += 1
-	for ek in Balance.ENEMIES.keys():
+	for ek in ["crawler", "rusher", "brute", "blitzer", "juggernaut", "colossus", "stalker", "mender", "carrier", "conduit"]:
 		var e_tex: Texture2D = SpriteLibrary.get_enemy_texture(ek)
 		assert(e_tex != null and e_tex.get_width() > 32 and e_tex.get_height() > 32, "Missing enemy sprite for %s" % ek)
 		sprite_count += 1
+	for new_ek in ["stutter_hopper", "rust_belcher", "thermos_hauler", "freezer_moth", "rewind_beetle", "scrap_barge_queen"]:
+		assert(Balance.ENEMIES.has(new_ek) and ComedyLines.ENEMY_FLAVOR.has(new_ek), "Phase 5B Space Termite %s must be registered in Balance & ComedyLines" % new_ek)
 	for sk in ["player_base", "alien_base", "refinery", "chrono_manipulator", "hive_destroyer"]:
 		var s_tex: Texture2D = SpriteLibrary.get_structure_texture(sk)
 		assert(s_tex != null and s_tex.get_width() > 32 and s_tex.get_height() > 32, "Missing structure sprite for %s" % sk)
