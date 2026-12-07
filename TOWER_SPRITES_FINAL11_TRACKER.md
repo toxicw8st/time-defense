@@ -16,16 +16,16 @@ Completes the remaining 11 combo towers so all **35/35** towers use separated st
 - [x] Run `Godot --headless --import` to generate `.import` sidecars.
 - [x] Live rendered `main.tscn` screenshot verification (Mk-I & Mk-IV on Aegis Prime at diagonal aim) + commit.
 
-## Batch B — Towers #29–#32 (Raw Art Already Generated) [IN PROGRESS]
-- [ ] `#29` `laser+relay` — Prismatic Holo-Beacon (`laser_relay`)
-- [ ] `#30` `slow+railgun` — Absolute Zero Chrono-Cannon (`slow_railgun`)
-- [ ] `#31` `slow+annihilator` — Temporal Lock Rail-Breaker (`slow_annihilator`)
-- [ ] `#32` `slow+relay` — Chrono-Dilation Spire (`slow_relay`)
-- [ ] Inspect canonical `.png` + raw `.jpg` sheets, choose cleanest versions, and build separated sheets.
-- [ ] Visually inspect all 4 `*_separated_qa.png` sheets and polish until spotless.
-- [ ] Register `tower_anim:*` metadata in `assets/sprites/sprite_pivots.json`, run `--import`, live rendered verification, and commit.
+## Batch B — Towers #29–#32 (Raw Art Already Generated) [DONE]
+- [x] `#29` `laser+relay` — Prismatic Holo-Beacon (`laser_relay`)
+- [x] `#30` `slow+railgun` — Absolute Zero Chrono-Cannon (`slow_railgun`)
+- [x] `#31` `slow+annihilator` — Temporal Lock Rail-Breaker (`slow_annihilator`)
+- [x] `#32` `slow+relay` — Chrono-Dilation Spire (`slow_relay`)
+- [x] Inspect canonical `.png` + raw `.jpg` sheets, choose cleanest versions, and build separated sheets.
+- [x] Visually inspect all 4 `*_separated_qa.png` sheets and polish until spotless.
+- [x] Register `tower_anim:*` metadata in `assets/sprites/sprite_pivots.json`, run `--import`, live rendered verification, and commit.
 
-## Batch C — Towers #33–#35 (Generate Raw Art + Assemble) [PENDING]
+## Batch C — Towers #33–#35 (Generate Raw Art + Assemble) [IN PROGRESS]
 - [ ] `#33` `railgun+annihilator` — Omega Singularity Gauss-Rail (`railgun_annihilator`)
 - [ ] `#34` `railgun+relay` — Orbital Uplink Array (`railgun_relay`)
 - [ ] `#35` `annihilator+relay` — Siege Command Bastion (`annihilator_relay`)
