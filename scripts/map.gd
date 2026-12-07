@@ -172,7 +172,7 @@ static func get_level_config(level_id: int) -> Dictionary:
 		return {
 			"id": 1,
 			"planet_id": "aegis_prime",
-			"name": "AEGIS PRIME: LUNAR OUTPOST",
+			"name": "ROCK 42: OUTER SURFACE",
 			"biome": "Lunar Orbital Outpost",
 			"zone_rule": "4 Horizontal Row Zones",
 			"accent": Color(0.32, 0.74, 0.98),
@@ -212,7 +212,7 @@ static func get_level_config(level_id: int) -> Dictionary:
 		return {
 			"id": 2,
 			"planet_id": "verdant_9",
-			"name": "VERDANT-9: JUNGLE CANYON",
+			"name": "ROCK 42: UTILITY DECKS",
 			"biome": "Bioluminescent Jungle Canyon",
 			"zone_rule": "3 Vertical Column Zones",
 			"accent": Color(0.32, 0.90, 0.62),
@@ -263,7 +263,7 @@ static func get_level_config(level_id: int) -> Dictionary:
 		return {
 			"id": 3,
 			"planet_id": "cryo_vesper",
-			"name": "CRYO-VESPER: GLACIAL ISLANDS",
+			"name": "ROCK 42: CRYO-COOLANT",
 			"biome": "Glacial Crystal Islands",
 			"zone_rule": "4 Central Island Fortresses",
 			"accent": Color(0.68, 0.54, 1.0),
@@ -309,7 +309,7 @@ static func get_level_config(level_id: int) -> Dictionary:
 		return {
 			"id": 4,
 			"planet_id": "pyro_forge",
-			"name": "PYRO-FORGE IV: VOLCANIC SPIRAL",
+			"name": "ROCK 42: SMELTING TUNNELS",
 			"biome": "Volcanic Caldera Spiral",
 			"zone_rule": "4 Spiral Core & Bastion Pockets",
 			"accent": Color(0.98, 0.62, 0.26),
@@ -358,7 +358,7 @@ static func get_level_config(level_id: int) -> Dictionary:
 		return {
 			"id": 5,
 			"planet_id": "xeno_singularity",
-			"name": "XENO-SINGULARITY: HIVE CORE",
+			"name": "ROCK 42: PARADOX CORE",
 			"biome": "Alien Hive Homeworld",
 			"zone_rule": "5 Switchback Kill-Box Pillboxes",
 			"accent": Color(0.96, 0.34, 0.56),

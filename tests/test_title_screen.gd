@@ -65,7 +65,8 @@ func _run_tests() -> void:
 	assert(ts.current_page == "home", "Expected home page on start")
 	assert(not ts.sub_header.visible, "Sub-page header should be hidden on Home")
 	assert(ts.home_continue_btn.visible, "Continue Auto-Save banner should appear when autosave exists")
-	assert(ts.home_continue_btn.text.contains("Verdant-9") and ts.home_continue_btn.text.contains("Wave 7"), "Continue button should show Verdant-9 Wave 7")
+	var expected_map2: String = str(Balance.LEVELS[2].get("planet_name", "Utility Decks"))
+	assert(ts.home_continue_btn.text.contains(expected_map2) and ts.home_continue_btn.text.contains("Wave 7"), "Continue button should show %s Wave 7" % expected_map2)
 	assert(get_viewport().gui_get_focus_owner() != null, "Home page should establish initial keyboard/gamepad focus")
 
 	# 2) Choose Level page

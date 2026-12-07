@@ -145,7 +145,7 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 
 	# Verify full-screen interposing Guide Vex overlay (~1/4-screen bust, pauses combat while talking, hides cleanly on ack!)
 	assert(not hud.prompt_banner.visible, "Legacy PromptBanner tips must stay hidden")
-	assert(hud.guide_panel.visible and hud.guide_title_label.text.contains("VEX"), "Guide Vex must show Wave 1 build beat on first playthrough")
+	assert(hud.guide_panel.visible and hud.guide_title_label.text.contains("EARL"), "Guide Earl must show Wave 1 build beat on first playthrough")
 	assert(get_tree().paused, "Vex full-screen interposing guide must pause gameplay while speaking")
 	for test_vp in [Vector2(1280.0, 720.0), Vector2(1600.0, 720.0), Vector2(1280.0, 2844.0)]:
 		hud.apply_responsive_layout(test_vp)

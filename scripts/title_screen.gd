@@ -290,7 +290,7 @@ func _build_home_page() -> void:
 	brand_vb.add_child(title_lbl)
 
 	var sub_lbl := Label.new()
-	sub_lbl.text = "Chrono Command  ·  Fuse Towers, Bend Time, Hold the Rift"
+	sub_lbl.text = "Rock 42 Automated Mining  ·  Fuse Towers, Bend Time, Stop the Space Termites"
 	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub_lbl.add_theme_font_size_override("font_size", 14)
 	sub_lbl.add_theme_color_override("font_color", Color(0.62, 0.90, 1.0))
@@ -363,7 +363,7 @@ func _build_home_page() -> void:
 	home_cards_grid.add_theme_constant_override("v_separation", 12)
 	vb.add_child(home_cards_grid)
 
-	_add_home_nav_card("levels", "Choose Level", "Pick a planet, set difficulty, and launch your run.", "target", Color(1.0, 0.82, 0.32), true)
+	_add_home_nav_card("levels", "Choose Level", "Pick a Rock 42 sector, set difficulty, and launch your shift.", "target", Color(1.0, 0.82, 0.32), true)
 	home_saves_sub_label = _add_home_nav_card("saves", "Load Saved Game", "Resume from Auto-Save or your 8 local save slots.", "save", Color(0.42, 0.88, 1.0), false)
 	_add_home_nav_card("recipes", "Combinations Book", "Study all 28 tower fusions, matchups, Tier 4, and Apex perks.", "book", Color(0.95, 0.72, 0.28), false)
 	home_lab_sub_label = _add_home_nav_card("lab", "Research Lab", "Spend Research on permanent tower and Citadel upgrades.", "hive_breaker", Color(0.36, 0.96, 0.78), false)
@@ -447,7 +447,7 @@ func _refresh_home_page() -> void:
 	if has_auto:
 		var d_name: String = str(Balance.DIFFICULTY_PRESETS.get(str(auto_sum.get("difficulty", "standard")), {}).get("name", "Standard"))
 		home_continue_btn.text = "  Continue Auto-Save  —  %s  ·  Wave %d (%s)  ·  $%d  ·  %d Lives" % [
-			str(auto_sum.get("map_name", "Planet 1")),
+			str(auto_sum.get("map_name", "Sector 1")),
 			int(auto_sum.get("wave_number", 1)),
 			d_name,
 			int(auto_sum.get("money", 0)),
@@ -468,13 +468,13 @@ func _refresh_home_page() -> void:
 		home_lab_sub_label.text = "%d R ready to spend on permanent tower, ability, and Citadel upgrades." % GameState.meta_research
 
 	if has_auto:
-		home_vex_quote_label.text = "Vex: \"Your last battle is parked right at Wave %d on %s. Jump back in, or check the Lab first.\"" % [
-			int(auto_sum.get("wave_number", 1)), str(auto_sum.get("map_name", "Aegis Prime"))
+		home_vex_quote_label.text = "Earl: \"Your last shift is parked right at Wave %d in %s. Jump back in, or check the Workshop Lab first.\"" % [
+			int(auto_sum.get("wave_number", 1)), str(auto_sum.get("map_name", "Rock 42: Outer Surface"))
 		]
 	elif GameState.meta_research >= 100:
-		home_vex_quote_label.text = "Vex: \"You have %d Research sitting idle. Visit the Research Lab before Warlord Krag shows up.\"" % GameState.meta_research
+		home_vex_quote_label.text = "Earl: \"You've got %d Research sitting on the bench. Spend it in the Lab before those termites chew through another bulkhead.\"" % GameState.meta_research
 	else:
-		home_vex_quote_label.text = "Vex: \"Krag's fleet is lining up at the Rift. Pick a planet, study the tower combos, or tune your settings.\""
+		home_vex_quote_label.text = "Earl: \"Hey Helper, the space termites took my lunchbox and you locked me in the workshop. Pick a sector or check my napkin combos!\""
 
 
 # ==============================================================================
@@ -757,7 +757,7 @@ func _make_save_slot_card(slot_id: String, title_txt: String, summary: Dictionar
 		var d_name: String = str(Balance.DIFFICULTY_PRESETS.get(str(summary.get("difficulty", "standard")), {}).get("name", "Standard"))
 		var mode_tag: String = "  ·  Endless" if bool(summary.get("is_endless", false)) else ("  ·  Sandbox" if bool(summary.get("is_sandbox", false)) else "")
 		info_lbl.text = "%s  ·  Wave %d (%s%s)\n$%d  ·  %d Lives  ·  %d Towers  ·  %s" % [
-			str(summary.get("map_name", "Planet 1")),
+			str(summary.get("map_name", "Sector 1")),
 			int(summary.get("wave_number", 1)),
 			d_name,
 			mode_tag,
@@ -1207,7 +1207,7 @@ func _build_lab_page() -> void:
 	bvb.add_child(lab_balance_label)
 
 	var info_lbl := Label.new()
-	info_lbl.text = "Research (R) drops from cleared waves and bosses. Every upgrade you buy here permanently strengthens all future runs across every planet."
+	info_lbl.text = "Research (R) drops from cleared waves and big pests. Every upgrade you buy here permanently strengthens all future shifts across Rock 42."
 	info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_lbl.add_theme_font_size_override("font_size", 13)
 	info_lbl.add_theme_color_override("font_color", Color(0.84, 0.93, 1.0))
@@ -1430,7 +1430,7 @@ func _build_settings_page() -> void:
 		GameState.show_damage_numbers = on
 		GameState.save_meta_progress()
 	)
-	settings_guide_cb = _make_setting_checkbox(gvb, "Dismiss Vex Guide Tips", func(on: bool) -> void:
+	settings_guide_cb = _make_setting_checkbox(gvb, "Dismiss Earl Guide Tips", func(on: bool) -> void:
 		GameState.prompts_muted = on
 		if not on:
 			GameState.guide_completed = false

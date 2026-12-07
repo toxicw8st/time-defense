@@ -12,13 +12,13 @@ Resumable master checklist for pivoting TimeDefense to the **Asteroid Time-Loop 
 - [x] Propose candidate character/asteroid names and the expanded silly Space Termite roster (existing 10 re-themed + 6 new temporal/carrier termites) for owner selection.
 - [x] Commit Phase 1 cleanly.
 
-## Phase 2 — Writing & Voice Overhaul (Zero Balance Risk) [PENDING]
-- [ ] Lock character names (Mechanic, Station AI, Asteroid) and dialogue tone options in `DECISIONS.md`.
-- [ ] Rewrite `data/comedy_lines.gd` (retire Vex & Warlord Krag; convert all speakers, tower/combo taglines, enemy field notes, sector maintenance logs, banter, and end-of-run reviews to Mechanic + Station AI voice using `humanizer`).
-- [ ] Update HUD briefing labels and Start Menu chapter blurbs (`scripts/hud.gd`, `scripts/title_screen.gd`, `data/balance.gd`) and update affected copy assertions in `tests/test_step8.gd`.
-- [ ] Verify full regression suite (`test_step0..9`, `test_saves`, `test_title_screen`) and commit.
+## Phase 2 — Writing & Voice Overhaul (Zero Balance Risk) [DONE]
+- [x] Lock character names (Earl, H.E.L.P.E.R., Rock 42) and dialogue tone options in `DECISIONS.md` and `docs/STORY_BIBLE.md`.
+- [x] Rewrite `data/comedy_lines.gd` (retire Vex & Warlord Krag; convert all speakers, 35 tower/combo taglines, 10 termite field notes, 5 sector maintenance logs, banter, and end-of-run reviews to Earl + H.E.L.P.E.R. voice using `humanizer`).
+- [x] Update HUD briefing labels, guide beats, map sector watermarks, and Start Menu chapter blurbs (`scripts/hud.gd`, `scripts/title_screen.gd`, `scripts/map.gd`, `data/balance.gd`) and update affected copy assertions in `tests/test_step8.gd` & `tests/test_title_screen.gd`.
+- [x] Verify full regression suite (`test_step0..8`, `test_playtest_part2`, `test_saves`, `test_title_screen` — 12/12 passed) + live rendered `qa_capture` visual QA and commit.
 
-## Phase 3 — Portraits, Radio Comms & "Cold Lunch" Easter Egg [PENDING]
+## Phase 3 — Portraits, Radio Comms & "Cold Lunch" Easter Egg [IN PROGRESS]
 - [ ] Generate gritty/silly Mechanic portrait(s) and Station AI terminal icon (once image-gen cooldown resets), wire into `assets/sprites/characters/` and `scripts/guide_portrait.gd`.
 - [ ] Add Pre-Map Maintenance Log cards and non-blocking corner radio popups on first enemy/boss/absurd-combo appearances (plus optional 2-choice AI reply if chosen).
 - [ ] Implement "Cold Lunch" hidden achievement (win with zero time towers & zero time abilities) + hidden ending dialogue.

@@ -359,7 +359,7 @@ func _ready() -> void:
 	prompt_mute_button.pressed.connect(_on_prompt_mute_pressed)
 	pause_resume_button.pressed.connect(_toggle_pause_menu)
 	pause_restart_button.pressed.connect(_on_pause_restart_pressed)
-	pause_mute_check.text = "Dismiss Guide (Vex)"
+	pause_mute_check.text = "Dismiss Guide (Earl)"
 	pause_mute_check.toggled.connect(_on_pause_mute_toggled)
 	pause_mute_check.button_pressed = GameState.prompts_muted
 	UIIcons.style_checkbox(pause_mute_check, Color(0.45, 0.88, 1.0))
@@ -983,7 +983,7 @@ func _build_start_menu() -> void:
 		pause_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pause_subtitle_label.add_theme_font_size_override("font_size", 11)
 		pause_subtitle_label.add_theme_color_override("font_color", Color(0.74, 0.86, 0.96))
-		pause_subtitle_label.text = "Aegis Prime  •  Wave 1  •  Standard"
+		pause_subtitle_label.text = "Rock 42: Outer Surface  •  Wave 1  •  Standard"
 		pause_vbox.add_child(pause_subtitle_label)
 		if p_title != null:
 			pause_vbox.move_child(pause_subtitle_label, p_title.get_index() + 1)
@@ -1999,7 +1999,7 @@ func _refresh_analytics_overlay() -> void:
 				if shown >= 8:
 					break
 			if run_lines.is_empty():
-				run_lines.append("No completed missions recorded yet — launch Aegis Prime to begin your Campaign!")
+				run_lines.append("No completed shifts recorded yet. Launch Rock 42: Outer Surface to begin!")
 			analytics_runs_label.text = "\n".join(run_lines)
 		return
 	if analytics_kpi_label != null:
@@ -2686,7 +2686,7 @@ func _build_wave_intel_ui() -> void:
 	wave_intel_vex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wave_intel_vex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	wave_intel_vex_rect.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	wave_intel_vex_rect.tooltip_text = "Commander Vex"
+	wave_intel_vex_rect.tooltip_text = "Earl (Site Mechanic)"
 	vex_row.add_child(wave_intel_vex_rect)
 
 	wave_intel_bubble = PanelContainer.new()
@@ -2823,26 +2823,26 @@ func _get_enemy_trait_badge(utype: String) -> Dictionary:
 
 func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String:
 	if counts.has("stalker"):
-		return "Stalkers hide from Blasters, Mortars, and Annihilators. Bring a Laser, Chrono Slow, or Railgun, or push Range to Lv 2."
+		return "Earl: Cloaked termites ate a stasis spring! Bring a Laser, Chrono Slow, or Railgun, or push Range to Lv 2."
 	if counts.has("conduit"):
-		return "Aegis Conduits shield nearby aliens. Set a Railgun to Strongest and knock them out first."
+		return "Earl: Shield bugs incoming with jammed coils. Set a Railgun to Strongest and pop them first."
 	if counts.has("colossus"):
-		return "Bio-Titan incoming. It resists Time slowing and heals fast, so hit it with Lasers, Piercing, and Relays."
+		return "Earl: Giant lunchbox-mutated bug ahead. It shrugs off Slow and regrows fast, so pile on Lasers and Piercing."
 	if counts.has("juggernaut"):
-		return "Juggernauts cost 5 lives each if they leak. Stack Piercing towers, Slow bubbles, and keep Time Freeze ready."
+		return "Earl: Heavy Dozer-bugs take 5 lives if they slip past. Stack Piercing, Slow bubbles, and keep Time Freeze handy."
 	if counts.has("carrier"):
-		return "Brood Carriers burst into smaller aliens on death. Pair Mortar splash with a Slow bubble to catch them."
+		return "Earl: Brood bugs split into little pests on death. Pair Mortar splash with a Slow bubble to mop them up."
 	if counts.has("mender"):
-		return "Bio-Menders heal fast and resist Time. Focus them down with Mortars, Lasers, or heavy Piercing."
+		return "Earl: Those oozing bugs heal fast and ignore Time tricks. Burn them down with Mortars, Lasers, or Piercing."
 	if counts.has("blitzer"):
-		return "Blitzers sprint fast and bounce Lasers. Meet them with Blasters, Annihilators, or a Chrono Slow trap."
+		return "Earl: Shiny foil-eaters bounce Lasers and sprint fast. Meet them with Blasters, Annihilators, or a Slow trap."
 	if counts.has("brute"):
-		return "Armored Brutes shrug off Mortar shells. Use Piercing shots from Blasters or Railguns to punch through."
+		return "Earl: Armored beetles shrug off Mortar shells. Punch right through with Piercing Blasters or Railguns."
 	if counts.has("rusher") and wave_num <= 4:
-		return "Fast Rushers coming down the lane. Lasers, Mortars, or a Slow bubble will stop the rush."
+		return "Earl: Fast espresso-fueled pests coming down the belt. Lasers, Mortars, or a Slow bubble will stop them."
 	if wave_num <= 1:
-		return "Standard Crawlers up first. Lasers chew right through them, and Blasters make solid backup."
-	return "Standard wave ahead. Lasers hit them hardest, and upgrading towers to 3 total ranks unlocks Fusions."
+		return "Earl: Regular space termites up first. Lasers melt them quick, and Blasters make solid backup."
+	return "Earl: Regular termites ahead. Lasers hit hardest, and pushing two towers to 3 total ranks unlocks Fusions."
 
 
 func _refresh_wave_intel_card() -> void:
@@ -3069,7 +3069,7 @@ func _build_comms_toast_ui() -> void:
 	comms_speaker_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	comms_speaker_label.add_theme_font_size_override("font_size", 12)
 	comms_speaker_label.add_theme_color_override("font_color", Color(0.38, 0.96, 1.0))
-	comms_speaker_label.text = "[VEX]"
+	comms_speaker_label.text = "[EARL]"
 	hb.add_child(comms_speaker_label)
 
 	comms_text_label = Label.new()
@@ -3771,7 +3771,7 @@ func _build_guide_ui() -> void:
 	guide_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	guide_title_label.add_theme_font_size_override("font_size", 19)
 	guide_title_label.add_theme_color_override("font_color", Color(0.42, 0.96, 1.0))
-	guide_title_label.text = "CHRONO-COMMANDER VEX"
+	guide_title_label.text = "EARL (SITE MECHANIC)"
 	vbox.add_child(guide_title_label)
 
 	var sep := HSeparator.new()
@@ -6796,8 +6796,8 @@ func show_guide_startup() -> void:
 		return
 	_present_guide_beat(
 		"startup",
-		"CHRONO-COMMANDER VEX  —  STARTUP BRIEFING",
-		"Commander! I'm Vex, your over-caffeinated Chrono-Tactician. Welcome to TimeDefense — where bending time is totally legal and aliens are allergic to lasers. Want me to walk you through your first mission, or are you too cool for a guide?",
+		"EARL (SITE MECHANIC) - WORKSHOP INTERCOM",
+		"Hey, Helper? It's Earl. Space termites chewed into the breakroom, ate my Stasis Lunchbox, and you bolted my workshop door shut. Want me to slide you my napkin sketches for your first shift, or do you already got this?",
 		"excited",
 		"Guide Me!"
 	)
@@ -6812,24 +6812,24 @@ func trigger_guide_beat(beat_id: String) -> void:
 		"first_combine":
 			_present_guide_beat(
 				"first_combine",
-				"VEX  —  MAD SCIENCE UNLOCKED!",
-				"Ooh, a tower fusion! Combined turrets save precious build spots and share one upgrade track. Open Menu -> Combinations anytime when you want to see what else you can fuse.",
+				"EARL - NAPKIN BLUEPRINT FUSION!",
+				"Whoa, it actually worked! Yeah, I totally planned that. Fused turrets save pad space and share one upgrade track. Open the Combinations book up top anytime to check all 28 contraptions.",
 				"proud",
 				"Sweet!"
 			)
 		"first_boss":
 			_present_guide_beat(
 				"first_boss",
-				"VEX: BOSS INCOMING!",
-				"Heads up! Big metal nightmare on the lane. Stack Piercing guns, Chrono Bubbles, and Time Freeze before it turns our Citadel into a pancake.",
+				"EARL: BIG BUG INCOMING!",
+				"Uh, Helper? That giant armored termite is heading straight for my door! Stack Piercing guns, Slow bubbles, and hit Time Freeze before it flattens the building!",
 				"alert",
 				"Bring It On!"
 			)
 		"first_cloak":
 			_present_guide_beat(
 				"first_cloak",
-				"VEX: CLOAKED STALKERS AHEAD!",
-				"Warning, Commander! Wave 11 brings Cloaked Phase Stalkers. Basic Blasters, Mortars, and Annihilators cannot see them until you upgrade Range to Lv 2, link a Lv 2 Command Relay, or use Lasers, Chrono Slow, or Railguns.",
+				"EARL: CLOAKED BUGS ON CAMERA!",
+				"Wait, why are those bugs flickering off the feed? They must've eaten a stasis spring! Blasters, Mortars, and Annihilators miss them until you push Range to Lv 2, link a Relay, or use Lasers, Slow, or Railguns.",
 				"alert",
 				"Sensors Ready!"
 			)
@@ -6850,7 +6850,7 @@ func _present_guide_beat(beat_id: String, title_txt: String, body_txt: String, m
 	_current_guide_beat = beat_id
 	prompt_banner.visible = false
 	if guide_tag_label != null:
-		guide_tag_label.text = ">>  CHRONO-COMMANDER VEX  //  WELCOME BRIEFING" if beat_id == "startup" else ">>  INCOMING CHRONO-TRANSMISSION  //  COMBAT PAUSED"
+		guide_tag_label.text = ">>  WORKSHOP INTERCOM  //  EARL" if beat_id == "startup" else ">>  ROCK 42 INTERCOM  //  SHIFT PAUSED"
 	guide_title_label.text = title_txt
 	guide_body_label.text = body_txt
 	guide_ack_button.text = ack_txt
@@ -6884,44 +6884,43 @@ func _check_teaching_prompt() -> void:
 	if w == 1 and st == WaveManager.State.BUILD:
 		var pcfg: Dictionary = GameState.get_level_cfg()
 		beat_id = "w1_build"
-		title_txt = "VEX (1/8)  —  %s" % str(pcfg.get("campaign_briefing_title", "LOCK & LOAD"))
-		body_txt = "%s\n\nSpend your starting $200 by dragging a Blaster or Laser Spire into the glowing lunar defense decks — then tap START WAVE!" % str(pcfg.get("campaign_briefing_body", "Hold the line!"))
+		title_txt = "EARL (1/8) - %s" % str(pcfg.get("campaign_briefing_title", "LOCK & LOAD"))
+		body_txt = "%s\n\nSpend your starting $200 by placing a Blaster or Laser Spire on a glowing mining pad, then tap START WAVE!" % str(pcfg.get("campaign_briefing_body", "Hold the line!"))
 		mood = "excited"
 	elif w == 1 and st == WaveManager.State.SPAWNING:
 		beat_id = "w1_combat"
-		title_txt = "VEX (2/8)  —  PACE & INTEL"
-		body_txt = "Here they come! Default 1x speed is snappy (the old 3x!) — tap 0.5x up top if things get spicy, 1.5x if you're feeling bold, or || to pause-plan. Tap any alien on the path to inspect its armor!"
+		title_txt = "EARL (2/8) - CAMERA SPEED & INTEL"
+		body_txt = "Here they come! Tap the speed button up top to cycle Pause, 0.5x, 1x, or 1.5x anytime. Tap any damage or defense icon in the right panel to check matchups!"
 		mood = "smirk"
 	elif w == 2 and st == WaveManager.State.BUILD:
 		beat_id = "w2_build"
-		title_txt = "VEX (3/8)  —  UPGRADE, FUSE & APEX!"
-		body_txt = "Nice work! Upgrade your base towers first — once 2 towers share 3+ upgrade ranks, FUSE them into 1 of 28 powerhouse Combos, then save up for game-changing Tier-4 Perks & Tier-5 APEX OVERDRIVE!"
+		title_txt = "EARL (3/8) - UPGRADE, FUSE & APEX!"
+		body_txt = "Nice! Upgrade two towers until they share 3+ total ranks, then tap FUSE to bolt them into one of 28 wild combos. Keep upgrading to unlock Tier-4 Perks and Tier-5 Apex Overdrive!"
 		mood = "excited"
 	elif w == 2 and st == WaveManager.State.SPAWNING:
 		beat_id = "w2_combat"
-		title_txt = "VEX (4/8)  —  PAID TIME ABILITIES"
-		body_txt = "Meet your Time Abilities below: TIME FREEZE ($75) locks aliens solid, OVERCLOCK ($60) supercharges fire & build speed, and TEMPORAL REWIND ($100) yanks aliens backward down the track! Zero Surges, zero permanent mutations!"
+		title_txt = "EARL (4/8) - LUNCHBOX TIME POWERS"
+		body_txt = "Look at the bottom left: TIME FREEZE ($75) pauses bugs solid, OVERCLOCK ($60) supercharges fire speed, and TEMPORAL REWIND ($100) yanks pests back down the track! Wait, did you really build all that out of my lunchbox?"
 		mood = "smirk"
 	elif w == 3 and st == WaveManager.State.BUILD:
 		beat_id = "w3_build"
-		title_txt = "VEX (5/8)  —  UPGRADE YOUR ABILITIES!"
-		body_txt = "Tap your Citadel Base (or the Citadel button below) anytime to upgrade Time Freeze, Overclock & Temporal Rewind from Tier 1 all the way to Tier 5 — adding Brittle Freeze damage, Cloak reveal, and massive Path-Pushback!"
+		title_txt = "EARL (5/8) - UPGRADE THE MAIN CORE!"
+		body_txt = "Click our Citadel building on the map anytime to add its Defense Turret, buy core modules, and upgrade Time Freeze, Overclock, and Rewind up to Tier 5!"
 		mood = "excited"
-		mood = "alert"
 	elif w == 4 and st == WaveManager.State.BUILD:
 		beat_id = "w4_build"
-		title_txt = "VEX (6/8)  —  ARMOR CHEAT SHEET"
-		body_txt = "Quick cheat sheet so you don't look silly: Lasers fry Standard swarms (150%) but bounce off Reflective shields (10%); Piercing Blasters & Annihilators shred Brutes & Bosses (180%); Chrono Bubbles slow packs & melt shields!"
+		title_txt = "EARL (6/8) - PEST MATCHUP CHEAT SHEET"
+		body_txt = "Quick cheat sheet I wrote on my sleeve: Lasers melt Standard bugs but bounce off shiny Reflective shells; Piercing Blasters and Annihilators crack Armored shells; Chrono Slow melts shiny shells and stalls packs!"
 		mood = "smirk"
 	elif w == 5 and st == WaveManager.State.BUILD:
 		beat_id = "w5_build"
-		title_txt = "VEX (7/8)  —  REFINERY TECH & META LAB"
-		body_txt = "Want to afford those $4k–$8k Apex Overdrives? Build a Refinery ($200), then upgrade Refinery Tech in the right panel: Chrono-Plant -> Temporal Bank (10% wave interest!) -> Singularity Mint!"
+		title_txt = "EARL (7/8) - ORE REFINERIES"
+		body_txt = "Need extra salvage cash for big Apex fusions? Build an Ore Refinery ($250) right from the build grid, then upgrade Refinery Tech in the right panel to start earning wave interest!"
 		mood = "proud"
 	elif w == 6 and st == WaveManager.State.BUILD:
 		beat_id = "w6_build"
-		title_txt = "VEX (8/8)  —  AWAKEN THE CHRONO-CITADEL!"
-		body_txt = "Final lesson: Clear Wave 40 for your Sector Medal, then keep pushing Endless Freeplay! Save up with Temporal Banks to awaken your Base itself through Stages 1-3 — even sacrificing towers to forge the * TRUE CHRONO-SINGULARITY!"
+		title_txt = "EARL (8/8) - HOLD UNTIL WAVE 40!"
+		body_txt = "Last note: clear Wave 40 to lock down this sector, then keep pushing Endless to see how weird the lunchbox mutations get! Just... maybe don't break the timeline, okay?"
 		mood = "proud"
 	elif w == 10 and st == WaveManager.State.BUILD:
 		trigger_guide_beat("first_boss")
