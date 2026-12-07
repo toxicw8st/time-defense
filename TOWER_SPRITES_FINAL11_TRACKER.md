@@ -25,10 +25,11 @@ Completes the remaining 11 combo towers so all **35/35** towers use separated st
 - [x] Visually inspect all 4 `*_separated_qa.png` sheets and polish until spotless.
 - [x] Register `tower_anim:*` metadata in `assets/sprites/sprite_pivots.json`, run `--import`, live rendered verification, and commit.
 
-## Batch C — Towers #33–#35 (Generate Raw Art + Assemble) [IN PROGRESS]
-- [ ] `#33` `railgun+annihilator` — Omega Singularity Gauss-Rail (`railgun_annihilator`)
-- [ ] `#34` `railgun+relay` — Orbital Uplink Array (`railgun_relay`)
-- [ ] `#35` `annihilator+relay` — Siege Command Bastion (`annihilator_relay`)
-- [ ] Generate raw anim & upgrade sheets via `image-generator` subagents matching canonical `.png` sprites.
-- [ ] Visually QA raw sheets, assemble + separate bases/turrets, and inspect all 3 `*_separated_qa.png`.
-- [ ] Register `tower_anim:*` metadata in `assets/sprites/sprite_pivots.json`, run `--import`, live rendered verification on Aegis Prime, build interactive preview widget, run full regression suite (`test_step0..9`), and commit.
+## Batch C — Towers #33–#35 (Generate Raw Art + Assemble) [DONE]
+- [x] `#33` `railgun+annihilator` — Omega Singularity Gauss-Rail (`railgun_annihilator`)
+- [x] `#34` `railgun+relay` — Orbital Uplink Array (`railgun_relay`)
+- [x] `#35` `annihilator+relay` — Siege Command Bastion (`annihilator_relay`)
+- [x] Generate raw anim & upgrade sheets via `image-generator` subagents matching canonical `.png` sprites.
+- [x] Visually QA raw sheets, assemble + separate bases/turrets, and inspect all 3 `*_separated_qa.png`.
+- [x] Register `tower_anim:*` metadata in `assets/sprites/sprite_pivots.json`, run `--import`, live rendered verification on Aegis Prime, and commit.
+- [ ] Run full regression suite (`test_step0..9`) and build interactive HTML5 showcase widget.

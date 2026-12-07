@@ -496,6 +496,25 @@
 		"turret_path": "res://assets/sprites/towers/annihilator_annihilator_turret_sheet.png",
 		"turret_vframes": 4
 	},
+	"tower_anim:annihilator+relay": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/annihilator_relay_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.54,
+		"is_radial": false,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.68,
+		"pivot_x": 0.406,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 3.0,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/annihilator_relay_turret_sheet.png",
+		"turret_vframes": 4
+	},
 	"tower_anim:blaster": {
 		"base_hframes": 4,
 		"base_path": "res://assets/sprites/towers/blaster_base_sheet.png",
@@ -907,6 +926,25 @@
 		"turret_path": "res://assets/sprites/towers/railgun_turret_sheet.png",
 		"turret_vframes": 4
 	},
+	"tower_anim:railgun+annihilator": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/railgun_annihilator_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.58,
+		"is_radial": false,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.594,
+		"pivot_x": 0.328,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 2.8,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/railgun_annihilator_turret_sheet.png",
+		"turret_vframes": 4
+	},
 	"tower_anim:railgun+railgun": {
 		"base_hframes": 4,
 		"base_path": "res://assets/sprites/towers/railgun_railgun_base_sheet.png",
@@ -924,6 +962,25 @@
 		"recoil_px": 2.6,
 		"turret_hframes": 4,
 		"turret_path": "res://assets/sprites/towers/railgun_railgun_turret_sheet.png",
+		"turret_vframes": 4
+	},
+	"tower_anim:railgun+relay": {
+		"base_hframes": 4,
+		"base_path": "res://assets/sprites/towers/railgun_relay_base_sheet.png",
+		"base_vframes": 1,
+		"cell_h": 256,
+		"cell_w": 256,
+		"fire_anim_max_dur": 0.52,
+		"is_radial": false,
+		"is_twin_barrel": false,
+		"pedestal_ratio": 0.578,
+		"pivot_x": 0.32,
+		"pivot_y": 0.5,
+		"pre_fire_ignite": true,
+		"rank_thresholds": [0, 3, 7, 12],
+		"recoil_px": 2.2,
+		"turret_hframes": 4,
+		"turret_path": "res://assets/sprites/towers/railgun_relay_turret_sheet.png",
 		"turret_vframes": 4
 	},
 	"tower_anim:relay": {
