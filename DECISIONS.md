@@ -60,3 +60,15 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
 - Edit the maps later to better fill the expanded play space freed up by the slimmer HUD.
 - Upgrade and polish UI icons in a dedicated art pass.
 - Increase tower pad area/spacing on maps so placed towers stop overlapping each other.
+
+## Asteroid Time-Loop Story Bible & Space Termite Retheme (Locked 2026-12-06)
+1. **Setting (1 Mining Asteroid, 5 Industrial Zones x 3 Maps = 15 Maps):**
+   - Replaced the old 5-planet setup with a single automated mining asteroid progressing deeper into 5 industrial zones: Outer Surface Pads (reusing `aegis_prime.jpg` for Map 1-1), Breakroom & Utility Decks, Smelting Tunnels, Cryo-Coolant Shafts, and the Temporal Core / Paradox Hive.
+2. **Cast & Tone (Retire Vex and Warlord Krag):**
+   - Retired Commander Vex and Warlord Krag. The story centers strictly on the exhausted blue-collar **Mechanic** (locked safely in the workshop, feeding napkin sketches over intercom) and the polite, hyper-literal **Station AI** (the player) fighting dumb, silly, over-mutated **Space Termites**.
+   - No megacorporation satire, no talking alien warlords, no pocket stasis-clamp (the starting time device is the **Stasis Lunchbox**).
+3. **Fabricator Build-Time Lore:**
+   - Standard/Hard print towers immediately via the lunchbox-wired main core; Nightmare takes ~3s per build/upgrade because the overheated printer is running flat out.
+4. **Enemy Expansion & Silly Retheme:**
+   - Re-theme the existing 10 enemies into silly/gritty industrial Space Termites with new sprites in a dedicated art pass, and expand the late-game roster so late waves stop spamming Colossus (adding a time-skipping termite that jumps forward/back/forward, 1–2 extra Carrier variants, and other temporal termite mutations).
+   - Full story bible saved in `docs/STORY_BIBLE.md`.
