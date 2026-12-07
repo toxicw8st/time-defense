@@ -70,10 +70,21 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
 3. **Fabricator Build-Time Lore:**
    - Standard/Hard print towers immediately via the lunchbox-wired main core; Nightmare takes ~3s per build/upgrade because the overheated printer is running flat out.
 4. **Enemy Expansion & Silly Retheme:**
-   - Re-theme the existing 10 enemies into silly/gritty industrial Space Termites with remade sprites where needed to fit Rock 42, and add all 6 locked new late-game Space Termites: **Stutter-Hopper** (forward/back/forward time-skipper), **Thermos Hauler** (Carrier #2 with Time Echo), **Scrap-Barge Queen** (Carrier #3 late-game boss), **Rust-Belcher** (rare tower-aging debuffer), **Rewind-Beetle** (self-rewinding tank), and **Freezer-Moth** (rare tower-freezing pest).
-   - **Tower-disruptor guardrail:** Keep tower-affecting enemies rare (only Rust-Belcher and Freezer-Moth, never spammed) so defenses stay fun and responsive.
-5. **Canonical Cast & Personality (Locked 2026-12-07):**
+   - Keep basic early termites (e.g. Crawler) **smaller and simpler** visually so late-game mutated pests stand out sharply.
+   - Re-theme the existing 10 enemies into industrial Space Termites (prioritizing remakes of `blitzer`, `conduit`, `rusher`, and `colossus` first) and add all 6 locked new late-game Space Termites:
+     - **Stutter-Hopper:** forward / blink ahead / glitch backward / lurch forward time-skipper.
+     - **Thermos Hauler (Carrier #2):** pops pests and spawns a delayed half-HP Time Echo.
+     - **Scrap-Barge Queen (Carrier #3):** late-game Colossus alternative dropping mini-squads every 25% HP lost.
+     - **Rust-Belcher (revised 2026-12-07):** late-wave support/hazard pest that **explodes into a rust cloud on death, granting nearby termites temporary damage resistance**.
+     - **Rewind-Beetle:** self-rewinding tank that undoes its own last 2 seconds unless slowed, frozen, or burst down.
+     - **Freezer-Moth:** rare tower-freezing frosty pest.
+   - **Tower-disruptor guardrail:** Keep tower-affecting enemies rare (never spammed) so defenses stay fun and responsive.
+5. **Wave 40 Final Boss — The Megala-Moth (5-Hit-Zone Boss, Locked 2026-12-07):**
+   - Giant campaign-climax boss on Wave 40 with **5 independent destructible hit zones** (2 Front Wings, 2 Rear Wings, and 1 heavy armored Central Body with the highest HP and defenses).
+   - Designed specifically to reward `First` / `Last` / `Strongest` tower targeting: **`First`** hits the leading front wings, **`Last`** hits the trailing back wings, and **`Strongest`** focuses the armored central body.
+   - Destroying wings visibly strips them and **slows the Megala-Moth down**, giving players a tactical choice between clipping wings first for control or focusing the high-HP center body directly.
+6. **Canonical Cast & Personality (Locked 2026-12-07):**
    - **Mechanic:** **Earl** — clumsy and unsure of himself, then overly proud when a wild tower works, and immediately embarrassed when things break or mutate because H.E.L.P.E.R. actually built the crazy physics behind his napkin doodle.
-   - **Station AI (Player):** **H.E.L.P.E.R.**
+   - **Station AI (Player):** **H.E.L.P.E.R.** — **dry, clipped, straightforward older-AI log style** (clinical, deadpan, matter-of-fact; no bubbly exclamation marks or forced quips).
    - **Asteroid:** **Rock 42**
    - Full story bible saved in `docs/STORY_BIBLE.md`.

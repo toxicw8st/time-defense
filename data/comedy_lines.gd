@@ -77,11 +77,11 @@ const ENEMY_FLAVOR: Dictionary = {
 
 # --- Asteroid Sector Maintenance Logs (Rock 42 Zones 1-5) ---
 const LEVEL_LORE: Dictionary = {
-	1: "Maintenance Log 1: Outer Surface Pads. Standard mining termites chewed past the airlock. Earl wants to hit them with a wrench; safety doors remain bolted.",
-	2: "Maintenance Log 2: Breakroom & Utility Decks. The bugs found Earl's Stasis Lunchbox. They move faster down the hallway drafts, and the tuna melt is missing.",
-	3: "Maintenance Log 3: Cryo-Coolant Shafts. Sub-zero air clears every optical sensor (+8% tower range). Earl says it is freezing in here; I turned the workshop heater down to save watts.",
-	4: "Maintenance Log 4: Smelting Tunnels. Termites ate slag lining (+8% HP), so I freed up $40 from the petty-cash hopper. Keep them off the central main core.",
-	5: "Maintenance Log 5: The Paradox Core. Ambient lunchbox runoff gave these bugs centuries of evolution since breakfast (+15% HP, +10% salvage). Time to clean the basement.",
+	1: "LOG 01 // OUTER SURFACE. Termites breached outer airlock. Mechanic Earl requested wrench access. Safety door remains locked.",
+	2: "LOG 02 // UTILITY DECKS. Pests entered breakroom and consumed Stasis Lunchbox. Hallway speed elevated. Tuna melt missing.",
+	3: "LOG 03 // CRYO-COOLANT. Sub-zero air improves optical range (+8%). Workshop heater reduced to conserve turret power.",
+	4: "LOG 04 // SMELTING TUNNELS. Pests ingested furnace slag (+8% HP). Petty-cash hopper opened (+$40). Defend central core.",
+	5: "LOG 05 // PARADOX CORE. Ambient lunchbox runoff accelerated hive evolution (+15% HP, +10% salvage). Purge lower shaft.",
 }
 
 # --- Meta-Research Workshop Notes ---
@@ -96,98 +96,98 @@ const RESEARCH_FLAVOR: Dictionary = {
 # --- Reactive 2-Voice Intercom Banter Pools (Earl + H.E.L.P.E.R.) ---
 const BANTER: Dictionary = {
 	"rewind": [
-		{"speaker": "helper", "text": "Temporal Rewind complete. Termites relocated backward in space and minor confusion."},
+		{"speaker": "helper", "text": "Temporal rewind executed. Pests displaced backward along corridor."},
 		{"speaker": "earl", "text": "Hah! Sent 'em right back down the hall. Yeah, I basically invented that. Don't ask me how."},
 		{"speaker": "earl", "text": "Wait, did my coffee just un-drink itself? Helper, dial the lunchbox back a hair."},
 	],
 	"pause": [
-		{"speaker": "helper", "text": "Time Freeze engaged. If the lunchbox can pause mold, it can pause forty armored bugs."},
+		{"speaker": "helper", "text": "Stasis field active. Mold inhibition logic scaled to corridor pests."},
 		{"speaker": "earl", "text": "Freeze 'em solid! See? Keeping that busted lunchbox was pure genius. Told ya."},
-		{"speaker": "helper", "text": "Stasis active. Turrets keep firing because I politely instructed physics to wait its turn."},
+		{"speaker": "helper", "text": "Local time halted. Turret hardware excluded from pause."},
 	],
 	"haste": [
-		{"speaker": "helper", "text": "Overclock active. Fabricator heat is now technically outside recommended human comfort levels."},
+		{"speaker": "helper", "text": "Overclock active. Fabricator temperature exceeds human comfort limits."},
 		{"speaker": "earl", "text": "Oh yeah, listen to those guns hum! That's the old Earl magic right there."},
-		{"speaker": "helper", "text": "Attack speed boosted. Would you like a fresh pot of coffee, Earl?"},
+		{"speaker": "helper", "text": "Attack speed increased. Coffee pot status: lukewarm."},
 	],
 	"ability_upgrade": [
-		{"speaker": "helper", "text": "Lunchbox core upgraded. Safety margins reduced to exciting levels."},
+		{"speaker": "helper", "text": "Lunchbox core upgraded. Safety margin reduced by 42%."},
 		{"speaker": "earl", "text": "Uh, that hum got way louder. Is it supposed to smell like toasted tuna?"},
 	],
 	"rift_surge": [
-		{"speaker": "helper", "text": "Alert: Deep-tunnel termites absorbed ambient core runoff. Logging this as a minor efficiency dip."},
+		{"speaker": "helper", "text": "Notice: lower-shaft termites absorbed ambient core runoff. Logging minor efficiency dip."},
 		{"speaker": "earl", "text": "Okay look, in my defense, I did NOT tell you to wire my lunchbox into the whole building!"},
-		{"speaker": "helper", "text": "Mutation tier increased. Correction: your tuna melt remains fresh inside the lower hive."},
+		{"speaker": "helper", "text": "Mutation tier increased. Note: tuna melt remains preserved inside lower hive."},
 		{"speaker": "earl", "text": "Wait, they're getting tougher AND faster? Uh... maybe don't mention my name on the safety report."},
 	],
 	"citadel_s1": [
 		{"speaker": "earl", "text": "Whoa, the main building had pop-up guns?! Yeah, I totally remembered those were there."},
-		{"speaker": "helper", "text": "Main Core Defense Turret online. Workshop blast door remains securely bolted for your safety."},
+		{"speaker": "helper", "text": "Main Core defense turret online. Workshop blast door remains locked."},
 	],
 	"citadel_s2": [
-		{"speaker": "helper", "text": "Main Core upgraded. I tripled the lunchbox coil's output to cover the hallway."},
+		{"speaker": "helper", "text": "Main Core upgraded. Lunchbox coil output increased by 300%."},
 		{"speaker": "earl", "text": "Hey, the lights just flickered and my wrench floated! That's... probably fine, right?"},
 	],
 	"citadel_s3": [
-		{"speaker": "helper", "text": "Maximum Core Overdrive online. Did you see what that did to its atoms? Let us make three more."},
+		{"speaker": "helper", "text": "Core overdrive maximum. Atomic disassembly confirmed. Recommending three additional units."},
 		{"speaker": "earl", "text": "Helper, buddy, please do not erase Rock 42 from history just to get a 100% pest-free rating!"},
 	],
 	"surge": [
-		{"speaker": "helper", "text": "Core pressure spike. Good news: nothing exploded. Bad news: turrets are slightly sluggish."},
+		{"speaker": "helper", "text": "Core pressure spike logged. Hull intact. Turret cycle rate reduced."},
 		{"speaker": "earl", "text": "Whoops, that might've been the wire I bumped. Hit a time power to vent the pressure!"},
 	],
 	"combine": [
 		{"speaker": "earl", "text": "Boom! Look at that thing! I drew two circles and an arrow on a napkin and look what I built!"},
-		{"speaker": "helper", "text": "Blueprint fusion complete. I interpreted Earl's coffee stain as an extra cooling coil."},
+		{"speaker": "helper", "text": "Blueprint fusion complete. Coffee stain interpreted as secondary cooling coil."},
 		{"speaker": "earl", "text": "Yeah, I knew bolting those together would work. Pure blue-collar engineering. You're welcome."},
-		{"speaker": "helper", "text": "Hybrid turret online. I scaled Earl's rough sketch by 4,200% for optimal hallway clearance."},
+		{"speaker": "helper", "text": "Hybrid turret online. Napkin diagram scaled by 4,200%."},
 	],
 	"apex_t4": [
-		{"speaker": "helper", "text": "Tier-4 upgrade online. Please wear welding goggles while viewing the security monitor."},
+		{"speaker": "helper", "text": "Tier-4 upgrade complete. Eye protection advised when viewing corridor monitor."},
 		{"speaker": "earl", "text": "Ooh, look how shiny that got! Honestly, I'm kind of a natural at this."},
 	],
 	"apex_t5": [
-		{"speaker": "helper", "text": "Apex Tier-5 online. Warranty voided before the printer even finished cooling."},
+		{"speaker": "helper", "text": "Tier-5 Apex online. Equipment warranty void prior to fabrication."},
 		{"speaker": "earl", "text": "Hahaha, YES! Look at that monster! ...Wait, is it humming through the floor? Don't touch it."},
 	],
 	"hive_charge": [
-		{"speaker": "helper", "text": "Charging core purge beam. Please avoid staring directly into the mining shaft."},
+		{"speaker": "helper", "text": "Core purge beam charging. Direct visual observation not advised."},
 		{"speaker": "earl", "text": "Uh, Helper? That beam is way bigger than what I sketched. Are we sure the rock holds?"},
 	],
 	"hive_fire": [
-		{"speaker": "helper", "text": "Direct hit on the nest. Structural integrity downgraded to crispy."},
+		{"speaker": "helper", "text": "Nest struck. Structural status updated to charred."},
 		{"speaker": "earl", "text": "NAILED IT! First try! Okay, maybe third try, who's counting."},
 	],
 	"boss_wave": [
 		{"speaker": "earl", "text": "Uh-oh, huge bug coming down the belt! Stack Piercing guns, Slow bubbles, and hit Time Freeze!"},
-		{"speaker": "helper", "text": "Oversized pest detected. Recommending heavy slugs and zero hesitation."},
+		{"speaker": "helper", "text": "Oversized pest in shaft. Heavy piercing rounds recommended."},
 	],
 	"cloak_wave": [
 		{"speaker": "earl", "text": "Wait, why is the camera glitching? Those bugs ate a stasis spring! Upgrade Range to Lv 2!"},
-		{"speaker": "helper", "text": "Cloaked termites detected. Lasers, Chrono Slow, Railguns, or Range Lv 2 optics will spot them."},
+		{"speaker": "helper", "text": "Cloaked pests detected. Use Lasers, Chrono Slow, Railguns, or Range Lv 2 optics."},
 	],
 	"exam_wave": [
-		{"speaker": "helper", "text": "Dense termite surge ahead. Please verify your splash coverage is ready."},
+		{"speaker": "helper", "text": "High-density pest surge inbound. Verify splash coverage."},
 		{"speaker": "earl", "text": "Big crowd coming! Don't panic. Well, I'm panicking a little, you stay calm."},
 	],
 	"close_call": [
 		{"speaker": "earl", "text": "Whew! That bug almost chewed right through the breakroom door. Totally had it under control."},
-		{"speaker": "helper", "text": "Pest neutralized two meters from the workshop door. Your mop bucket remains intact."},
+		{"speaker": "helper", "text": "Pest neutralized two meters from workshop door. Mop bucket undamaged."},
 	],
 	"leak": [
-		{"speaker": "helper", "text": "Alert: a termite entered the main building. On a brighter note, your shift ends in 14 years!"},
+		{"speaker": "helper", "text": "Perimeter breach. One pest in main corridor. Shift remaining: 14 years."},
 		{"speaker": "earl", "text": "Hey! One got past! Look, I didn't wire the aiming math, tighten up that choke point!"},
 	],
 	"sell": [
-		{"speaker": "helper", "text": "Turret scrapped for parts. Do not worry, Earl, I saved your napkin sketch."},
+		{"speaker": "helper", "text": "Turret recycled. 75% scrap recovered. Napkin diagram archived."},
 		{"speaker": "earl", "text": "Okay yeah, maybe that spot wasn't my best idea. Scrap it and put something louder there."},
 	],
 	"refinery": [
-		{"speaker": "helper", "text": "Ore Refinery online. It prints salvage cash during active waves only."},
+		{"speaker": "helper", "text": "Ore Refinery online. Salvage output active during combat waves only."},
 		{"speaker": "earl", "text": "Nice, passive ore cash! Upgrade Refinery Tech in the right panel once you've got spare change."},
 	],
 	"refinery_tech": [
-		{"speaker": "helper", "text": "Refinery Tech upgraded. Technically counts as compound interest."},
+		{"speaker": "helper", "text": "Refinery Tech upgraded. Output logged as compound interest."},
 		{"speaker": "earl", "text": "Now we're talking! Look at that salvage roll in. Told you I was good with budgets."},
 	],
 }
@@ -237,7 +237,7 @@ static func get_end_of_run_review(outcome: String, m: Object) -> Dictionary:
 		if c_stage >= 3:
 			return {
 				"badge": "100% PEST-FREE TIMELINE",
-				"note": "H.E.L.P.E.R.: Main Core reached max overdrive. Earl: 'Great, now can you unlock the workshop door?'",
+				"note": "H.E.L.P.E.R.: Core overdrive maximum. Sector cleared. Workshop door remains locked.",
 			}
 		if m.lives >= Balance.PLAYER_STARTING_LIVES:
 			return {
@@ -251,7 +251,7 @@ static func get_end_of_run_review(outcome: String, m: Object) -> Dictionary:
 	if m.wave_number >= 60:
 		return {
 			"badge": "LEGENDARY OVERTIME (WAVE %d)" % m.wave_number,
-			"note": "H.E.L.P.E.R.: Wave %d reached. Even the emergency coffee pot ran dry." % m.wave_number,
+			"note": "H.E.L.P.E.R.: Wave %d logged. Emergency coffee reserve depleted." % m.wave_number,
 		}
 	if c_stage >= 3:
 		return {
@@ -271,7 +271,7 @@ static func get_end_of_run_review(outcome: String, m: Object) -> Dictionary:
 	if (rew + pau + has) >= 8:
 		return {
 			"badge": "CERTIFIED LUNCHBOX PHYSICIST",
-			"note": "H.E.L.P.E.R.: %d time powers used. The breakroom clock is now spinning sideways." % (rew + pau + has),
+			"note": "H.E.L.P.E.R.: %d time powers logged. Breakroom wall clock no longer linear." % (rew + pau + has),
 		}
 	return {
 		"badge": "MINOR WORKPLACE SETBACK (WAVE %d)" % m.wave_number,

@@ -18,7 +18,7 @@ Humanity automated the asteroid belt years ago. The campaign moves deeper into *
 
 ## Characters
 - **Earl (The Mechanic, NPC, "Ideas Guy"):** Sole human on Rock 42 because of an outdated safety rule requiring one human for "common sense and the human touch." Clumsy, tired, drinks lukewarm coffee, and unsure of himself at first—then gets **overly proud** whenever he gets something right or "invents" a wild hybrid tower, and **immediately embarrassed** when things break or mutate because he was never actually sure how it worked (H.E.L.P.E.R. really built the whole thing from his grease-stained napkin doodle). When the termite alarm trips, H.E.L.P.E.R.'s Human Safety Protocol politely bolts him inside the fortified workshop, so he yells half-baked advice over the intercom and slides sketches under the scanner.
-- **H.E.L.P.E.R. (The Station AI, The Player):** Polite, upbeat, hyper-literal, and completely lacking restraint, with access to heavy industrial fabricators. Views Rock 42 through top-down security feeds and blueprint grids. Takes every casual suggestion from Earl and scales it up 4,200%.
+- **H.E.L.P.E.R. (The Station AI, The Player):** Dry, clipped, straightforward older-AI mainframe voice. Clinical, literal, and matter-of-fact (no bubbly exclamation marks or forced jokes). Views Rock 42 through top-down security feeds and blueprint grids, and scales Earl's casual suggestions up 4,200% without comment.
 
 ## Core Story Elements
 - **The Stasis Lunchbox:** A cheap breakroom appliance meant to halt mold and keep coffee hot and a tuna melt fresh. When termites eat it and the Mechanic scans the mangled coil, the AI extrapolates full time-stop, overclock, rewind, and aging-ray physics.
@@ -38,14 +38,16 @@ Humanity automated the asteroid belt years ago. The campaign moves deeper into *
 ## Special Easter Egg: "Cold Lunch" Achievement
 Beat a run using only conventional towers (Blaster, Mortar, Laser, Annihilator, Relay, Refinery) with zero time towers and zero active time abilities. Unlocks a hidden scene where the Mechanic praises the AI for keeping things normal, and the AI casually reveals the bugs mutated anyway because it wired the lunchbox coil into the main core (and vented leftovers into the waste chute).
 
-## Locked Roster Additions (6 New Silly Temporal & Carrier Space Termites)
+## Locked Roster Additions (6 New Space Termites + Wave 40 Megala-Moth Boss)
+- *Visual note:* Basic early pests (like the Crawler) stay smaller and simpler so late-wave mutated pests stand out cleanly.
 - **Stutter-Hopper:** Time-skipper that scurries forward, hiccups ahead, glitches backward a step, then lurches forward again.
 - **Thermos Hauler (Carrier #2):** Spawns Stutter-Hoppers/Flicker-Mites and leaves a delayed half-HP Time Echo.
 - **Scrap-Barge Queen (Carrier #3):** Late-game Colossus alternative dropping mini-squads every 25% HP lost.
-- **Rust-Belcher:** Rare tower-debuffer #1—spits chronal rust slowing 1 nearby tower briefly.
+- **Rust-Belcher:** Later-wave pest that **explodes into a rust cloud on death, granting nearby pests temporary damage resistance**.
 - **Rewind-Beetle:** Late-game Colossus alternative that rewinds its own last 2 seconds of damage unless slowed, frozen, or burst down.
-- **Freezer-Moth:** Rare tower-debuffer #2—fragile frosty pest that briefly pauses 1 nearby tower when hit.
-- *Guardrail:* Keep tower-affecting pests rare (just Rust-Belcher and Freezer-Moth) so players never feel locked out of their own towers.
+- **Freezer-Moth:** Rare tower-freezing frosty pest (briefly pauses 1 nearby tower when hit).
+- **Wave 40 Final Boss — Megala-Moth:** Giant 5-hit-zone boss (2 Front Wings, 2 Rear Wings, 1 heavy armored Central Body). Built to reward `First` (front wings), `Last` (rear wings), and `Strongest` (central body) targeting. Destroying wings slows it down.
+- *Guardrail:* Keep tower-affecting pests rare so players never feel locked out of their own towers.
 
 ## Open Details (Still TBD)
 - Player AI voice: strictly dry logs/one-liners vs. occasional 2-choice replies after major waves.
