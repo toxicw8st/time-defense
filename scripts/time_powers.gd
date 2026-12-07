@@ -194,11 +194,14 @@ func activate_power(power_name: String) -> bool:
 				for e in map_ref.get_active_enemies():
 					if not is_instance_valid(e) or not e.is_alive():
 						continue
-					var old_pos: Vector2 = e.position
-					e.distance_along_path = maxf(4.0, e.distance_along_path - push_px)
-					e._sync_transform_to_path()
-					if map_ref.has_method("spawn_rewind_trail"):
-						map_ref.spawn_rewind_trail(old_pos, e.position)
+					if e.enemy_type != "megala_moth_wing":
+						var old_pos: Vector2 = e.position
+						e.distance_along_path = maxf(4.0, e.distance_along_path - push_px)
+						e._sync_transform_to_path()
+						if e.enemy_type == "megala_moth":
+							e.sync_boss_wings()
+						if map_ref.has_method("spawn_rewind_trail"):
+							map_ref.spawn_rewind_trail(old_pos, e.position)
 					if strip_buffs:
 						e.suppress_regen(6.0)
 						if e.is_cloaked_type:

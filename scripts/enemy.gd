@@ -88,6 +88,13 @@ var _rewind_sample_accum: float = 0.0
 var _rewind_hp_history: Array[float] = [] # ~2.0s HP ring buffer (8 samples at 0.25s)
 var _drop_pods_triggered: int = 0 # Scrap-Barge Queen: drops at 75%, 50%, 25% HP
 
+# Phase 5C: Wave 40 Megala-Moth 5-hit-zone boss linkage
+var boss_wings: Array = [] # On megala_moth body: up to 4 linked wing EnemyUnits
+var boss_parent_ref: WeakRef = null # On megala_moth_wing: WeakRef to parent body
+var wing_slot: int = -1 # 0=Front-Left, 1=Front-Right, 2=Rear-Left, 3=Rear-Right
+var wing_path_offset: float = 0.0
+var wing_lateral_offset: float = 0.0
+
 # v3.3.1 High-FPS Sprite2D child & dirty-only redraw tracking
 var _body_sprite: Sprite2D = null
 var _body_base_scale: Vector2 = Vector2.ONE
@@ -176,6 +183,11 @@ func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node
 	_rewind_sample_accum = 0.0
 	_rewind_hp_history.clear()
 	_drop_pods_triggered = 0
+	boss_wings.clear()
+	boss_parent_ref = null
+	wing_slot = -1
+	wing_path_offset = 0.0
+	wing_lateral_offset = 0.0
 	_last_draw_sig = -1
 	_fx_redraw_accum = 0.0
 	_setup_body_sprite()
@@ -228,6 +240,12 @@ func _setup_body_sprite() -> void:
 		"scrap_barge_queen":
 			_body_target_max = 92.0
 			z_index = 9
+		"megala_moth_wing":
+			_body_target_max = 52.0
+			z_index = 11
+		"megala_moth":
+			_body_target_max = 128.0
+			z_index = 12
 		"brute":
 			_body_target_max = 56.0
 			z_index = 7
@@ -377,19 +395,69 @@ func suppress_regen(duration: float = 2.5) -> void:
 func apply_stun(duration: float) -> void:
 	if is_dead_or_leaked or duration <= 0.0:
 		return
-	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
+	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth")
 	var eff_dur: float = duration * (0.45 if is_boss else 1.0) * rift_stun_resist_mult
 	stun_remaining = maxf(stun_remaining, eff_dur)
 	queue_redraw()
 
 
 func apply_vortex_pull(px_amount: float) -> void:
-	if is_dead_or_leaked or px_amount <= 0.0 or path_curve == null:
+	if is_dead_or_leaked or px_amount <= 0.0 or path_curve == null or enemy_type == "megala_moth_wing":
 		return
-	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
+	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth")
 	var eff_px: float = px_amount * (0.35 if is_boss else 1.0)
 	distance_along_path = maxf(0.0, distance_along_path - eff_px)
 	_sync_transform_to_path()
+	if enemy_type == "megala_moth":
+		sync_boss_wings()
+
+
+func get_intact_wing_count() -> int:
+	var alive_w: int = 0
+	for w in boss_wings:
+		if is_instance_valid(w) and w.is_alive():
+			alive_w += 1
+	return alive_w
+
+
+func get_boss_wing_speed_mult() -> float:
+	if enemy_type != "megala_moth":
+		return 1.0
+	var per_w: float = float(Balance.ENEMIES["megala_moth"].get("wing_speed_bonus_per_wing", 0.15))
+	return clampf(0.40 + float(get_intact_wing_count()) * per_w, 0.40, 1.0)
+
+
+func get_boss_wing_dr_pct() -> float:
+	if enemy_type != "megala_moth":
+		return 0.0
+	var per_dr: float = float(Balance.ENEMIES["megala_moth"].get("wing_dr_bonus_per_wing", 0.10))
+	return clampf(float(get_intact_wing_count()) * per_dr, 0.0, 0.50)
+
+
+func sync_boss_wings() -> void:
+	if enemy_type != "megala_moth":
+		return
+	var fwd: Vector2 = last_tangent if last_tangent.length_squared() > 0.001 else Vector2.RIGHT
+	var side := Vector2(-fwd.y, fwd.x)
+	for w in boss_wings:
+		if not is_instance_valid(w) or not w.is_alive():
+			continue
+		w.last_tangent = fwd
+		w.distance_along_path = distance_along_path + w.wing_path_offset
+		w.position = position + fwd * w.wing_path_offset + side * w.wing_lateral_offset
+
+
+func destroy_all_boss_wings(spawn_fx: bool = true) -> void:
+	for w in boss_wings:
+		if is_instance_valid(w) and not w.is_dead_or_leaked:
+			w.hp = 0.0
+			w.is_dead_or_leaked = true
+			if spawn_fx and map_ref != null and map_ref.has_method("spawn_death_burst"):
+				map_ref.spawn_death_burst(w.position, "megala_moth_wing")
+			w.queue_free()
+	boss_wings.clear()
+	if map_ref != null:
+		map_ref._enemies_cache_dirty = true
 
 
 func mark_slag_nova(nova_dmg: float, source_tower: Node = null) -> void:
@@ -434,10 +502,18 @@ func is_shielded_by_conduit() -> bool:
 
 
 func get_current_move_speed() -> float:
+	if enemy_type == "megala_moth_wing":
+		if boss_parent_ref != null:
+			var p = boss_parent_ref.get_ref()
+			if p != null and is_instance_valid(p) and p.is_alive():
+				return float(p.get_current_move_speed())
+		return 0.0
 	if GameState.is_enemies_frozen or stun_remaining > 0.0:
 		return 0.0
 	var slow_mult: float = (1.0 - slow_pct) if slow_remaining > 0.0 else 1.0
 	var raw_spd: float = base_speed * speed_multiplier_at_spawn
+	if enemy_type == "megala_moth":
+		raw_spd *= get_boss_wing_speed_mult()
 	# Hard absolute Endless speed ceiling so even maxed Nightmare Verdant-9 Blitzers never rush the map in 0.5s!
 	if rift_mutation_tier > 0:
 		raw_spd = minf(raw_spd, Balance.MAX_ENDLESS_ENEMY_SPEED_PX)
@@ -451,7 +527,7 @@ func apply_time_hit(raw_slow_pct: float, slow_dur: float, raw_decay_flat: float,
 	if raw_decay_flat > 0.0:
 		suppress_regen(2.8)
 	# Bosses (Juggernaut & Colossus), Mutated aliens, and Rift-Surged sprinters resist slows!
-	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
+	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth")
 	var slow_resist: float = 1.0
 	if is_boss:
 		slow_resist *= 0.5
@@ -489,7 +565,7 @@ func apply_bubble_aura(raw_slow_pct: float, slow_linger: float, raw_decay_flat: 
 	reveal_cloak(4.5)
 	if raw_decay_flat > 0.0:
 		suppress_regen(2.2)
-	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
+	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth")
 	var slow_resist: float = 1.0
 	if is_boss:
 		slow_resist *= 0.5
@@ -631,7 +707,9 @@ func apply_time_decay_tick(raw_flat_dmg: float) -> float:
 			if dsrc != null and is_instance_valid(dsrc) and dsrc.has_method("get_aura_bounty_bonus"):
 				last_killer_bounty_bonus = maxf(last_killer_bounty_bonus, float(dsrc.get_aura_bounty_bonus()))
 		if SfxManager != null:
-			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus") else "kill")
+			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth") else "kill")
+		if enemy_type == "megala_moth":
+			destroy_all_boss_wings(true)
 		died.emit(self)
 		queue_free()
 	else:
@@ -660,6 +738,12 @@ func advance_along_path(delta: float) -> void:
 	step_status_effects(delta)
 	if is_dead_or_leaked or GameState.is_enemies_frozen:
 		return
+	if enemy_type == "megala_moth_wing":
+		# Linked wings track their parent Megala-Moth body directly via sync_boss_wings()
+		if boss_parent_ref == null or boss_parent_ref.get_ref() == null or not is_instance_valid(boss_parent_ref.get_ref()) or not boss_parent_ref.get_ref().is_alive():
+			is_dead_or_leaked = true
+			queue_free()
+		return
 	var eff_speed: float = get_current_move_speed()
 	if eff_speed <= 0.0:
 		return
@@ -686,11 +770,15 @@ func advance_along_path(delta: float) -> void:
 	if distance_along_path >= path_length:
 		distance_along_path = path_length
 		_sync_transform_to_path()
+		if enemy_type == "megala_moth":
+			destroy_all_boss_wings(false)
 		is_dead_or_leaked = true
 		leaked.emit(self)
 		queue_free()
 		return
 	_sync_transform_to_path()
+	if enemy_type == "megala_moth":
+		sync_boss_wings()
 
 
 func _process(delta: float) -> void:
@@ -794,7 +882,7 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 	# Relay Aura combat bonuses (Armor Penetration, Boss Damage, Laser Echo)
 	if armor_pen_pct > 0.0 and armour_tags.has("Armored"):
 		dmg *= (1.0 + armor_pen_pct)
-	if boss_bonus_pct > 0.0 and (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier"):
+	if boss_bonus_pct > 0.0 and (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier" or enemy_type == "megala_moth" or enemy_type == "scrap_barge_queen" or enemy_type == "rewind_beetle"):
 		dmg *= (1.0 + boss_bonus_pct)
 	if laser_echo_pct > 0.0:
 		var echo_mult: float = Balance.get_damage_multiplier("Laser", armour_tags)
@@ -837,6 +925,11 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 			if armor_shred_stacks > 0:
 				rust_dr = maxf(0.0, rust_dr - 0.05 * float(armor_shred_stacks))
 			dmg *= (1.0 - clampf(rust_dr, 0.0, 0.45))
+	# Phase 5C: Megala-Moth intact wing armor boost (+10% Central Body DR per intact wing, up to 40% -> 0% when all wings clipped!)
+	if enemy_type == "megala_moth":
+		var wing_dr: float = get_boss_wing_dr_pct()
+		if wing_dr > 0.001:
+			dmg *= (1.0 - wing_dr)
 	if GameState.is_enemies_frozen:
 		var brittle_bonus: float = GameState.get_freeze_brittle_bonus()
 		if brittle_bonus > 0.0:
@@ -874,7 +967,9 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		if source_tower != null and is_instance_valid(source_tower) and source_tower.has_method("get_aura_bounty_bonus"):
 			last_killer_bounty_bonus = maxf(last_killer_bounty_bonus, float(source_tower.get_aura_bounty_bonus()))
 		if SfxManager != null:
-			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier") else "kill")
+			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier" or enemy_type == "megala_moth" or enemy_type == "megala_moth_wing" or enemy_type == "scrap_barge_queen") else "kill")
+		if enemy_type == "megala_moth":
+			destroy_all_boss_wings(true)
 		died.emit(self)
 		queue_free()
 	else:
@@ -904,6 +999,8 @@ func get_visual_radius() -> float:
 		"thermos_hauler": return 19.5
 		"rewind_beetle": return 22.0
 		"scrap_barge_queen": return 26.5
+		"megala_moth_wing": return 16.0
+		"megala_moth": return 34.0
 	return 9.5
 
 
@@ -968,6 +1065,12 @@ func _draw() -> void:
 		"scrap_barge_queen":
 			radius = 26.5
 			fill_color = Color(0.76, 0.44, 0.22)
+		"megala_moth_wing":
+			radius = 16.0
+			fill_color = Color(0.28, 0.94, 0.98) if wing_slot < 2 else Color(1.0, 0.72, 0.24)
+		"megala_moth":
+			radius = 34.0
+			fill_color = Color(0.86, 0.20, 0.34)
 
 	var ang: float = last_tangent.angle()
 	var fwd: Vector2 = last_tangent.normalized()
@@ -1274,6 +1377,49 @@ func _draw() -> void:
 					draw_arc(pod_c, 4.4, 0.0, TAU, 10, Color(0.18, 0.14, 0.10), 1.4)
 				draw_line(fwd * 15.0 + side * 8.0, fwd * 26.0 + side * 4.0, Color(0.88, 0.84, 0.74), 3.4)
 				draw_line(fwd * 15.0 - side * 8.0, fwd * 26.0 - side * 4.0, Color(0.88, 0.84, 0.74), 3.4)
+
+			"megala_moth_wing":
+				# Sweeping iridescent industrial moth wing anchored visually to the Megala-Moth central thorax!
+				var is_front: bool = (wing_slot < 2)
+				var is_left: bool = (wing_slot == 0 or wing_slot == 2)
+				var sgn: float = -1.0 if is_left else 1.0
+				var flap_w: float = 1.0 + 0.14 * sin(anim_time * (9.5 if is_front else 8.2) + float(wing_slot) * 0.4)
+				var anchor_local := Vector2(-wing_path_offset * 0.72, -wing_lateral_offset * 0.72)
+				var tip_a := Vector2(18.0 if is_front else 10.0, sgn * 16.0 * flap_w)
+				var tip_b := Vector2(-14.0 if is_front else -18.0, sgn * 13.0 * flap_w)
+				var tip_c := Vector2(-18.0 if is_front else -20.0, sgn * 2.0)
+				_draw_poly_oriented([anchor_local, tip_a, tip_b, tip_c], ang, Color(fill_color.r, fill_color.g, fill_color.b, 0.36))
+				var inner_pts := [anchor_local * 0.65, tip_a * 0.78, tip_b * 0.78, Vector2(0.0, 0.0)]
+				_draw_poly_oriented(inner_pts, ang, Color(fill_color.r, fill_color.g, fill_color.b, 0.72))
+				# Riveted wing strut & glowing chronal eyespot
+				draw_line(anchor_local.rotated(ang), tip_a.rotated(ang), Color(0.88, 0.94, 0.98, 0.92), 2.4)
+				draw_circle(Vector2.ZERO, 5.5, Color(1.0, 0.92, 0.42, 0.92))
+				draw_circle(Vector2.ZERO, 2.6, Color.WHITE)
+
+			"megala_moth":
+				# Wave 40 Campaign Final Boss — Armored Industrial Megala-Moth Thorax + Wing Shield Pips!
+				var intact_w: int = get_intact_wing_count()
+				var m_hull := [
+					Vector2(30.0, -9.0), Vector2(30.0, 9.0), Vector2(12.0, 20.0),
+					Vector2(-18.0, 17.0), Vector2(-34.0, 0.0), Vector2(-18.0, -17.0), Vector2(12.0, -20.0)
+				]
+				_draw_poly_oriented(m_hull, ang, Color(0.26, 0.16, 0.22))
+				var m_plate := [
+					Vector2(22.0, -6.5), Vector2(22.0, 6.5), Vector2(7.0, 14.5),
+					Vector2(-16.0, 12.5), Vector2(-24.0, 0.0), Vector2(-16.0, -12.5), Vector2(7.0, -14.5)
+				]
+				_draw_poly_oriented(m_plate, ang, Color(0.76, 0.64, 0.36))
+				draw_circle(fwd * 4.0, 11.5, fill_color)
+				draw_circle(fwd * 4.0, 5.8 + 1.4 * sin(anim_time * 8.0), Color(0.45, 0.98, 1.0))
+				draw_circle(fwd * 4.0, 2.8, Color.WHITE)
+				# Heavy curved mandibles & glowing antennae
+				for h_s in [-1.0, 1.0]:
+					draw_line(fwd * 24.0 + side * (8.0 * h_s), fwd * 36.0 + side * (4.0 * h_s), Color(0.98, 0.86, 0.42), 3.8)
+					draw_line(fwd * 26.0 + side * (4.0 * h_s), fwd * 39.0 + side * (14.0 * h_s), Color(0.42, 0.96, 1.0), 2.0)
+				# Wing-boosted armor shield ring (4 glowing arcs -> fades as each wing is destroyed!)
+				for wi in range(intact_w):
+					var wa: float = anim_time * 2.2 + float(wi) * (TAU / 4.0)
+					draw_arc(Vector2.ZERO, 33.0, wa, wa + 1.15, 14, Color(0.45, 0.98, 1.0, 0.88), 3.0)
 
 	# Visual indicators for Conduit protection & Concussive Stun
 	if is_shielded_by_conduit():

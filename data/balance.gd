@@ -1704,6 +1704,37 @@ const ENEMIES: Dictionary = {
 		"leak_cost": 7,
 		"first_wave": 27,
 	},
+	# --- Phase 5C: Wave 40 Final Boss — The Megala-Moth (5 Independent Hit Zones!) ---
+	"megala_moth": {
+		"name": "Megala-Moth",
+		"spawn_cost_s": 420,
+		"bounty_b": 1000,
+		"base_hp": 135000.0, # Armored central body (Strongest); each intact wing adds +15% speed & +10% Body DR!
+		"speed_mult": 0.90,
+		"speed": BASE_UNIT_SPEED_PX * 0.90,
+		"armour_label": "FINAL BOSS • 5 Hit Zones",
+		"armour_tags": ["Armored", "Reflective"],
+		"wing_speed_bonus_per_wing": 0.15, # 4 wings = 1.00x, 3 = 0.85x, 2 = 0.70x, 1 = 0.55x, 0 = 0.40x crawl!
+		"wing_dr_bonus_per_wing": 0.10,    # 4 wings = 40% DR on central body -> 0% DR when all 4 wings broken!
+		"money_on_kill": 1000,
+		"research_on_kill": 25,
+		"leak_cost": 20,
+		"first_wave": 40,
+	},
+	"megala_moth_wing": {
+		"name": "Megala-Moth Wing",
+		"spawn_cost_s": 0,
+		"bounty_b": 250,
+		"base_hp": 22000.0, # Mutated wing hit-zone (First = Front Wings, Last = Rear Wings)
+		"speed_mult": 0.90,
+		"speed": BASE_UNIT_SPEED_PX * 0.90,
+		"armour_label": "Mutated • Boss Wing",
+		"armour_tags": ["Mutated"],
+		"money_on_kill": 250,
+		"research_on_kill": 3,
+		"leak_cost": 0, # Linked to Megala-Moth body; never leaks independently
+		"first_wave": 40,
+	},
 }
 
 const DIFFICULTY_ORDER: Array[String] = ["standard", "hard", "nightmare"]
@@ -1876,6 +1907,20 @@ const ENDLESS_SPECIES_MUTATIONS: Dictionary = {
 		"hp_init": 1.38, "hp_rate": 0.128,
 		"spd_init": 1.03, "spd_per_wave": 0.012, "spd_cap": 1.35,
 		"dr_init": 0.14, "dr_per_wave": 0.016, "dr_cap": 0.45,
+	},
+	"megala_moth": {
+		"title": "Apex Matriarch",
+		"short_tag": "5-ZONE BOSS",
+		"hp_init": 1.40, "hp_rate": 0.130,
+		"spd_init": 1.02, "spd_per_wave": 0.010, "spd_cap": 1.30,
+		"dr_init": 0.10, "dr_per_wave": 0.012, "dr_cap": 0.35,
+	},
+	"megala_moth_wing": {
+		"title": "Chrono Wing",
+		"short_tag": "BOSS-WING",
+		"hp_init": 1.35, "hp_rate": 0.120,
+		"spd_init": 1.02, "spd_per_wave": 0.010, "spd_cap": 1.30,
+		"dr_init": 0.05, "dr_per_wave": 0.010, "dr_cap": 0.25,
 	},
 }
 

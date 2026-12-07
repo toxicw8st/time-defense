@@ -79,6 +79,8 @@ const ENEMY_FLAVOR: Dictionary = {
 	"freezer_moth": "Ate a leaky cryo-valve. Rare pest that briefly frosts one nearby turret when damaged.",
 	"rewind_beetle": "Wearing the breakroom wall clock upside down. Undoes recent damage unless slowed or frozen.",
 	"scrap_barge_queen": "Massive salvage barge bug. Dumps a fresh termite squad every time it loses a quarter of its hull.",
+	"megala_moth": "The queen of Rock 42's paradox hive. Clip her 4 wings with First and Last to slow her and strip her armor, or focus Strongest on her body.",
+	"megala_moth_wing": "One of the Megala-Moth's four stasis-charged wings. Breaking it slows the boss and weakens her armored core.",
 }
 
 # --- Asteroid Sector Maintenance Logs (Rock 42 Zones 1-5) ---

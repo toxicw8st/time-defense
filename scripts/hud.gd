@@ -1960,7 +1960,7 @@ func _refresh_analytics_overlay() -> void:
 				"                  Laser (150% Standard, 135% Mutated, 10% Reflective)  |  Time (150% Reflective, 30% Mutated)",
 				"",
 			]
-			for ek in ["crawler", "rusher", "brute", "blitzer", "stalker", "mender", "stutter_hopper", "carrier", "rust_belcher", "thermos_hauler", "freezer_moth", "conduit", "rewind_beetle", "scrap_barge_queen", "juggernaut", "colossus"]:
+			for ek in ["crawler", "rusher", "brute", "blitzer", "stalker", "mender", "stutter_hopper", "carrier", "rust_belcher", "thermos_hauler", "freezer_moth", "conduit", "rewind_beetle", "scrap_barge_queen", "juggernaut", "colossus", "megala_moth"]:
 				var ecfg: Dictionary = Balance.ENEMIES[ek]
 				var tags: String = "+".join(ecfg["armour_tags"])
 				blines.append("• %s [W%d+ | %d HP | %s] — %s" % [
@@ -2829,11 +2829,17 @@ func _get_enemy_trait_badge(utype: String) -> Dictionary:
 			return {"tag": "REWIND • SLOW IT", "color": Color(1.0, 0.80, 0.30)}
 		"scrap_barge_queen":
 			return {"tag": "3x DROP PODS", "color": Color(0.96, 0.58, 0.26)}
+		"megala_moth":
+			return {"tag": "FINAL BOSS • 5 ZONES", "color": Color(1.0, 0.34, 0.50)}
+		"megala_moth_wing":
+			return {"tag": "BOSS WING", "color": Color(0.38, 0.96, 1.0)}
 		_:
 			return {"tag": "Alien", "color": Color(0.85, 0.90, 0.96)}
 
 
 func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String:
+	if counts.has("megala_moth"):
+		return "Earl: Megala-Moth! Set First for front wings, Last for rear wings, and Strongest for the armored body!"
 	if counts.has("scrap_barge_queen"):
 		return "Earl: Scrap-Barge Queen drops fresh termites every quarter hull! Bring Piercing and Mortar splash."
 	if counts.has("rewind_beetle"):
@@ -2882,10 +2888,10 @@ func _refresh_wave_intel_card() -> void:
 	var counts: Dictionary = preview["counts"]
 	var exam_title: String = str(preview.get("exam_title", ""))
 	var is_cloak_wave: bool = counts.has("stalker")
-	var is_boss_wave: bool = counts.has("juggernaut") or counts.has("colossus") or exam_title != ""
+	var is_boss_wave: bool = counts.has("megala_moth") or counts.has("juggernaut") or counts.has("colossus") or exam_title != ""
 
 	var new_enemies: Array[String] = []
-	for utype in ["colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
+	for utype in ["megala_moth", "colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
 		if counts.has(utype) and int(Balance.ENEMIES[utype].get("first_wave", 999)) == target_w and target_w > 1:
 			new_enemies.append(utype)
 
@@ -2971,7 +2977,7 @@ func _refresh_wave_intel_card() -> void:
 	var icon_px: int = 32 if is_port else (22 if is_wide else 18)
 	var chip_fs: int = 16 if is_port else (11 if is_wide else 10)
 	var sub_fs: int = 13 if is_port else (9 if is_wide else 9)
-	for utype in ["colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
+	for utype in ["megala_moth", "colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
 		if not counts.has(utype):
 			continue
 		var cnt: int = int(counts[utype])
@@ -5057,11 +5063,13 @@ func _refresh_preview_panel() -> void:
 
 	var counts: Dictionary = preview["counts"]
 	var unit_parts: PackedStringArray = []
-	for utype in ["colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
+	for utype in ["megala_moth", "colossus", "scrap_barge_queen", "rewind_beetle", "juggernaut", "thermos_hauler", "conduit", "carrier", "freezer_moth", "rust_belcher", "mender", "stutter_hopper", "stalker", "blitzer", "brute", "rusher", "crawler"]:
 		if counts.has(utype):
 			var uname: String = Balance.ENEMIES[utype]["name"]
 			unit_parts.append("%d %s (HP %d)" % [counts[utype], uname, GameState.get_enemy_wave_hp(utype, wave_num)])
 	var counter_tags: PackedStringArray = []
+	if counts.has("megala_moth"):
+		counter_tags.append("5-ZONE BOSS: First=Front Wings, Last=Rear Wings, Strongest=Body")
 	if counts.has("conduit"):
 		counter_tags.append("SHIELD AURA: Snipe Conduit!")
 	if counts.has("carrier"):

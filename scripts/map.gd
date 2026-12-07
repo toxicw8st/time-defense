@@ -1975,7 +1975,35 @@ func spawn_enemy(enemy_type: String, wave_num: int) -> EnemyUnit:
 	enemy.leaked.connect(_on_unit_leaked)
 	enemy.died.connect(_on_unit_died)
 	_enemies_cache_dirty = true
+	if enemy.enemy_type == "megala_moth":
+		_attach_megala_moth_wings(enemy, wave_num)
 	return enemy
+
+
+func _attach_megala_moth_wings(body: EnemyUnit, wave_num: int) -> void:
+	# 2 Front Wings (+28/+26px ahead -> targeted by First) & 2 Rear Wings (-26/-28px behind -> targeted by Last)
+	var wing_specs: Array[Dictionary] = [
+		{"slot": 0, "path_off": 28.0, "lat_off": -32.0},
+		{"slot": 1, "path_off": 26.0, "lat_off": 32.0},
+		{"slot": 2, "path_off": -26.0, "lat_off": -28.0},
+		{"slot": 3, "path_off": -28.0, "lat_off": 28.0},
+	]
+	body.boss_wings.clear()
+	for ws in wing_specs:
+		var wing: EnemyUnit = enemy_scene.instantiate()
+		enemies_container.add_child(wing)
+		wing.setup(next_enemy_id, "megala_moth_wing", wave_num, enemy_path.curve, self)
+		next_enemy_id += 1
+		wing.is_split_child = true
+		wing.boss_parent_ref = weakref(body)
+		wing.wing_slot = int(ws["slot"])
+		wing.wing_path_offset = float(ws["path_off"])
+		wing.wing_lateral_offset = float(ws["lat_off"])
+		wing.leaked.connect(_on_unit_leaked)
+		wing.died.connect(_on_unit_died)
+		body.boss_wings.append(wing)
+	body.sync_boss_wings()
+	_enemies_cache_dirty = true
 
 
 func spawn_enemy_at_distance(enemy_type: String, wave_num: int, dist: float, bounty_mult: float = 0.5) -> EnemyUnit:
@@ -2024,7 +2052,7 @@ func _on_unit_leaked(enemy: EnemyUnit) -> void:
 
 
 func spawn_death_burst(world_pos: Vector2, enemy_type: String) -> void:
-	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus")
+	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth" or enemy_type == "megala_moth_wing")
 	if death_bursts.size() >= MAX_DEATH_BURSTS:
 		if not is_boss:
 			return
@@ -2046,6 +2074,8 @@ func spawn_death_burst(world_pos: Vector2, enemy_type: String) -> void:
 		"freezer_moth": col = Color(0.60, 0.96, 1.0)
 		"rewind_beetle": col = Color(0.98, 0.78, 0.28)
 		"scrap_barge_queen": col = Color(0.86, 0.48, 0.20)
+		"megala_moth_wing": col = Color(0.36, 0.96, 1.0)
+		"megala_moth": col = Color(1.0, 0.34, 0.48)
 	var shard_cnt: int = 12 if is_boss else 5
 	var shards: Array[Dictionary] = []
 	for si in range(shard_cnt):
@@ -2211,6 +2241,21 @@ func _on_unit_died(enemy: EnemyUnit) -> void:
 		var rc_cfg: Dictionary = Balance.ENEMIES["rust_belcher"]
 		spawn_rust_cloud(enemy.position, float(rc_cfg.get("rust_cloud_radius", 85.0)), float(rc_cfg.get("rust_cloud_duration", 6.0)), float(rc_cfg.get("rust_cloud_dr", 0.30)))
 		spawn_floater(enemy.position + Vector2(-32.0, -24.0), "RUST CLOUD!", Color(0.96, 0.52, 0.20))
+
+	# Phase 5C: Megala-Moth Wing destruction slows boss & strips a +10% Body DR boost!
+	if enemy.enemy_type == "megala_moth_wing":
+		var tag_txt: String = "FRONT WING CLIPPED!" if enemy.wing_slot < 2 else "REAR WING CLIPPED!"
+		spawn_apex_shockwave(enemy.position, Color(0.38, 0.96, 1.0), 62.0, 0.42)
+		spawn_floater(enemy.position + Vector2(-46.0, -26.0), "%s -15%% SPD -10%% DR" % tag_txt, Color(0.45, 0.98, 1.0))
+		trigger_screen_shake(0.18, 2.8)
+		if enemy.boss_parent_ref != null:
+			var bp = enemy.boss_parent_ref.get_ref()
+			if bp != null and is_instance_valid(bp) and bp.is_alive():
+				bp.queue_redraw()
+	elif enemy.enemy_type == "megala_moth":
+		spawn_apex_shockwave(enemy.position, Color(1.0, 0.84, 0.34), 145.0, 0.72)
+		spawn_floater(enemy.position + Vector2(-56.0, -36.0), "MEGALA-MOTH DEFEATED!", Color(1.0, 0.92, 0.36))
+		trigger_screen_shake(0.38, 5.2)
 
 	# Tier-5 Apex Slag Nova death detonation (when marked by Solaris / Helios / Slag-Nova Crucible)
 	if enemy._slag_nova_dmg > 0.0:
@@ -2615,13 +2660,17 @@ func _draw_battlefield_fx_overlay() -> void:
 		if e.enemy_type == "crawler" and e.hp >= e.max_hp - 0.01 and not e.is_inspected:
 			continue
 		var r: float = e.get_visual_radius()
-		var bar_w: float = clampf(r * 2.25, 20.0, 68.0)
-		var bar_h: float = 7.0 if e.enemy_type == "colossus" else (5.8 if e.enemy_type == "juggernaut" else 4.2)
-		var bp: Vector2 = e.position + Vector2(-bar_w * 0.5, -r - 11.0)
+		var bar_w: float = 92.0 if e.enemy_type == "megala_moth" else (30.0 if e.enemy_type == "megala_moth_wing" else clampf(r * 2.25, 20.0, 68.0))
+		var bar_h: float = 8.5 if e.enemy_type == "megala_moth" else (7.0 if (e.enemy_type == "colossus" or e.enemy_type == "scrap_barge_queen") else (5.8 if (e.enemy_type == "juggernaut" or e.enemy_type == "rewind_beetle") else 4.2))
+		var bp: Vector2 = e.position + Vector2(-bar_w * 0.5, -r - (15.0 if e.enemy_type == "megala_moth" else 11.0))
 		ov.draw_rect(Rect2(bp - Vector2(1.0, 1.0), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(0.04, 0.06, 0.10, 0.92))
 		var ratio: float = clampf(e.hp / maxf(1.0, e.max_hp), 0.0, 1.0)
 		var hp_col := Color(0.28, 0.95, 0.48) if ratio > 0.5 else (Color(0.98, 0.78, 0.24) if ratio > 0.25 else Color(0.98, 0.28, 0.28))
+		if e.enemy_type == "megala_moth_wing":
+			hp_col = Color(0.36, 0.96, 1.0) if e.wing_slot < 2 else Color(1.0, 0.76, 0.28)
 		ov.draw_rect(Rect2(bp, Vector2(bar_w * ratio, bar_h)), hp_col)
+		if e.enemy_type == "megala_moth":
+			ov.draw_rect(Rect2(bp - Vector2(1.0, 1.0), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(1.0, 0.84, 0.34, 0.92), false, 1.5)
 
 	for t in towers:
 		if is_instance_valid(t) and t.current_job != null:
