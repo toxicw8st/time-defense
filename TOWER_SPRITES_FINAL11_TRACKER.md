@@ -32,4 +32,4 @@ Completes the remaining 11 combo towers so all **35/35** towers use separated st
 - [x] Generate raw anim & upgrade sheets via `image-generator` subagents matching canonical `.png` sprites.
 - [x] Visually QA raw sheets, assemble + separate bases/turrets, and inspect all 3 `*_separated_qa.png`.
 - [x] Register `tower_anim:*` metadata in `assets/sprites/sprite_pivots.json`, run `--import`, live rendered verification on Aegis Prime, and commit.
-- [ ] Run full regression suite (`test_step0..9`) and build interactive HTML5 showcase widget.
+- [x] Run full regression suite (`test_step0..9`, `test_playtest_part2`, `test_saves`, `test_title_screen` — 13/13 passed) and build interactive HTML5 showcase widget (`35/35` towers complete).
