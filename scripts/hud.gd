@@ -2798,7 +2798,7 @@ func _on_wave_intel_hide_pressed() -> void:
 func _get_enemy_trait_badge(utype: String) -> Dictionary:
 	match utype:
 		"crawler":
-			return {"tag": "Standard", "color": Color(0.76, 0.88, 0.98)}
+			return {"tag": "Swarm", "color": Color(0.76, 0.88, 0.98)}
 		"rusher":
 			return {"tag": "Fast 2x", "color": Color(1.0, 0.92, 0.48)}
 		"brute":
@@ -2841,7 +2841,7 @@ func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String
 	if counts.has("rusher") and wave_num <= 4:
 		return "Earl: Fast espresso-fueled pests coming down the belt. Lasers, Mortars, or a Slow bubble will stop them."
 	if wave_num <= 1:
-		return "Earl: Regular space termites up first. Lasers melt them quick, and Blasters make solid backup."
+		return "Earl: Tight packs of tiny space termites up first. Two Blasters pop them in one shot each."
 	return "Earl: Regular termites ahead. Lasers hit hardest, and pushing two towers to 3 total ranks unlocks Fusions."
 
 

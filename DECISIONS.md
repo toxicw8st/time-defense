@@ -71,6 +71,7 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
    - Standard/Hard print towers immediately via the lunchbox-wired main core; Nightmare takes ~3s per build/upgrade because the overheated printer is running flat out.
 4. **Enemy Expansion & Silly Retheme:**
    - Keep basic early termites (e.g. Crawler) **smaller and simpler** visually so late-game mutated pests stand out sharply.
+   - **Early-Wave Crawler Weak-Swarm Rework (Locked 2026-12-07):** Crawlers are weak (`6 HP`, so a single Blaster shot at `8.625` damage is clean overkill) and slow (`0.75x` speed, `9 px/s` base), threatening through high counts and tight grouped swarms (`b$2` each = `$1` kill + `$1` clear award, preserving Wave 1–10 income). Wave 1 (`40 Crawlers` in 5 tight packs of 8) is easily winnable with 2 Blasters (`$180`), then difficulty ramps sharply from Wave 2 onward as Rushers and Brutes stack behind dense Crawler floods.
    - Re-theme the existing 10 enemies into industrial Space Termites (prioritizing remakes of `blitzer`, `conduit`, `rusher`, and `colossus` first) and add all 6 locked new late-game Space Termites:
      - **Stutter-Hopper:** forward / blink ahead / glitch backward / lurch forward time-skipper.
      - **Thermos Hauler (Carrier #2):** pops pests and spawns a delayed half-HP Time Echo.
@@ -82,7 +83,7 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
 5. **Wave 40 Final Boss — The Megala-Moth (5-Hit-Zone Boss, Locked 2026-12-07):**
    - Giant campaign-climax boss on Wave 40 with **5 independent destructible hit zones** (2 Front Wings, 2 Rear Wings, and 1 heavy armored Central Body with the highest HP and defenses).
    - Designed specifically to reward `First` / `Last` / `Strongest` tower targeting: **`First`** hits the leading front wings, **`Last`** hits the trailing back wings, and **`Strongest`** focuses the armored central body.
-   - Destroying wings visibly strips them and **slows the Megala-Moth down**, giving players a tactical choice between clipping wings first for control or focusing the high-HP center body directly.
+   - Destroying the **Central Body** defeats the Megala-Moth immediately. Each intact wing both **boosts movement speed** (`+15%` per intact wing: `100% -> 85% -> 70% -> 55% -> 40%` crawl) and grants the Central Body a **damage-reduction boost** (`+10%` DR per intact wing, up to `40%` DR with 4/4 wings down to `0%` DR when all wings are clipped), rewarding players who mix `First`/`Last` wing-breakers with `Strongest` body-killers.
 6. **Canonical Cast & Personality (Locked 2026-12-07):**
    - **Mechanic:** **Earl** — clumsy and unsure of himself, then overly proud when a wild tower works, and immediately embarrassed when things break or mutate because H.E.L.P.E.R. actually built the crazy physics behind his napkin doodle.
    - **Station AI (Player):** **H.E.L.P.E.R.** — **dry, clipped, straightforward older-AI log style** (clinical, deadpan, matter-of-fact; no bubbly exclamation marks or forced quips).

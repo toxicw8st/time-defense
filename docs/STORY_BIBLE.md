@@ -39,6 +39,7 @@ Humanity automated the asteroid belt years ago. The campaign moves deeper into *
 Beat a run using only conventional towers (Blaster, Mortar, Laser, Annihilator, Relay, Refinery) with zero time towers and zero active time abilities. Unlocks a hidden scene where the Mechanic praises the AI for keeping things normal, and the AI casually reveals the bugs mutated anyway because it wired the lunchbox coil into the main core (and vented leftovers into the waste chute).
 
 ## Locked Roster Additions (6 New Space Termites + Wave 40 Megala-Moth Boss)
+- *Early swarm pacing:* Basic **Crawlers** are small, slow (`0.75x`), fragile (`6 HP`, 1-shot overkill for a base Blaster), and attack in tight, high-count clusters. Wave 1 is easily cleared by 2 Blasters before Wave 2+ ramps up with Rushers and Brutes pushing through the swarm.
 - *Visual note:* Basic early pests (like the Crawler) stay smaller and simpler so late-wave mutated pests stand out cleanly.
 - **Stutter-Hopper:** Time-skipper that scurries forward, hiccups ahead, glitches backward a step, then lurches forward again.
 - **Thermos Hauler (Carrier #2):** Spawns Stutter-Hoppers/Flicker-Mites and leaves a delayed half-HP Time Echo.
@@ -46,7 +47,7 @@ Beat a run using only conventional towers (Blaster, Mortar, Laser, Annihilator, 
 - **Rust-Belcher:** Later-wave pest that **explodes into a rust cloud on death, granting nearby pests temporary damage resistance**.
 - **Rewind-Beetle:** Late-game Colossus alternative that rewinds its own last 2 seconds of damage unless slowed, frozen, or burst down.
 - **Freezer-Moth:** Rare tower-freezing frosty pest (briefly pauses 1 nearby tower when hit).
-- **Wave 40 Final Boss — Megala-Moth:** Giant 5-hit-zone boss (2 Front Wings, 2 Rear Wings, 1 heavy armored Central Body). Built to reward `First` (front wings), `Last` (rear wings), and `Strongest` (central body) targeting. Destroying wings slows it down.
+- **Wave 40 Final Boss — Megala-Moth:** Giant 5-hit-zone boss (2 Front Wings, 2 Rear Wings, 1 heavy armored Central Body). Built to reward `First` (front wings), `Last` (rear wings), and `Strongest` (central body) targeting. Killing the Central Body defeats the boss immediately; each intact wing boosts movement speed (`100% -> 40%` as wings break) and adds a Central Body defense boost (`+10%` DR per intact wing, up to `40%`).
 - *Guardrail:* Keep tower-affecting pests rare so players never feel locked out of their own towers.
 
 ## Open Details (Still TBD)

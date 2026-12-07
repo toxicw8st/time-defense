@@ -101,7 +101,12 @@ func setup(p_id: int, p_type: String, p_wave: int, p_curve: Curve2D, p_map: Node
 	if enemy_type == "blitzer":
 		base_speed *= (1.0 + float(GameState.get_level_cfg().get("blitzer_speed_bonus", 0.0)))
 	leak_cost = int(cfg["leak_cost"])
-	money_on_kill = maxi(1, int(round(float(cfg["money_on_kill"]) * GameState.get_enemy_kill_bounty_multiplier(p_wave))))
+	var raw_kill_b: float = float(cfg["money_on_kill"])
+	var full_b: int = maxi(1, int(round(raw_kill_b * GameState.get_enemy_bounty_multiplier(p_wave))))
+	var split_b: int = maxi(1, int(round(raw_kill_b * GameState.get_enemy_kill_bounty_multiplier(p_wave))))
+	if full_b >= 2 and Balance.KILL_BOUNTY_SHARE < 1.0:
+		split_b = mini(full_b - 1, split_b)
+	money_on_kill = split_b
 	research_on_kill = int(cfg["research_on_kill"])
 	armour_label = str(cfg.get("armour_label", "Standard"))
 	armour_tags = cfg.get("armour_tags", ["Standard"]).duplicate()
@@ -173,7 +178,7 @@ func _setup_body_sprite() -> void:
 			_body_target_max = 24.0
 			z_index = 2
 		"crawler":
-			_body_target_max = 28.0
+			_body_target_max = 20.0
 			z_index = 1
 		"blitzer":
 			_body_target_max = 34.0
@@ -237,12 +242,17 @@ func _sync_body_sprite() -> void:
 	var stride_scale := Vector2.ONE
 	var draw_off := Vector2.ZERO
 	var wobble_ang: float = ang
+	if enemy_type == "crawler":
+		var lane_slot: float = float((enemy_id % 5) - 2) * 3.4
+		draw_off = side * lane_slot
 	if not is_stopped:
 		if enemy_type in ["crawler", "brute", "carrier"]:
 			var leg_spd: float = 16.0 if enemy_type == "crawler" else (10.5 if enemy_type == "brute" else 8.5)
 			var st_wave: float = sin(phase_t * leg_spd)
 			stride_scale = Vector2(1.0 + 0.065 * st_wave, 1.0 - 0.055 * st_wave)
 			wobble_ang = ang + cos(phase_t * leg_spd * 0.5) * 0.045
+			if enemy_type == "crawler":
+				draw_off += side * (sin(phase_t * 6.5) * 0.9)
 		elif enemy_type in ["rusher", "blitzer", "conduit"]:
 			draw_off = side * (sin(phase_t * 7.5) * 1.8)
 			stride_scale = Vector2(1.04 + 0.03 * sin(phase_t * 14.0), 0.96 - 0.02 * sin(phase_t * 14.0))
@@ -770,7 +780,7 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 
 func get_visual_radius() -> float:
 	match enemy_type:
-		"crawler": return 8.5
+		"crawler": return 6.5
 		"rusher": return 7.5
 		"brute": return 16.5
 		"blitzer": return 10.0
@@ -797,7 +807,7 @@ func _draw() -> void:
 	var fill_color := Color(0.92, 0.28, 0.24)
 	match enemy_type:
 		"crawler":
-			radius = 8.5
+			radius = 6.5
 			fill_color = Color(0.90, 0.26, 0.22)
 		"rusher":
 			radius = 7.5

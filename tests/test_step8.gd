@@ -349,10 +349,10 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 
 
 func _test_f_dps_needed_and_algorithm_table() -> void:
-	var expected_s: Array[int] = [20, 30, 40, 55, 79, 96, 92, 146, 210, 190]
+	var expected_s: Array[int] = [40, 50, 40, 80, 104, 96, 132, 176, 260, 196]
 	var expected_b: Array[int] = [80, 110, 120, 190, 250, 280, 300, 360, 520, 300]
-	var expected_hp: Array[int] = [1000, 1250, 1000, 2000, 3800, 3360, 5145, 5040, 7245, 22050]
-	var expected_dps: Array[int] = [27, 37, 46, 60, 104, 138, 121, 137, 179, 544]
+	var expected_hp: Array[int] = [240, 490, 1000, 1050, 2850, 3360, 3549, 3843, 5250, 21785]
+	var expected_dps: Array[int] = [5, 11, 47, 24, 60, 126, 57, 73, 90, 505]
 
 	# Explicitly verify locked Wave 8 = 2 Blitzers and Wave 9 = 3 Blitzers (counts untouched!)
 	var w8_blitzers: int = 0
@@ -685,10 +685,11 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 
 	# 1) Verify Chrono Slow (30% std / 15% Juggernaut) & Rail Gun (50% std / 25% Juggernaut)
 	var c_slow: EnemyUnit = map.spawn_enemy("crawler", 1)
+	var c_base_spd: float = c_slow.base_speed
 	c_slow.apply_time_hit(0.30, 2.0, 0.0, 3)
-	assert(is_equal_approx(c_slow.get_current_move_speed(), 12.0 * 0.70), "Chrono Slow must slow Standard by 30%")
+	assert(is_equal_approx(c_slow.get_current_move_speed(), c_base_spd * 0.70), "Chrono Slow must slow Standard by 30%")
 	c_slow.apply_time_hit(0.50, 4.0, 0.0, 3)
-	assert(is_equal_approx(c_slow.get_current_move_speed(), 12.0 * 0.50), "Rail Gun must slow Standard by 50%")
+	assert(is_equal_approx(c_slow.get_current_move_speed(), c_base_spd * 0.50), "Rail Gun must slow Standard by 50%")
 	c_slow.queue_free()
 
 	var j_slow: EnemyUnit = map.spawn_enemy("juggernaut", 10)
@@ -1168,8 +1169,8 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	fm_t.current_job = null
 	fm_t.is_built = true
 	fm_t.transform_to_combo("blaster+mortar", 0, {}, 0.0, true)
-	var fm_c: EnemyUnit = map.spawn_enemy("crawler", 1) # Standard: Piercing 75% (15*0.75=11.25), Normal 100% (11)
-	fm_c.advance_along_path(3.8) # (218, 75) -> 43px from Pad 0 (220, 32)
+	var fm_c: EnemyUnit = map.spawn_enemy("rusher", 1) # Standard (50 HP): Piercing 75% (15*0.75=11.25), Normal 100% (11)
+	fm_c.advance_along_path(1.9) # ~45px along path -> right below Pad 0 (220, 32)
 	var fm_hp0: float = fm_c.hp
 	for _s in range(15):
 		fm_t.advance_tower(0.1)
@@ -1193,8 +1194,8 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	assert(ll_t.get_estimated_dps() > 15.0, "Tower get_estimated_dps() must return positive numeric DPS")
 	var ch1: EnemyUnit = map.spawn_enemy("crawler", 1)
 	var ch2: EnemyUnit = map.spawn_enemy("crawler", 1)
-	ch1.advance_along_path(3.8) # (218, 75) -> 43px from Pad 0
-	ch2.advance_along_path(3.0) # (195, 75) -> 23px behind ch1 (< 70px refract radius)
+	ch1.advance_along_path(5.1) # ~46px along path -> inside Pad 0 range
+	ch2.advance_along_path(4.0) # ~10px behind ch1 (< 70px refract radius)
 	var ch2_hp0: float = ch2.hp
 	for _s in range(40):
 		ll_t.advance_tower(0.1)
@@ -1507,7 +1508,7 @@ func _test_j_v2_btd5_evolution() -> void:
 
 	# 3d) Aegis Conduit 95px -35% Shield Aura + Tier-5 Omega Singularity Sovereign Apex Execute & Shield-Aura Bypass!
 	var conduit: EnemyUnit = map.spawn_enemy("conduit", 22)
-	var shielded_c: EnemyUnit = map.spawn_enemy("crawler", 22)
+	var shielded_c: EnemyUnit = map.spawn_enemy("rusher", 22) # Standard 50 HP so -35% Conduit reduction deals full 13.0 dmg
 	conduit.distance_along_path = 120.0
 	conduit._sync_transform_to_path()
 	shielded_c.distance_along_path = 140.0 # 20px away (<95px)
@@ -1770,12 +1771,13 @@ func _test_j_v2_btd5_evolution() -> void:
 	GameState.mission.economy["money"] = 30000
 	var anim_b: TowerUnit = map.build_tower_on_pad(0, "blaster")
 	anim_b.current_job = null; anim_b.is_built = true
+	var db_pre: int = map.death_bursts.size()
 	var anim_e: EnemyUnit = map.spawn_enemy("crawler", 1)
 	anim_b._fire_at(anim_e)
 	assert(anim_b._recoil_spring > 0.5 and anim_b._shell_casings.size() >= 1, "Shooting must trigger elastic recoil spring & brass shell casings!")
-	var db_pre: int = map.death_bursts.size()
-	anim_e.take_damage(9999.0, "Piercing", anim_b)
-	assert(map.death_bursts.size() > db_pre, "Enemy death must spawn animated death burst shards!")
+	if not anim_e.is_dead_or_leaked:
+		anim_e.take_damage(9999.0, "Piercing", anim_b)
+	assert(anim_e.is_dead_or_leaked and map.death_bursts.size() > db_pre, "Enemy death must spawn animated death burst shards!")
 	hud.open_citadel_overlay()
 	assert(hud.citadel_overlay != null and hud.citadel_overlay.visible, "CitadelCommandOverlay must open cleanly")
 	hud.citadel_ascend_button.pressed.emit()

@@ -10,38 +10,38 @@ extends RefCounted
 
 const MISSION_TARGET_WAVE: int = 40
 
-## Exact Locked Compositions for Waves 1-10 from user specification:
-## 1: 20 Crawlers — s$20, b$80, HP 1,000, DPS needed 27, ratio 1.02
-## 2: 20 Crawlers, 5 Rushers — s$30, b$110, HP 1,250, DPS needed 37, ratio 1.09
-## 3: 20 Rushers — s$40, b$120, HP 1,000, DPS needed 46, ratio 1.28
-## 4: 25 Crawlers, 15 Rushers — s$55, b$190, HP 2,000, DPS needed 60, ratio 1.35
-## 5: 25 Crawlers, 15 Rushers, 3 Brutes — s$79, b$250, HP 3,800, DPS needed 104, ratio 1.07
-## 6: 40 Rushers, 2 Brutes — s$96, b$280, HP 3,680 (w/ x1.15), DPS needed 138, ratio 1.32
-## 7: 40 Crawlers, 10 Rushers, 4 Brutes — s$92, b$300, HP 5,635 (w/ x1.15), DPS needed 121, ratio 1.91*
-## 8: 30 Crawlers, 20 Rushers, 3 Brutes, 2 Blitzers — s$146, b$360, HP 5,520 (w/ x1.15), DPS needed 137, ratio 2.06*
-## 9: 50 Crawlers, 25 Rushers, 4 Brutes, 3 Blitzers — s$210, b$520, HP 7,935 (w/ x1.15), DPS needed 179, ratio 1.88*
-## 10: 4 Juggernauts, 10 Crawlers, 10 Rushers — s$190, b$300, HP 24,150 (w/ x1.15), DPS needed 544, ratio 0.78 (no farm) / ~0.95-1.0 (farm+Pause)
+## Exact Locked Compositions for Waves 1-10 (Weak Tight-Swarm Crawler Rework):
+## 1: 40 Crawlers (5 tight packs of 8) — s$40, b$80, HP 240 (easily cleared by 2 Blasters)
+## 2: 40 Crawlers, 5 Rushers — s$50, b$110, HP 490
+## 3: 20 Rushers — s$40, b$120, HP 1,000
+## 4: 50 Crawlers, 15 Rushers — s$80, b$190, HP 1,050
+## 5: 50 Crawlers, 15 Rushers, 3 Brutes — s$104, b$250, HP 2,850
+## 6: 40 Rushers, 2 Brutes — s$96, b$280, HP 3,360 (w/ x1.05)
+## 7: 80 Crawlers, 10 Rushers, 4 Brutes — s$132, b$300, HP 3,549 (w/ x1.05)
+## 8: 60 Crawlers, 20 Rushers, 3 Brutes, 2 Blitzers — s$176, b$360, HP 3,843 (w/ x1.05)
+## 9: 100 Crawlers, 25 Rushers, 4 Brutes, 3 Blitzers — s$260, b$520, HP 5,250 (w/ x1.05)
+## 10: 4 Juggernauts, 8 Crawlers, 14 Rushers — s$196, b$300, HP 21,785 (w/ x1.05), ratio ~0.77 (no farm) / ~0.99 (farm+Pause)
 const WAVES: Array[Dictionary] = [
 	{
 		"wave": 1,
-		"note": "20 Crawlers (s$20, b$80, DPS needed 27)",
-		"target_s_dollars": 20,
+		"note": "40 Crawlers in 2 tight swarms (s$40, b$80)",
+		"target_s_dollars": 40,
 		"tracks": [
-			{"type": "crawler", "count": 20, "interval": 1.25, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "crawler", "count": 40, "interval": 0.30, "group_size": 20, "group_delay": 2.5, "start_delay": 0.0},
 		],
 	},
 	{
 		"wave": 2,
-		"note": "20 Crawlers, 5 Rushers (s$30, b$110, DPS needed 37)",
-		"target_s_dollars": 30,
+		"note": "40 Crawlers, 5 Rushers (s$50, b$110)",
+		"target_s_dollars": 50,
 		"tracks": [
-			{"type": "crawler", "count": 20, "interval": 1.35, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
-			{"type": "rusher", "count": 5, "interval": 4.50, "group_size": 0, "group_delay": 0.0, "start_delay": 2.0},
+			{"type": "crawler", "count": 40, "interval": 0.22, "group_size": 20, "group_delay": 1.8, "start_delay": 0.0},
+			{"type": "rusher", "count": 5, "interval": 1.40, "group_size": 0, "group_delay": 0.0, "start_delay": 1.5},
 		],
 	},
 	{
 		"wave": 3,
-		"note": "20 Rushers (s$40, b$120, DPS needed 46)",
+		"note": "20 Rushers (s$40, b$120)",
 		"target_s_dollars": 40,
 		"tracks": [
 			{"type": "rusher", "count": 20, "interval": 0.70, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
@@ -49,26 +49,26 @@ const WAVES: Array[Dictionary] = [
 	},
 	{
 		"wave": 4,
-		"note": "25 Crawlers, 15 Rushers (s$55, b$190, DPS needed 60)",
-		"target_s_dollars": 55,
+		"note": "50 Crawlers, 15 Rushers (s$80, b$190)",
+		"target_s_dollars": 80,
 		"tracks": [
-			{"type": "crawler", "count": 25, "interval": 0.85, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
-			{"type": "rusher", "count": 15, "interval": 1.20, "group_size": 0, "group_delay": 0.0, "start_delay": 1.0},
+			{"type": "crawler", "count": 50, "interval": 0.18, "group_size": 25, "group_delay": 1.5, "start_delay": 0.0},
+			{"type": "rusher", "count": 15, "interval": 0.65, "group_size": 0, "group_delay": 0.0, "start_delay": 1.2},
 		],
 	},
 	{
 		"wave": 5,
-		"note": "25 Crawlers, 15 Rushers, 3 Brutes (s$79, b$250, DPS needed 104)",
-		"target_s_dollars": 79,
+		"note": "50 Crawlers, 15 Rushers, 3 Brutes (s$104, b$250)",
+		"target_s_dollars": 104,
 		"tracks": [
-			{"type": "crawler", "count": 25, "interval": 0.85, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
-			{"type": "rusher", "count": 15, "interval": 1.20, "group_size": 0, "group_delay": 0.0, "start_delay": 1.0},
-			{"type": "brute", "count": 3, "interval": 6.00, "group_size": 0, "group_delay": 0.0, "start_delay": 2.0},
+			{"type": "crawler", "count": 50, "interval": 0.16, "group_size": 25, "group_delay": 1.2, "start_delay": 0.0},
+			{"type": "rusher", "count": 15, "interval": 0.60, "group_size": 0, "group_delay": 0.0, "start_delay": 0.8},
+			{"type": "brute", "count": 3, "interval": 3.80, "group_size": 0, "group_delay": 0.0, "start_delay": 1.5},
 		],
 	},
 	{
 		"wave": 6,
-		"note": "40 Rushers, 2 Brutes (s$96, b$280, DPS needed 138)",
+		"note": "40 Rushers, 2 Brutes (s$96, b$280)",
 		"target_s_dollars": 96,
 		"tracks": [
 			{"type": "rusher", "count": 40, "interval": 0.50, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
@@ -77,20 +77,20 @@ const WAVES: Array[Dictionary] = [
 	},
 	{
 		"wave": 7,
-		"note": "40 Crawlers, 10 Rushers, 4 Brutes (s$92, b$300, DPS needed 121)",
-		"target_s_dollars": 92,
+		"note": "80 Crawlers, 10 Rushers, 4 Brutes (s$132, b$300)",
+		"target_s_dollars": 132,
 		"tracks": [
-			{"type": "crawler", "count": 40, "interval": 0.65, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
-			{"type": "rusher", "count": 10, "interval": 1.80, "group_size": 0, "group_delay": 0.0, "start_delay": 1.2},
-			{"type": "brute", "count": 4, "interval": 6.00, "group_size": 0, "group_delay": 0.0, "start_delay": 1.5},
+			{"type": "crawler", "count": 80, "interval": 0.28, "group_size": 16, "group_delay": 1.6, "start_delay": 0.0},
+			{"type": "rusher", "count": 10, "interval": 1.70, "group_size": 0, "group_delay": 0.0, "start_delay": 1.2},
+			{"type": "brute", "count": 4, "interval": 5.80, "group_size": 0, "group_delay": 0.0, "start_delay": 1.5},
 		],
 	},
 	{
 		"wave": 8,
-		"note": "30 Crawlers, 20 Rushers, 3 Brutes, 2 Blitzers (s$146, b$360, DPS needed 137)",
-		"target_s_dollars": 146,
+		"note": "60 Crawlers, 20 Rushers, 3 Brutes, 2 Blitzers (s$176, b$360)",
+		"target_s_dollars": 176,
 		"tracks": [
-			{"type": "crawler", "count": 30, "interval": 0.80, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "crawler", "count": 60, "interval": 0.32, "group_size": 15, "group_delay": 1.8, "start_delay": 0.0},
 			{"type": "rusher", "count": 20, "interval": 1.00, "group_size": 0, "group_delay": 0.0, "start_delay": 0.8},
 			{"type": "brute", "count": 3, "interval": 7.00, "group_size": 0, "group_delay": 0.0, "start_delay": 1.0},
 			{"type": "blitzer", "count": 2, "interval": 9.00, "group_size": 0, "group_delay": 0.0, "start_delay": 3.0},
@@ -98,10 +98,10 @@ const WAVES: Array[Dictionary] = [
 	},
 	{
 		"wave": 9,
-		"note": "50 Crawlers, 25 Rushers, 4 Brutes, 3 Blitzers (s$210, b$520, DPS needed 179)",
-		"target_s_dollars": 210,
+		"note": "100 Crawlers, 25 Rushers, 4 Brutes, 3 Blitzers (s$260, b$520)",
+		"target_s_dollars": 260,
 		"tracks": [
-			{"type": "crawler", "count": 50, "interval": 0.55, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "crawler", "count": 100, "interval": 0.24, "group_size": 20, "group_delay": 1.5, "start_delay": 0.0},
 			{"type": "rusher", "count": 25, "interval": 0.90, "group_size": 0, "group_delay": 0.0, "start_delay": 0.8},
 			{"type": "brute", "count": 4, "interval": 6.50, "group_size": 0, "group_delay": 0.0, "start_delay": 1.0},
 			{"type": "blitzer", "count": 3, "interval": 8.00, "group_size": 0, "group_delay": 0.0, "start_delay": 2.5},
@@ -109,12 +109,12 @@ const WAVES: Array[Dictionary] = [
 	},
 	{
 		"wave": 10,
-		"note": "BOSS WAVE: 4 Juggernauts, 10 Crawlers, 10 Rushers (s$190, b$300, DPS needed 544)",
-		"target_s_dollars": 190,
+		"note": "BOSS WAVE: 4 Juggernauts, 8 Crawlers, 14 Rushers (s$196, b$300)",
+		"target_s_dollars": 196,
 		"tracks": [
 			{"type": "juggernaut", "count": 4, "interval": 12.0, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
-			{"type": "crawler", "count": 10, "interval": 2.80, "group_size": 0, "group_delay": 0.0, "start_delay": 1.5},
-			{"type": "rusher", "count": 10, "interval": 2.80, "group_size": 0, "group_delay": 0.0, "start_delay": 2.5},
+			{"type": "crawler", "count": 8, "interval": 0.45, "group_size": 4, "group_delay": 3.5, "start_delay": 1.5},
+			{"type": "rusher", "count": 14, "interval": 2.20, "group_size": 0, "group_delay": 0.0, "start_delay": 2.5},
 		],
 	},
 ]
@@ -146,7 +146,7 @@ const EXAM_WAVES: Dictionary = {
 		"note": "EXAM W15: Brood Breach — Splitters + Cloaked Stalkers",
 		"target_s_dollars": 518,
 		"tracks": [
-			{"type": "crawler", "count": 22, "interval": 1.15, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "crawler", "count": 44, "interval": 0.35, "group_size": 11, "group_delay": 2.8, "start_delay": 0.0},
 			{"type": "rusher", "count": 26, "interval": 1.05, "group_size": 0, "group_delay": 0.0, "start_delay": 1.0},
 			{"type": "brute", "count": 7, "interval": 3.80, "group_size": 0, "group_delay": 0.0, "start_delay": 2.0},
 			{"type": "stalker", "count": 12, "interval": 2.30, "group_size": 0, "group_delay": 0.0, "start_delay": 3.5},
@@ -287,7 +287,8 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 	remaining_s = maxi(0, remaining_s - brute_count * 8)
 	rusher_count = int(floor(float(remaining_s) * 0.60 / 2.0))
 	remaining_s = maxi(0, remaining_s - rusher_count * 2)
-	crawler_count = maxi(0, remaining_s)
+	# Weak 6-HP Crawlers cost b$2 (half of old b$4) and arrive in tight swarms -> spawn 2x per leftover s$ (capped for crisp mobile FPS)
+	crawler_count = mini(maxi(0, remaining_s * 2), 80)
 
 	# Endless Rift Overdrive (W41+): cap raw unit counts & tighten spawn span so waves stay punchy (55-86s sim)
 	# while compounding species-specific Rift Mutations (Hyper-Speed Blitzers, Titanium DR Brutes, Apex Colossi) drive difficulty!
@@ -302,7 +303,7 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		blitzer_count = mini(blitzer_count, 36)
 		brute_count = mini(brute_count, 32)
 		rusher_count = mini(rusher_count, 48)
-		crawler_count = mini(crawler_count, 42)
+		crawler_count = mini(crawler_count, 60)
 
 	# Steady, tighter continuous spawn stream so late-game bosses compress into real siege pressure
 	var spawn_span: float = clampf(54.0 + float(w - 40) * 1.4, 54.0, 86.0) if is_endless_rift else clampf(34.0 + float(w - 10) * 1.15, 36.0, 82.0)
@@ -312,9 +313,9 @@ static func get_wave_def(wave_number: int, player_assets_spent: int = -1) -> Dic
 		tracks.append({
 			"type": "crawler",
 			"count": crawler_count,
-			"interval": clampf(spawn_span / float(maxi(1, crawler_count)), 0.35, 1.40),
-			"group_size": 0,
-			"group_delay": 0.0,
+			"interval": clampf(spawn_span / float(maxi(1, crawler_count)), 0.25, 0.55),
+			"group_size": 10 if crawler_count >= 12 else 0,
+			"group_delay": 2.0 if crawler_count >= 12 else 0.0,
 			"start_delay": 0.0,
 		})
 	if rusher_count > 0:

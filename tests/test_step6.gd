@@ -68,6 +68,7 @@ func _ready() -> void:
 	GameState.is_haste_active = false
 
 	# 3) Paid Temporal Rewind: T4 yanks active aliens -38% backward along path + 15% Paradox dmg + 2s stun + rewind trails!
+	map.clear_all_enemies() # Isolate Juggernaut cast-cost check from leftover 6-HP Wave 1 Crawlers dying to T4 Paradox dmg
 	GameState.mission.ability_levels["rewind"] = 4
 	var jugg: EnemyUnit = map.spawn_enemy("juggernaut", 10)
 	jugg.distance_along_path = 1200.0

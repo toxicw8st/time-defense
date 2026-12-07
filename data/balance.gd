@@ -1465,13 +1465,13 @@ const ENEMIES: Dictionary = {
 	"crawler": {
 		"name": "Crawler",
 		"spawn_cost_s": 1, # s$1
-		"bounty_b": 4,     # b$4
-		"base_hp": 50.0,
-		"speed_mult": 1.0,
-		"speed": BASE_UNIT_SPEED_PX * 1.0,
+		"bounty_b": 2,     # b$2 ($1 on kill + $1 in wave clear award)
+		"base_hp": 6.0,    # Weak swarm pest: 1 base Blaster hit (8.625 Piercing vs Std) is clean overkill
+		"speed_mult": 0.75, # Slow tight-pack skitterer (9.0 px/s sim / 27 px/s at default 3x)
+		"speed": BASE_UNIT_SPEED_PX * 0.75,
 		"armour_label": "Standard",
 		"armour_tags": ["Standard"],
-		"money_on_kill": 4, # b$4
+		"money_on_kill": 2, # b$2
 		"research_on_kill": 1,
 		"leak_cost": 1,
 		"first_wave": 1,

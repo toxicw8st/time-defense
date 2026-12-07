@@ -2516,6 +2516,9 @@ func _draw_battlefield_fx_overlay() -> void:
 	for e in enemies:
 		if not is_instance_valid(e) or not e.is_alive():
 			continue
+		# Skip full-HP bars on tiny 1-shot swarm Crawlers so dense packs stay crisp and readable
+		if e.enemy_type == "crawler" and e.hp >= e.max_hp - 0.01 and not e.is_inspected:
+			continue
 		var r: float = e.get_visual_radius()
 		var bar_w: float = clampf(r * 2.25, 20.0, 68.0)
 		var bar_h: float = 7.0 if e.enemy_type == "colossus" else (5.8 if e.enemy_type == "juggernaut" else 4.2)

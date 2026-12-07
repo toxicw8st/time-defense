@@ -88,36 +88,38 @@ func _ready() -> void:
 	assert(refund == 75 and GameState.mission.economy["money"] == money_before_sell + 75)
 	assert(map1.pad_occupancy[5] == null, "Selling must free the pad")
 
-	# 1c) Standard Wave 1 combat: 2 instant starting towers hold Wave 1 (20 Crawlers) with 0 leaks
+	# 1c) Standard Wave 1 combat: 2 instant Blasters ($180) easily hold Wave 1 (40 tight Crawlers, 1-shot overkill) with 0 leaks
 	GameState.difficulty_key = "standard"
 	GameState.reset_mission()
-	var laser1: TowerUnit = map1.build_tower_on_pad(4, "laser") # P5 ($100)
+	var blaster_shot_vs_crawler: float = float(Balance.TOWERS["blaster"]["damage"]) * float(Balance.DAMAGE_MATRIX["Piercing"]["Standard"])
+	assert(blaster_shot_vs_crawler > float(Balance.ENEMIES["crawler"]["base_hp"]), "Single Blaster hit (%.2f) must be overkill vs Crawler HP (%.1f)" % [blaster_shot_vs_crawler, float(Balance.ENEMIES["crawler"]["base_hp"])])
+	var blaster0: TowerUnit = map1.build_tower_on_pad(4, "blaster") # P5 ($90)
 	var blaster1: TowerUnit = map1.build_tower_on_pad(5, "blaster") # P6 ($90)
-	assert(laser1 != null and blaster1 != null and laser1.is_built and blaster1.is_built)
-	assert(laser1.target_mode == "first" and blaster1.target_mode == "first")
+	assert(blaster0 != null and blaster1 != null and blaster0.is_built and blaster1.is_built)
+	assert(blaster0.target_mode == "first" and blaster1.target_mode == "first")
 
 	# Verify Range upgrade costs ($75 / $160 / $320) and total range progression (+25% / +55% / +90%)
 	assert(Balance.get_tower_upgrade_cost("range", 0) == 75)
 	assert(Balance.get_tower_upgrade_cost("range", 1) == 160)
 	assert(Balance.get_tower_upgrade_cost("range", 2) == 320)
-	var base_laser_range: float = Balance.TOWERS["laser"]["range"]
-	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range))
-	laser1.levels["range"] = 1
-	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 1.25))
-	laser1.levels["range"] = 2
-	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 1.55))
-	laser1.levels["range"] = 3
-	assert(is_equal_approx(laser1.get_effective_range(), base_laser_range * 1.90))
-	laser1.levels["range"] = 0
+	var base_blaster_range: float = Balance.TOWERS["blaster"]["range"]
+	assert(is_equal_approx(blaster0.get_effective_range(), base_blaster_range))
+	blaster0.levels["range"] = 1
+	assert(is_equal_approx(blaster0.get_effective_range(), base_blaster_range * 1.25))
+	blaster0.levels["range"] = 2
+	assert(is_equal_approx(blaster0.get_effective_range(), base_blaster_range * 1.55))
+	blaster0.levels["range"] = 3
+	assert(is_equal_approx(blaster0.get_effective_range(), base_blaster_range * 1.90))
+	blaster0.levels["range"] = 0
 
 	assert(wm1.start_wave())
 	var ticks: int = 0
-	while wm1.state != WaveManager.State.BUILD and ticks < 5000:
+	while wm1.state != WaveManager.State.BUILD and ticks < 6000:
 		ticks += 1
 		_step_sim(map1, wm1, 0.05, 0.05)
-	assert(blaster1.is_built and laser1.is_built)
-	assert(GameState.mission.lives == 20, "2 starting towers must hold Wave 1 with 0 leaks, lives=%d" % GameState.mission.lives)
-	assert(killed_count == 20, "Expected 20 Crawler kills on Wave 1, got %d" % killed_count)
+	assert(blaster1.is_built and blaster0.is_built)
+	assert(GameState.mission.lives == 20, "2 starting Blasters must hold Wave 1 with 0 leaks, lives=%d" % GameState.mission.lives)
+	assert(killed_count == 40, "Expected 40 Crawler kills on Wave 1, got %d" % killed_count)
 
 	main1.queue_free()
 
@@ -160,7 +162,7 @@ func _ready() -> void:
 	close_mortar.set_target_mode("fastest")
 	assert(close_mortar._pick_target() == e_weak_fast, "Fastest mode must pick fastest moving enemy")
 	close_mortar.set_target_mode("slowest")
-	assert(close_mortar._pick_target() == e_strong, "Slowest mode must pick slowest moving enemy")
+	assert(close_mortar._pick_target() == e_first, "Slowest mode must pick slowest moving enemy (Crawler 0.75x)")
 
 	var modes_seen: Array[String] = []
 	close_mortar.set_target_mode("first")

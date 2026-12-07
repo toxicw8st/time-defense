@@ -156,8 +156,12 @@ func get_wave_completion_award(wave_num: int) -> int:
 		if not Balance.ENEMIES.has(key):
 			continue
 		var raw_b: float = float(Balance.ENEMIES[key]["money_on_kill"])
-		full_kill_sum += cnt * maxi(1, int(round(raw_b * base_mult)))
-		reduced_kill_sum += cnt * maxi(1, int(round(raw_b * kill_mult)))
+		var full_unit_b: int = maxi(1, int(round(raw_b * base_mult)))
+		var reduced_unit_b: int = maxi(1, int(round(raw_b * kill_mult)))
+		if full_unit_b >= 2 and Balance.KILL_BOUNTY_SHARE < 1.0:
+			reduced_unit_b = mini(full_unit_b - 1, reduced_unit_b)
+		full_kill_sum += cnt * full_unit_b
+		reduced_kill_sum += cnt * reduced_unit_b
 	var pct_share: int = maxi(0, int(round(float(get_wave_expected_bounty(wave_num)) * Balance.WAVE_CLEAR_BOUNTY_SHARE)))
 	var rounding_reconciled: int = maxi(0, full_kill_sum - reduced_kill_sum)
 	return maxi(pct_share, rounding_reconciled)
