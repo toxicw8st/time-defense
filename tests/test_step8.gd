@@ -1224,7 +1224,7 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	# 4e) Enemy Inspector Card & RecipesOverlay responsive layout across all 3 viewports
 	map.inspect_enemy(jugg_s)
 	hud._refresh_all()
-	assert(hud.enemy_inspector_panel.visible and hud.enemy_inspector_label.text.contains("Juggernaut"), "Enemy Inspector must display tapped enemy details")
+	assert(hud.enemy_inspector_panel.visible and hud.enemy_inspector_label.text.contains(Balance.ENEMIES["juggernaut"]["name"]), "Enemy Inspector must display tapped enemy details")
 	hud.open_recipes_overlay()
 	assert(hud.recipes_overlay.visible and hud.recipes_list_box.get_child_count() == 28, "RecipesOverlay must list all 28 combinations")
 	for test_vp in [Vector2(1280.0, 720.0), Vector2(1600.0, 720.0), Vector2(1280.0, 2844.0)]:

@@ -1463,7 +1463,7 @@ const COMBO_EVOLUTIONS: Dictionary = {
 # --- Enemies (Fixed HP — NEVER scaled by wave number; separate s$ and b$) ---
 const ENEMIES: Dictionary = {
 	"crawler": {
-		"name": "Crawler",
+		"name": "Gnawer",
 		"spawn_cost_s": 1, # s$1
 		"bounty_b": 2,     # b$2 ($1 on kill + $1 in wave clear award)
 		"base_hp": 6.0,    # Weak swarm pest: 1 base Blaster hit (8.625 Piercing vs Std) is clean overkill
@@ -1477,7 +1477,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 1,
 	},
 	"rusher": {
-		"name": "Rusher",
+		"name": "Zip-Wing",
 		"spawn_cost_s": 2, # s$2
 		"bounty_b": 6,     # b$6
 		"base_hp": 50.0,
@@ -1491,7 +1491,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 2,
 	},
 	"brute": {
-		"name": "Brute",
+		"name": "Plug-Head",
 		"spawn_cost_s": 8, # s$8
 		"bounty_b": 20,    # b$20
 		"base_hp": 600.0,
@@ -1505,7 +1505,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 5,
 	},
 	"blitzer": {
-		"name": "Blitzer",
+		"name": "Foil-Snapper",
 		"spawn_cost_s": 26, # s$26
 		"bounty_b": 30,     # b$30
 		"base_hp": 250.0,
@@ -1519,7 +1519,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 8,
 	},
 	"juggernaut": {
-		"name": "Juggernaut",
+		"name": "Bore-Major",
 		"spawn_cost_s": 40, # s$40 (cut from s$120; joins regular wave pool after Wave 10)
 		"bounty_b": 50,     # b$50
 		"base_hp": 5000.0,
@@ -1533,7 +1533,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 10,
 	},
 	"colossus": {
-		"name": "Colossus",
+		"name": "Mound-Titan",
 		"spawn_cost_s": 95, # s$95 Wave 16+ Tier-2 Bio-Titan Boss (Armored + Mutated + 2.5%/s Regen!)
 		"bounty_b": 75,     # b$75
 		"base_hp": 14000.0,
@@ -1549,7 +1549,7 @@ const ENEMIES: Dictionary = {
 	},
 	# --- v2.0 BTD5-Inspired Mechanic Enemies (Waves 11+ ONLY; Waves 1-10 remain 100% locked!) ---
 	"stalker": {
-		"name": "Phase Stalker",
+		"name": "Ghost-Nymph",
 		"spawn_cost_s": 14, # s$14
 		"bounty_b": 22,     # b$22
 		"base_hp": 420.0,
@@ -1564,7 +1564,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 11,
 	},
 	"mender": {
-		"name": "Bio-Mender",
+		"name": "Mold-Nurse",
 		"spawn_cost_s": 16, # s$16
 		"bounty_b": 26,     # b$26
 		"base_hp": 1100.0,
@@ -1579,7 +1579,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 13,
 	},
 	"carrier": {
-		"name": "Brood Carrier",
+		"name": "Grub-Sack",
 		"spawn_cost_s": 55, # s$55
 		"bounty_b": 58,     # b$58
 		"base_hp": 3400.0,
@@ -1594,7 +1594,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 15,
 	},
 	"conduit": {
-		"name": "Aegis Conduit",
+		"name": "Dish-Drummer",
 		"spawn_cost_s": 48, # s$48
 		"bounty_b": 52,     # b$52
 		"base_hp": 2600.0,

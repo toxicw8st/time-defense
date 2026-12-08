@@ -2855,25 +2855,25 @@ func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String
 	if counts.has("stutter_hopper"):
 		return "Earl: Glitchy hoppers blink forward and hiccup back. A Chrono Slow bubble pins them right down."
 	if counts.has("stalker"):
-		return "Earl: Cloaked termites ate a stasis spring! Bring a Laser, Chrono Slow, or Railgun, or push Range to Lv 2."
+		return "Earl: Ghost-Nymphs ate a stasis spring! Bring a Laser, Chrono Slow, or Railgun, or push Range to Lv 2."
 	if counts.has("conduit"):
-		return "Earl: Shield bugs incoming with jammed coils. Set a Railgun to Strongest and pop them first."
+		return "Earl: Dish-Drummers incoming with jammed shield coils. Set a Railgun to Strongest and pop them first."
 	if counts.has("colossus"):
-		return "Earl: Giant lunchbox-mutated bug ahead. It shrugs off Slow and regrows fast, so pile on Lasers and Piercing."
+		return "Earl: Mound-Titan hauling slag chimneys ahead. It shrugs off Slow and regrows fast, so pile on Lasers and Piercing."
 	if counts.has("juggernaut"):
-		return "Earl: Heavy Dozer-bugs take 5 lives if they slip past. Stack Piercing, Slow bubbles, and keep Time Freeze handy."
+		return "Earl: Bore-Major soldiers take 5 lives if they slip past. Stack Piercing, Slow bubbles, and keep Time Freeze handy."
 	if counts.has("carrier"):
-		return "Earl: Brood bugs split into little pests on death. Pair Mortar splash with a Slow bubble to mop them up."
+		return "Earl: Grub-Sacks burst into Foil-Snappers and Zip-Wings on death. Pair Mortar splash with a Slow bubble."
 	if counts.has("mender"):
-		return "Earl: Those oozing bugs heal fast and ignore Time tricks. Burn them down with Mortars, Lasers, or Piercing."
+		return "Earl: Mold-Nurses heal fast with breakroom fungus and ignore Time tricks. Burn them down with Mortars or Shred."
 	if counts.has("blitzer"):
-		return "Earl: Shiny foil-eaters bounce Lasers and sprint fast. Meet them with Blasters, Annihilators, or a Slow trap."
+		return "Earl: Foil-Snappers bounce Lasers and sprint fast. Meet them with Blasters, Annihilators, or a Slow trap."
 	if counts.has("brute"):
-		return "Earl: Armored beetles shrug off Mortar shells. Punch right through with Piercing Blasters or Railguns."
+		return "Earl: Plug-Head soldiers shrug off Mortar shells. Punch right through with Piercing Blasters or Railguns."
 	if counts.has("rusher") and wave_num <= 4:
-		return "Earl: Fast espresso-fueled pests coming down the belt. Lasers, Mortars, or a Slow bubble will stop them."
+		return "Earl: Fast Zip-Wing swarmers buzzing down the belt. Lasers, Mortars, or a Slow bubble will swat them."
 	if wave_num <= 1:
-		return "Earl: Tight packs of tiny space termites up first. Two Blasters pop them in one shot each."
+		return "Earl: Tight packs of little Gnawers up first. Two Blasters pop them in one shot each."
 	return "Earl: Regular termites ahead. Lasers hit hardest, and pushing two towers to 3 total ranks unlocks Fusions."
 
 
