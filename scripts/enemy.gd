@@ -241,7 +241,7 @@ func _setup_body_sprite() -> void:
 			_body_target_max = 92.0
 			z_index = 9
 		"megala_moth_wing":
-			_body_target_max = 52.0
+			_body_target_max = 128.0
 			z_index = 11
 		"megala_moth":
 			_body_target_max = 128.0
@@ -262,6 +262,8 @@ func _setup_body_sprite() -> void:
 			_body_target_max = 34.0
 			z_index = 1
 	var tex: Texture2D = SpriteLibrary.get_enemy_texture(enemy_type)
+	if enemy_type == "megala_moth_wing" and wing_slot >= 0:
+		tex = SpriteLibrary.get_enemy_texture("megala_moth_wing_%d" % wing_slot)
 	_body_sprite.texture = tex
 	if tex != null:
 		var sw: float = maxf(1.0, float(tex.get_width()))
@@ -273,6 +275,11 @@ func _setup_body_sprite() -> void:
 		_body_sprite.visible = true
 	else:
 		_body_sprite.visible = false
+
+
+func refresh_boss_wing_sprite() -> void:
+	_setup_body_sprite()
+	_sync_body_sprite()
 
 
 func _sync_body_sprite() -> void:
@@ -290,27 +297,36 @@ func _sync_body_sprite() -> void:
 		mod_col = Color(1.55, 1.55, 1.55, 1.0)
 	if enemy_type == "stalker" and is_effectively_cloaked():
 		mod_col.a = 0.34 + 0.14 * sin(anim_time * 9.0)
+	if enemy_type == "thermos_hauler" and is_time_echo:
+		mod_col = Color(0.55, 0.94, 1.0, 0.62)
 
 	var is_stopped: bool = GameState.is_enemies_frozen or stun_remaining > 0.0
 	var phase_t: float = anim_time + float(enemy_id) * 1.13
 	var stride_scale := Vector2.ONE
 	var draw_off := Vector2.ZERO
 	var wobble_ang: float = ang
-	if enemy_type == "crawler":
+	if enemy_type == "megala_moth_wing" and boss_parent_ref != null:
+		var bp = boss_parent_ref.get_ref()
+		if bp != null and is_instance_valid(bp):
+			draw_off = bp.position - position
+			if not is_stopped:
+				var fl: float = sin(anim_time * (9.5 if wing_slot < 2 else 8.2) + float(wing_slot) * 0.5)
+				stride_scale = Vector2(1.0, 1.0 + 0.06 * fl)
+	elif enemy_type == "crawler":
 		var lane_slot: float = float((enemy_id % 5) - 2) * 3.4
 		draw_off = side * lane_slot
-	if not is_stopped:
-		if enemy_type in ["crawler", "brute", "carrier"]:
-			var leg_spd: float = 16.0 if enemy_type == "crawler" else (10.5 if enemy_type == "brute" else 8.5)
+	if not is_stopped and enemy_type != "megala_moth_wing":
+		if enemy_type in ["crawler", "brute", "carrier", "rust_belcher", "thermos_hauler", "rewind_beetle", "scrap_barge_queen"]:
+			var leg_spd: float = 16.0 if enemy_type == "crawler" else (10.5 if enemy_type in ["brute", "rust_belcher"] else 8.0)
 			var st_wave: float = sin(phase_t * leg_spd)
-			stride_scale = Vector2(1.0 + 0.065 * st_wave, 1.0 - 0.055 * st_wave)
-			wobble_ang = ang + cos(phase_t * leg_spd * 0.5) * 0.045
+			stride_scale = Vector2(1.0 + 0.06 * st_wave, 1.0 - 0.05 * st_wave)
+			wobble_ang = ang + cos(phase_t * leg_spd * 0.5) * 0.04
 			if enemy_type == "crawler":
 				draw_off += side * (sin(phase_t * 6.5) * 0.9)
-		elif enemy_type in ["rusher", "blitzer", "conduit"]:
+		elif enemy_type in ["rusher", "blitzer", "conduit", "stutter_hopper", "freezer_moth"]:
 			draw_off = side * (sin(phase_t * 7.5) * 1.8)
-			stride_scale = Vector2(1.04 + 0.03 * sin(phase_t * 14.0), 0.96 - 0.02 * sin(phase_t * 14.0))
-		elif enemy_type in ["juggernaut", "colossus"]:
+			stride_scale = Vector2(1.04 + 0.04 * sin(phase_t * 14.0), 0.96 - 0.03 * sin(phase_t * 14.0))
+		elif enemy_type in ["juggernaut", "colossus", "megala_moth"]:
 			var stomp_spd: float = 5.2 if enemy_type == "juggernaut" else 4.2
 			var stomp_s: float = sin(phase_t * stomp_spd)
 			stride_scale = Vector2(1.0 - 0.04 * absf(stomp_s), 1.0 + 0.04 * absf(stomp_s))

@@ -8,6 +8,7 @@ class_name GuidePortrait
 var anim_time: float = 0.0
 var talk_timer: float = 0.0
 var mood: String = "smirk" # "smirk" | "excited" | "alert" | "proud"
+var speaker: String = "earl" # "earl" | "helper"
 
 
 func _ready() -> void:
@@ -86,11 +87,15 @@ func _draw() -> void:
 	draw_colored_polygon(beam_pts, Color(accent.r, accent.g, accent.b, 0.16))
 	draw_line(Vector2(cx - 128.0 * s, base_y), Vector2(cx + 128.0 * s, base_y), accent, 3.0 * s)
 
-	# 2b) High-res custom Chrono-Commander Vex portrait sprite (falls back to procedural vector art if absent)
-	var vex_tex: Texture2D = SpriteLibrary.get_character_texture("vex")
-	if vex_tex != null:
-		var tw: float = maxf(1.0, float(vex_tex.get_width()))
-		var th: float = maxf(1.0, float(vex_tex.get_height()))
+	# 2b) High-res custom Earl / H.E.L.P.E.R. portrait sprite (falls back cleanly if absent)
+	var char_tex: Texture2D = SpriteLibrary.get_character_texture(speaker)
+	if char_tex == null:
+		char_tex = SpriteLibrary.get_character_texture("earl")
+	if char_tex == null:
+		char_tex = SpriteLibrary.get_character_texture("vex")
+	if char_tex != null:
+		var tw: float = maxf(1.0, float(char_tex.get_width()))
+		var th: float = maxf(1.0, float(char_tex.get_height()))
 		var fit_s: float = minf((w * 0.98) / tw, (h * 0.95) / th)
 		var talk_bounce: float = absf(sin(anim_time * 13.0)) * 3.8 * s if talk_timer > 0.0 else 0.0
 		var breath_scale: float = 1.0 + sin(anim_time * 3.2) * 0.012 + (0.016 if talk_timer > 0.0 else 0.0)
@@ -103,7 +108,7 @@ func _draw() -> void:
 		elif talk_timer > 0.0:
 			var glow_p: float = 1.0 + 0.05 * absf(sin(anim_time * 11.0))
 			mod_tint = Color(glow_p, glow_p, glow_p, 1.0)
-		draw_texture_rect(vex_tex, Rect2(dst_pos, Vector2(dw, dh)), false, mod_tint)
+		draw_texture_rect(char_tex, Rect2(dst_pos, Vector2(dw, dh)), false, mod_tint)
 		# Subtle holographic transmission scanlines across Vex
 		var scan_step_s: int = maxi(6, int(round(9.0 * s)))
 		var scan_off_s: int = int(fmod(anim_time * 24.0, float(scan_step_s)))

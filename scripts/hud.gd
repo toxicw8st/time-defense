@@ -199,6 +199,7 @@ var pause_music_volume_label: Label = null
 var pause_reduce_shake_check: CheckBox = null
 var pause_reduce_flashes_check: CheckBox = null
 var comms_toast_panel: PanelContainer = null
+var comms_portrait_rect: TextureRect = null
 var comms_speaker_label: Label = null
 var comms_text_label: Label = null
 var _comms_timer: float = 0.0
@@ -2681,7 +2682,8 @@ func _build_wave_intel_ui() -> void:
 
 	wave_intel_vex_rect = TextureRect.new()
 	wave_intel_vex_rect.name = "WaveIntelVexPortrait"
-	wave_intel_vex_rect.texture = SpriteLibrary.get_character_texture("vex")
+	var earl_tex: Texture2D = SpriteLibrary.get_character_texture("earl")
+	wave_intel_vex_rect.texture = earl_tex if earl_tex != null else SpriteLibrary.get_character_texture("vex")
 	wave_intel_vex_rect.custom_minimum_size = Vector2(44.0, 44.0)
 	wave_intel_vex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wave_intel_vex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -3092,6 +3094,15 @@ func _build_comms_toast_ui() -> void:
 	hb.add_theme_constant_override("separation", 8)
 	comms_toast_panel.add_child(hb)
 
+	comms_portrait_rect = TextureRect.new()
+	comms_portrait_rect.name = "CommsPortraitRect"
+	comms_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	comms_portrait_rect.custom_minimum_size = Vector2(32.0, 32.0)
+	comms_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	comms_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	comms_portrait_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(comms_portrait_rect)
+
 	comms_speaker_label = Label.new()
 	comms_speaker_label.name = "CommsSpeakerLabel"
 	comms_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3127,18 +3138,41 @@ func show_chrono_comms(category: String, force_priority: bool = false) -> void:
 	var line: Dictionary = ComedyLines.pick_banter(category)
 	if line.is_empty():
 		return
-	var scol: Color = line["color"]
+	show_custom_comms(str(line.get("speaker", "earl")), str(line.get("text", "")), 5.4, true)
+
+
+func show_custom_comms(speaker_key: String, text: String, duration: float = 5.8, force_priority: bool = true) -> void:
+	if comms_toast_panel == null or comms_speaker_label == null or comms_text_label == null or text == "":
+		return
+	if start_menu_overlay != null and start_menu_overlay.visible:
+		return
+	if end_overlay != null and end_overlay.visible:
+		return
+	if not force_priority and _comms_cooldown > 0.0:
+		return
+	var spk: Dictionary = ComedyLines.SPEAKERS.get(speaker_key, ComedyLines.SPEAKERS["earl"])
+	var scol: Color = spk["color"]
 	var is_port: bool = (_current_layout_mode == "portrait")
 	comms_toast_panel.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.08, 0.14, 0.92), scol, 8, 12.0 if is_port else 10.0, 8.0 if is_port else 6.0))
-	comms_speaker_label.text = "[%s]" % str(line["tag"])
+	if comms_portrait_rect != null:
+		var p_tex: Texture2D = SpriteLibrary.get_character_texture(speaker_key)
+		if p_tex == null:
+			p_tex = SpriteLibrary.get_character_texture("earl")
+		if p_tex == null:
+			p_tex = SpriteLibrary.get_character_texture("vex")
+		comms_portrait_rect.texture = p_tex
+		comms_portrait_rect.visible = (p_tex != null)
+		var p_sz: float = 46.0 if is_port else 32.0
+		comms_portrait_rect.custom_minimum_size = Vector2(p_sz, p_sz)
+	comms_speaker_label.text = "[%s]" % str(spk["tag"])
 	comms_speaker_label.add_theme_color_override("font_color", scol)
 	comms_speaker_label.add_theme_font_size_override("font_size", 18 if is_port else 12)
-	comms_text_label.text = str(line["text"])
+	comms_text_label.text = text
 	comms_text_label.add_theme_font_size_override("font_size", 18 if is_port else 12)
 	comms_toast_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	comms_toast_panel.visible = true
 	_reposition_comms_toast()
-	_comms_timer = 5.4
+	_comms_timer = duration
 	_comms_cooldown = 4.2
 
 
@@ -3161,8 +3195,9 @@ func _reposition_comms_toast() -> void:
 		x_pos = safe_x + 12.0
 	# Give the autowrapped text label a concrete width BEFORE sizing so Godot never wraps
 	# at 1px width into a giant 550px-tall blank box that pushes text off the top of the screen!
+	var portrait_w: float = (54.0 if is_port else 40.0) if (comms_portrait_rect != null and comms_portrait_rect.visible) else 0.0
 	var speaker_w: float = maxf(54.0, float(comms_speaker_label.text.length()) * (11.5 if is_port else 8.0) + 12.0)
-	var text_w: float = maxf(160.0, tw - speaker_w - 36.0)
+	var text_w: float = maxf(160.0, tw - speaker_w - portrait_w - 36.0)
 	comms_text_label.custom_minimum_size = Vector2(text_w, 0.0)
 	var chars_per_line: float = maxf(16.0, text_w / (10.2 if is_port else 6.8))
 	var est_lines: int = clampi(int(ceil(float(maxi(1, comms_text_label.text.length())) / chars_per_line)), 1, 3)
@@ -5742,7 +5777,18 @@ func _on_event_logged(message: String) -> void:
 		show_chrono_comms("rift_surge", true)
 	elif message.contains("Combined into") or message.contains("COMBINED:") or message.contains("MERGED:"):
 		trigger_guide_beat("first_combine")
-		show_chrono_comms("combine", true)
+		var beats: Dictionary = GameState.mission.seen_radio_beats
+		if (message.contains("Rail") or message.contains("Paradox") or message.contains("Singularity")) and not beats.get("absurd_combo_railgun", false):
+			beats["absurd_combo_railgun"] = true
+			show_chrono_comms("absurd_combo_railgun", true)
+		elif (message.contains("Gravity") or message.contains("Stasis") or message.contains("Singularity Mortar")) and not beats.get("absurd_combo_mortar", false):
+			beats["absurd_combo_mortar"] = true
+			show_chrono_comms("absurd_combo_mortar", true)
+		elif (message.contains("Twin-Gauss") or message.contains("Obliterator") or message.contains("Annihilator")) and not beats.get("absurd_combo_annihilator", false):
+			beats["absurd_combo_annihilator"] = true
+			show_chrono_comms("absurd_combo_annihilator", true)
+		else:
+			show_chrono_comms("combine", true)
 	elif message.begins_with("* APEX T5"):
 		show_chrono_comms("apex_t5", true)
 	elif message.begins_with("TIER 4 EVOLVED"):
@@ -6810,7 +6856,21 @@ func _on_wave_state_changed(new_state: int) -> void:
 			_comms_last_wave_banter = w_now
 			var prev_d: Dictionary = wave_manager_ref.get_preview_data(w_now)
 			var cnts: Dictionary = prev_d.get("counts", {})
-			if Balance.get_rift_surge_tier(w_now) > 0 and ((w_now - Balance.ENDLESS_RIFT_START_WAVE) % Balance.ENDLESS_RIFT_SURGE_INTERVAL) == 0:
+			var beats: Dictionary = GameState.mission.seen_radio_beats
+			var fired_first: bool = false
+			for ek_r in ["megala_moth", "scrap_barge_queen", "rewind_beetle", "freezer_moth", "thermos_hauler", "rust_belcher", "stutter_hopper"]:
+				var bkey: String = "first_" + ek_r
+				if cnts.has(ek_r) and not beats.get(bkey, false):
+					beats[bkey] = true
+					show_chrono_comms(bkey, true)
+					fired_first = true
+					break
+			if fired_first:
+				pass
+			elif w_now == 1 and not beats.get("sector_log", false):
+				beats["sector_log"] = true
+				show_custom_comms("helper", ComedyLines.get_level_lore(GameState.selected_map_level), 7.2, true)
+			elif Balance.get_rift_surge_tier(w_now) > 0 and ((w_now - Balance.ENDLESS_RIFT_START_WAVE) % Balance.ENDLESS_RIFT_SURGE_INTERVAL) == 0:
 				show_chrono_comms("rift_surge", true)
 			elif cnts.has("stalker") and w_now == 11:
 				show_chrono_comms("cloak_wave", true)

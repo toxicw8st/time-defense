@@ -67,7 +67,10 @@ class MissionState:
 		"charges_fired": 0,
 		"money_earned": 0,
 		"research_earned": 0,
+		"time_towers_built": 0,
+		"cold_lunch_awarded": false,
 	}
+	var seen_radio_beats: Dictionary = {}
 
 var mission: MissionState = MissionState.new()
 var mission_elapsed_seconds: float = 0.0
@@ -97,6 +100,7 @@ var meta_research_ranks: Dictionary = {
 	"hive_breaker": 0,
 }
 var level_medals: Dictionary = {} # level_id (int) -> {"cleared": bool, "best_difficulty": String, "best_wave": int}
+var achievements: Dictionary = {"cold_lunch": false}
 var selected_mission_level: int = Balance.BASE_ATTACK_DEFAULT_LEVEL # 1/N rule: Level 1..5 shots
 var selected_map_level: int = 1 # Map layout 1..5
 var difficulty_key: String = "standard" # "standard" | "hard" | "nightmare"
@@ -135,6 +139,8 @@ func save_meta_progress(path: String = SAVE_FILE_PATH) -> bool:
 		cfg.set_value("ranks", k, int(meta_research_ranks[k]))
 	for lvl_id in level_medals.keys():
 		cfg.set_value("medals", "level_%d" % int(lvl_id), level_medals[lvl_id])
+	for ach_k in achievements.keys():
+		cfg.set_value("achievements", str(ach_k), bool(achievements[ach_k]))
 	cfg.set_value("prefs", "difficulty", difficulty_key)
 	cfg.set_value("prefs", "prompts_muted", prompts_muted)
 	cfg.set_value("prefs", "guide_completed", guide_completed)
@@ -157,12 +163,15 @@ func load_meta_progress(path: String = SAVE_FILE_PATH) -> bool:
 	for k in meta_research_ranks.keys():
 		meta_research_ranks[k] = maxi(0, int(cfg.get_value("ranks", k, 0)))
 	level_medals.clear()
+	achievements["cold_lunch"] = false
 	for lvl_id in range(1, Balance.MAX_MISSION_LEVELS + 1):
 		var key_str: String = "level_%d" % lvl_id
 		if cfg.has_section_key("medals", key_str):
 			var v = cfg.get_value("medals", key_str, {})
 			if v is Dictionary:
 				level_medals[lvl_id] = v
+	for ach_k in achievements.keys():
+		achievements[ach_k] = bool(cfg.get_value("achievements", str(ach_k), false))
 	var saved_diff: String = str(cfg.get_value("prefs", "difficulty", "standard"))
 	if Balance.DIFFICULTY_PRESETS.has(saved_diff):
 		difficulty_key = saved_diff
@@ -433,6 +442,7 @@ func reset_meta_progression() -> void:
 	for k in meta_research_ranks.keys():
 		meta_research_ranks[k] = 0
 	level_medals.clear()
+	achievements["cold_lunch"] = false
 	selected_mission_level = Balance.BASE_ATTACK_DEFAULT_LEVEL
 	selected_map_level = 1
 	difficulty_key = "standard"
@@ -604,6 +614,25 @@ func lose_lives(amount: int, enemy_type: String = "crawler", world_pos: Vector2 
 		end_mission("lost", "Player base fell (0 lives remaining)")
 
 
+func is_time_tower_type(tower_type: String) -> bool:
+	return tower_type == "slow" or tower_type == "railgun" or tower_type.contains("slow") or tower_type.contains("railgun")
+
+
+func record_tower_constructed(tower_type: String) -> void:
+	if is_time_tower_type(tower_type):
+		mission.stats["time_towers_built"] = int(mission.stats.get("time_towers_built", 0)) + 1
+
+
+func is_cold_lunch_eligible() -> bool:
+	if is_sandbox_mode or mission == null:
+		return false
+	if int(mission.stats.get("time_towers_built", 0)) > 0:
+		return false
+	var pu: Dictionary = mission.stats.get("powers_used", {})
+	var total_p: int = int(pu.get("pause", 0)) + int(pu.get("haste", 0)) + int(pu.get("rewind", 0))
+	return total_p == 0
+
+
 func end_mission(outcome: String, reason: String) -> void:
 	if mission.is_over:
 		return
@@ -612,6 +641,10 @@ func end_mission(outcome: String, reason: String) -> void:
 	mission.end_reason = reason
 	is_clock_paused = true
 	if outcome == "won":
+		if is_cold_lunch_eligible():
+			mission.stats["cold_lunch_awarded"] = true
+			achievements["cold_lunch"] = true
+			save_meta_progress()
 		record_level_clear(selected_map_level, difficulty_key, maxi(1, mission.wave_number - 1))
 	else:
 		record_best_wave(selected_map_level, maxi(1, int(mission.stats.get("waves_completed", 0))))

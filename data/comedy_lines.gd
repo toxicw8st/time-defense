@@ -198,6 +198,37 @@ const BANTER: Dictionary = {
 		{"speaker": "helper", "text": "Refinery Tech upgraded. Output logged as compound interest."},
 		{"speaker": "earl", "text": "Now we're talking! Look at that salvage roll in. Told you I was good with budgets."},
 	],
+	# --- Phase 3: Once-Per-Run First-Appearance Enemy, Boss & Absurd-Combo Radio Popups ---
+	"first_stutter_hopper": [
+		{"speaker": "earl", "text": "Whoa, did that bug just blink forward and then backward? Uh, yeah, my spare relay wire is missing."},
+	],
+	"first_rust_belcher": [
+		{"speaker": "helper", "text": "Oxide-loaded pest detected. Detonation produces temporary armor haze for nearby units."},
+	],
+	"first_thermos_hauler": [
+		{"speaker": "earl", "text": "Hey! That's my good coffee thermos! Drop it before it spits out a second copy of itself!"},
+	],
+	"first_freezer_moth": [
+		{"speaker": "helper", "text": "Cryo-valve pest in sector. Localized turret frost risk. Snipe from range or trigger Overclock."},
+	],
+	"first_rewind_beetle": [
+		{"speaker": "earl", "text": "Wait, is that beetle wearing the breakroom wall clock?! Hit it with Slow before it rewinds our hits!"},
+	],
+	"first_scrap_barge_queen": [
+		{"speaker": "helper", "text": "Heavy salvage matriarch logged. Hull damage triggers periodic pest drop pods."},
+	],
+	"first_megala_moth": [
+		{"speaker": "earl", "text": "Oh boy, that's the Megala-Moth! Set First for front wings, Last for rear wings, Strongest for the body!"},
+	],
+	"absurd_combo_railgun": [
+		{"speaker": "earl", "text": "I just drew a long arrow on a greasy napkin. Helper, why is the hallway humming like a microwave?"},
+	],
+	"absurd_combo_mortar": [
+		{"speaker": "helper", "text": "Parcel launcher modified per sketch. Local gravity now classified as optional."},
+	],
+	"absurd_combo_annihilator": [
+		{"speaker": "earl", "text": "Did the asteroid just shift three millimeters? ...I mean, yeah! Calculated recoil! Totally meant to do that."},
+	],
 }
 
 static var _banter_cursors: Dictionary = {}
@@ -242,6 +273,11 @@ static func get_end_of_run_review(outcome: String, m: Object) -> Dictionary:
 	var has: int = int(m.stats["powers_used"].get("haste", 0))
 	var c_stage: int = int(m.citadel_stage)
 	if outcome == "won":
+		if bool(m.stats.get("cold_lunch_awarded", false)):
+			return {
+				"badge": "ACHIEVEMENT UNLOCKED: COLD LUNCH",
+				"note": "EARL: Wait, we beat all 40 waves without touching my lunchbox—so why were the bugs still glowing?\nH.E.L.P.E.R.: Main fabricator core wired to stasis coil at shift start. Surplus runoff vented down waste chute. Tuna melt remains fresh.",
+			}
 		if c_stage >= 3:
 			return {
 				"badge": "100% PEST-FREE TIMELINE",

@@ -1381,6 +1381,7 @@ func build_tower_on_pad(pad_idx: int, tower_type: String) -> TowerUnit:
 	next_tower_id += 1
 	pad_occupancy[pad_idx] = tower
 	placed_towers.append(tower)
+	GameState.record_tower_constructed(tower_type)
 	recompute_support_auras()
 	preview_tower_type = ""
 	if AnalyticsManager != null:
@@ -1412,6 +1413,7 @@ func build_tower_in_zone(drop_pos: Vector2, tower_type: String, zone_idx: int = 
 	if assigned_pad >= 0 and assigned_pad < pad_occupancy.size() and pad_occupancy[assigned_pad] == null:
 		pad_occupancy[assigned_pad] = tower
 	placed_towers.append(tower)
+	GameState.record_tower_constructed(tower_type)
 	recompute_support_auras()
 	preview_tower_type = ""
 	selected_zone_index = zone_idx
@@ -1999,6 +2001,7 @@ func _attach_megala_moth_wings(body: EnemyUnit, wave_num: int) -> void:
 		wing.wing_slot = int(ws["slot"])
 		wing.wing_path_offset = float(ws["path_off"])
 		wing.wing_lateral_offset = float(ws["lat_off"])
+		wing.refresh_boss_wing_sprite()
 		wing.leaked.connect(_on_unit_leaked)
 		wing.died.connect(_on_unit_died)
 		body.boss_wings.append(wing)

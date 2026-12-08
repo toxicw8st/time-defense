@@ -437,6 +437,8 @@ func _add_home_nav_card(action_key: String, title_txt: String, desc_txt: String,
 
 func _refresh_home_page() -> void:
 	var stars_txt: String = "★ %d / %d Campaign Stars" % [GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars()]
+	if bool(GameState.achievements.get("cold_lunch", false)):
+		stars_txt += "  •  Cold Lunch Unlocked"
 	var res_txt: String = "Research: %d R" % GameState.meta_research
 	home_stars_label.text = stars_txt
 	home_research_label.text = res_txt
