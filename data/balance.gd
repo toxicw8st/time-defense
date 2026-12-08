@@ -1505,7 +1505,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 5,
 	},
 	"blitzer": {
-		"name": "Foil-Snapper",
+		"name": "Silver-Dash",
 		"spawn_cost_s": 26, # s$26
 		"bounty_b": 30,     # b$30
 		"base_hp": 250.0,
@@ -1611,7 +1611,7 @@ const ENEMIES: Dictionary = {
 	},
 	# --- Phase 5B: 6 Mutated Space Termites (Waves 14-39 Variety Overhaul) ---
 	"stutter_hopper": {
-		"name": "Stutter-Hopper",
+		"name": "Trap-Skipper",
 		"spawn_cost_s": 18,
 		"bounty_b": 26,
 		"base_hp": 520.0,
@@ -1625,7 +1625,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 14,
 	},
 	"rust_belcher": {
-		"name": "Rust-Belcher",
+		"name": "Rust-Popper",
 		"spawn_cost_s": 30,
 		"bounty_b": 38,
 		"base_hp": 1650.0,
@@ -1642,7 +1642,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 17,
 	},
 	"thermos_hauler": {
-		"name": "Thermos Hauler",
+		"name": "Thermos-Pot",
 		"spawn_cost_s": 68,
 		"bounty_b": 68,
 		"base_hp": 4600.0,
@@ -1690,7 +1690,7 @@ const ENEMIES: Dictionary = {
 		"first_wave": 24,
 	},
 	"scrap_barge_queen": {
-		"name": "Scrap-Barge Queen",
+		"name": "Pod-Weaver",
 		"spawn_cost_s": 92,
 		"bounty_b": 82,
 		"base_hp": 11500.0,

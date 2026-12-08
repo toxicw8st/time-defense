@@ -10,48 +10,48 @@
 	},
 	"enemy:blitzer": {
 		"base_h_ratio": 1.0,
-		"h": 83,
+		"h": 146,
 		"path": "res://assets/sprites/enemies/blitzer.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 168
+		"w": 164
 	},
 	"enemy:brute": {
 		"base_h_ratio": 1.0,
-		"h": 142,
+		"h": 142.0,
 		"path": "res://assets/sprites/enemies/brute.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 176
+		"w": 176.0
 	},
 	"enemy:carrier": {
 		"base_h_ratio": 1.0,
-		"h": 101,
+		"h": 101.0,
 		"path": "res://assets/sprites/enemies/carrier.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 200
+		"w": 200.0
 	},
 	"enemy:colossus": {
 		"base_h_ratio": 1.0,
-		"h": 216,
+		"h": 216.0,
 		"path": "res://assets/sprites/enemies/colossus.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 228
+		"w": 228.0
 	},
 	"enemy:conduit": {
 		"base_h_ratio": 1.0,
-		"h": 150,
+		"h": 150.0,
 		"path": "res://assets/sprites/enemies/conduit.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 184
+		"w": 184.0
 	},
 	"enemy:crawler": {
 		"base_h_ratio": 1.0,
@@ -64,21 +64,21 @@
 	},
 	"enemy:juggernaut": {
 		"base_h_ratio": 1.0,
-		"h": 174,
+		"h": 174.0,
 		"path": "res://assets/sprites/enemies/juggernaut.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 208
+		"w": 208.0
 	},
 	"enemy:mender": {
 		"base_h_ratio": 1.0,
-		"h": 142,
+		"h": 142.0,
 		"path": "res://assets/sprites/enemies/mender.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 168
+		"w": 168.0
 	},
 	"enemy:rusher": {
 		"base_h_ratio": 1.0,
@@ -91,12 +91,12 @@
 	},
 	"enemy:stalker": {
 		"base_h_ratio": 1.0,
-		"h": 114,
+		"h": 114.0,
 		"path": "res://assets/sprites/enemies/stalker.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 160
+		"w": 160.0
 	},
 	"structure:alien_base": {
 		"base_h_ratio": 1.0,

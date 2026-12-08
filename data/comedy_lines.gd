@@ -66,19 +66,19 @@ const ENEMY_FLAVOR: Dictionary = {
 	"crawler": "Basic worker termite. Tiny, slow, soft—but they pour out of the shafts in tight carpets.",
 	"rusher": "Winged swarmer termite buzzing on spilled espresso grounds. Fast, squishy, zero armor.",
 	"brute": "Cork-headed soldier termite whose flat steel skull blocks narrow shafts like a walking hatch.",
-	"blitzer": "Ate too much galley aluminum foil. Bounces laser beams and rockets forward with snapping jaws.",
+	"blitzer": "Mirror-shelled silver ant tearing down the belt. Bounces lasers clean off its back.",
 	"juggernaut": "Colossal Major soldier with a chrome-plated dome skull and ore-crusher jaws. Costs 5 lives on breach.",
 	"colossus": "Overgrown mound-builder hauling vented ore-slag chimneys and regrowing armor fast. Pile on Lasers and Piercing.",
 	"stalker": "Translucent tunnel nymph that swallowed a stasis spring and keeps flickering off the cameras. Push Range to Lv 2.",
 	"mender": "Snouted termite farming glowing breakroom fungus on its back to patch its shell. Burn or shred it down.",
-	"carrier": "Swollen brood matron stuffed like a pinata with Foil-Snappers and Zip-Wings. Bring splash damage.",
+	"carrier": "Swollen brood matron stuffed like a pinata with Silver-Dashes and Zip-Wings. Bring splash damage.",
 	"conduit": "Soldier with a bent intercom dish wedged into its snout, projecting a shield dome over nearby bugs. Snipe it first.",
-	"stutter_hopper": "Chewed a breakroom relay wire. Blinks ahead, hiccups backward, and lurches forward again.",
-	"rust_belcher": "Exploding-backpack termite full of iron oxide. Pops into a rust cloud on death that toughens nearby bugs.",
-	"thermos_hauler": "Lugging Earl's stolen stasis thermos. Spills hoppers and leaves a half-health Time Echo behind.",
+	"stutter_hopper": "Trap-jaw ant that chewed a relay wire. Snaps itself forward, hiccups back, and lunges again.",
+	"rust_belcher": "Exploding ant swollen with iron oxide. Pops on death into a dust cloud that toughens nearby bugs.",
+	"thermos_hauler": "Honeypot ant that drank Earl's whole stasis thermos. Spills Trap-Skippers and leaves a half-health Time Echo.",
 	"freezer_moth": "Ate a leaky cryo-valve. Rare pest that briefly frosts one nearby turret when damaged.",
 	"rewind_beetle": "Wearing the breakroom wall clock upside down. Undoes recent damage unless slowed or frozen.",
-	"scrap_barge_queen": "Massive salvage barge bug. Dumps a fresh termite squad every time it loses a quarter of its hull.",
+	"scrap_barge_queen": "Armored weaver ant hauling three stitched drop pods. Dumps a fresh squad every quarter of its health.",
 	"megala_moth": "The giant royal alate queen of Rock 42. Clip her 4 wings with First and Last to slow her and strip her armor, or focus Strongest on her body.",
 	"megala_moth_wing": "One of the Megala-Moth's four stasis-charged wings. Breaking it slows the boss and weakens her armored core.",
 }
@@ -200,13 +200,13 @@ const BANTER: Dictionary = {
 	],
 	# --- Phase 3: Once-Per-Run First-Appearance Enemy, Boss & Absurd-Combo Radio Popups ---
 	"first_stutter_hopper": [
-		{"speaker": "earl", "text": "Whoa, did that bug just blink forward and then backward? Uh, yeah, my spare relay wire is missing."},
+		{"speaker": "earl", "text": "Whoa, did that trap-jaw ant just snap itself forward and backward? Yeah, my spare relay wire is gone."},
 	],
 	"first_rust_belcher": [
-		{"speaker": "helper", "text": "Oxide-loaded pest detected. Detonation produces temporary armor haze for nearby units."},
+		{"speaker": "helper", "text": "Classification note: exploding ant, not a termite. Detonation coats nearby bugs in armor dust."},
 	],
 	"first_thermos_hauler": [
-		{"speaker": "earl", "text": "Hey! That's my good coffee thermos! Drop it before it spits out a second copy of itself!"},
+		{"speaker": "earl", "text": "Hey, that honeypot ant drank my whole stasis thermos! Drop it before it spits out a second copy!"},
 	],
 	"first_freezer_moth": [
 		{"speaker": "helper", "text": "Cryo-valve pest in sector. Localized turret frost risk. Snipe from range or trigger Overclock."},
@@ -215,7 +215,7 @@ const BANTER: Dictionary = {
 		{"speaker": "earl", "text": "Wait, is that beetle wearing the breakroom wall clock?! Hit it with Slow before it rewinds our hits!"},
 	],
 	"first_scrap_barge_queen": [
-		{"speaker": "helper", "text": "Heavy salvage matriarch logged. Hull damage triggers periodic pest drop pods."},
+		{"speaker": "helper", "text": "Heavy weaver ant logged. Three stitched drop pods attached. Hull damage releases reinforcements."},
 	],
 	"first_megala_moth": [
 		{"speaker": "earl", "text": "Oh boy, that's the Megala-Moth! Set First for front wings, Last for rear wings, Strongest for the body!"},

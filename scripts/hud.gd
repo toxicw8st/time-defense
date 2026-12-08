@@ -2865,17 +2865,17 @@ func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String
 	if counts.has("megala_moth"):
 		return "Earl: Megala-Moth! Set First for front wings, Last for rear wings, and Strongest for the armored body!"
 	if counts.has("scrap_barge_queen"):
-		return "Earl: Scrap-Barge Queen drops fresh termites every quarter hull! Bring Piercing and Mortar splash."
+		return "Earl: Pod-Weaver drops a fresh pod of bugs every quarter hull! Bring Piercing and Mortar splash."
 	if counts.has("rewind_beetle"):
 		return "Earl: That bug stole the breakroom wall clock and undoes damage! Slow or Freeze it to jam its clock."
 	if counts.has("freezer_moth"):
 		return "Earl: Rare Freezer-Moth ahead—it frosts nearby guns on hit. Snipe it long-range or clear frost with Overclock."
 	if counts.has("thermos_hauler"):
-		return "Earl: That one stole my good thermos! Watch for spilled hoppers and its half-health Time Echo."
+		return "Earl: That honeypot ant drank my good thermos! Watch for spilled Trap-Skippers and its half-health Time Echo."
 	if counts.has("rust_belcher"):
-		return "Earl: Rust-Belchers burst into tough dust clouds on death. Pop them early or shred armor through the haze."
+		return "Earl: Rust-Poppers burst into tough dust clouds on death. Pop them early or shred armor through the haze."
 	if counts.has("stutter_hopper"):
-		return "Earl: Glitchy hoppers blink forward and hiccup back. A Chrono Slow bubble pins them right down."
+		return "Earl: Trap-Skippers snap forward and hiccup back. A Chrono Slow bubble pins them right down."
 	if counts.has("stalker"):
 		return "Earl: Ghost-Nymphs ate a stasis spring! Bring a Laser, Chrono Slow, or Railgun, or push Range to Lv 2."
 	if counts.has("conduit"):
@@ -2885,11 +2885,11 @@ func _build_wave_intel_tactical_tip(wave_num: int, counts: Dictionary) -> String
 	if counts.has("juggernaut"):
 		return "Earl: Bore-Major soldiers take 5 lives if they slip past. Stack Piercing, Slow bubbles, and keep Time Freeze handy."
 	if counts.has("carrier"):
-		return "Earl: Grub-Sacks burst into Foil-Snappers and Zip-Wings on death. Pair Mortar splash with a Slow bubble."
+		return "Earl: Grub-Sacks burst into Silver-Dashes and Zip-Wings on death. Pair Mortar splash with a Slow bubble."
 	if counts.has("mender"):
 		return "Earl: Mold-Nurses heal fast with breakroom fungus and ignore Time tricks. Burn them down with Mortars or Shred."
 	if counts.has("blitzer"):
-		return "Earl: Foil-Snappers bounce Lasers and sprint fast. Meet them with Blasters, Annihilators, or a Slow trap."
+		return "Earl: Silver-Dash ants bounce Lasers and sprint fast. Meet them with Blasters, Annihilators, or a Slow trap."
 	if counts.has("brute"):
 		return "Earl: Plug-Head soldiers shrug off Mortar shells. Punch right through with Piercing Blasters or Railguns."
 	if counts.has("rusher") and wave_num <= 4:
