@@ -6,6 +6,7 @@ signal tower_selected(tower: TowerUnit)
 signal enemy_inspected(enemy: EnemyUnit)
 signal citadel_clicked
 signal selection_cleared
+signal staged_placement_changed(active: bool)
 
 const MAP_WIDTH: float = 940.0
 const MAP_HEIGHT: float = 480.0
@@ -151,6 +152,15 @@ var drag_drop_pos: Vector2 = Vector2.ZERO
 var drag_status_reason: String = ""
 var drag_merge_target: TowerUnit = null
 var drag_merge_combo_type: String = ""
+var staged_tower_type: String = ""
+var staged_drop_pos: Vector2 = Vector2(-1.0, -1.0)
+var staged_zone_index: int = -1
+var staged_snap_pad_index: int = -1
+var staged_merge_target: TowerUnit = null
+var staged_merge_combo_type: String = ""
+var staged_merge_cost: int = 0
+var staged_valid: bool = false
+var staged_status_reason: String = ""
 var combine_source_tower: TowerUnit = null
 var inspected_enemy: EnemyUnit = null
 var _shake_timer: float = 0.0
@@ -416,6 +426,7 @@ func load_level(level_id: int) -> void:
 	active_player_base_pos = cfg["player_base_pos"]
 	_build_path_curve()
 	_init_ambient_particles()
+	cancel_staged_placement()
 	clear_all_towers()
 	reset_user_zoom()
 	_queue_static_redraw()
@@ -643,6 +654,138 @@ func cancel_drag_placement() -> void:
 	drag_merge_combo_type = ""
 	hovered_pad_index = -1
 	queue_redraw()
+
+
+func has_staged_placement() -> bool:
+	return staged_tower_type != "" and staged_valid
+
+
+func get_staged_screen_pos() -> Vector2:
+	if not has_staged_placement():
+		return Vector2(-1.0, -1.0)
+	return staged_drop_pos * scale + position
+
+
+func is_screen_pos_near_staged(global_screen_pos: Vector2, radius_px: float = 54.0) -> bool:
+	if not has_staged_placement():
+		return false
+	return global_screen_pos.distance_to(get_staged_screen_pos()) <= radius_px
+
+
+func get_staged_placement_cost() -> int:
+	if not has_staged_placement():
+		return 0
+	if staged_merge_target != null and is_instance_valid(staged_merge_target) and staged_merge_cost > 0:
+		return staged_merge_cost
+	return int(Balance.TOWERS.get(staged_tower_type, {}).get("cost", 0))
+
+
+func stage_drag_placement(tower_type: String, global_screen_pos: Vector2) -> bool:
+	var eff_scale: Vector2 = Vector2(maxf(0.01, scale.x), maxf(0.01, scale.y))
+	var local_pos: Vector2 = (global_screen_pos - position) / eff_scale
+	var eval: Dictionary = evaluate_drop_position(local_pos, tower_type)
+	drag_tower_type = ""
+	drag_snap_pad_index = -1
+	drag_zone_index = -1
+	drag_valid_drop = false
+	drag_merge_target = null
+	drag_merge_combo_type = ""
+	hovered_pad_index = -1
+	if bool(eval["valid"]):
+		staged_tower_type = tower_type
+		staged_drop_pos = eval["pos"]
+		staged_zone_index = int(eval["zone_idx"])
+		staged_snap_pad_index = int(eval["pad_idx"])
+		staged_merge_target = eval.get("merge_target", null)
+		staged_merge_combo_type = str(eval.get("combo_type", ""))
+		staged_merge_cost = int(eval.get("merge_cost", 0))
+		staged_valid = true
+		staged_status_reason = str(eval["reason"])
+		pending_build_type = ""
+		staged_placement_changed.emit(true)
+		queue_redraw()
+		return true
+	if str(eval.get("mode", "")) == "combine":
+		var fail_t: TowerUnit = eval.get("merge_target", null)
+		var fail_pos: Vector2 = fail_t.position if fail_t != null else local_pos
+		var rsn_txt: String = str(eval.get("reason", "CANNOT COMBINE"))
+		spawn_floater(fail_pos + Vector2(-62.0, -32.0), rsn_txt + "!", Color(1.0, 0.45, 0.38))
+		GameState.event_logged.emit(rsn_txt)
+	cancel_staged_placement()
+	return false
+
+
+func update_staged_placement(global_screen_pos: Vector2) -> bool:
+	if staged_tower_type == "":
+		return false
+	update_drag_placement(staged_tower_type, global_screen_pos)
+	return drag_valid_drop
+
+
+func finish_staged_reposition(global_screen_pos: Vector2) -> bool:
+	if staged_tower_type == "":
+		return false
+	var eff_scale: Vector2 = Vector2(maxf(0.01, scale.x), maxf(0.01, scale.y))
+	var local_pos: Vector2 = (global_screen_pos - position) / eff_scale
+	var eval: Dictionary = evaluate_drop_position(local_pos, staged_tower_type)
+	drag_tower_type = ""
+	drag_snap_pad_index = -1
+	drag_zone_index = -1
+	drag_valid_drop = false
+	drag_merge_target = null
+	drag_merge_combo_type = ""
+	hovered_pad_index = -1
+	if bool(eval["valid"]):
+		staged_drop_pos = eval["pos"]
+		staged_zone_index = int(eval["zone_idx"])
+		staged_snap_pad_index = int(eval["pad_idx"])
+		staged_merge_target = eval.get("merge_target", null)
+		staged_merge_combo_type = str(eval.get("combo_type", ""))
+		staged_merge_cost = int(eval.get("merge_cost", 0))
+		staged_valid = true
+		staged_status_reason = str(eval["reason"])
+		staged_placement_changed.emit(true)
+		queue_redraw()
+		return true
+	# Keep previously valid staged ghost safely parked if finger slipped off a zone!
+	spawn_floater(staged_drop_pos + Vector2(-56.0, -32.0), "Invalid spot — kept previous spot", Color(1.0, 0.80, 0.40))
+	staged_placement_changed.emit(true)
+	queue_redraw()
+	return false
+
+
+func confirm_staged_placement() -> TowerUnit:
+	if not has_staged_placement():
+		return null
+	var t_type: String = staged_tower_type
+	var pos: Vector2 = staged_drop_pos
+	var eval: Dictionary = evaluate_drop_position(pos, t_type)
+	cancel_staged_placement()
+	if not bool(eval["valid"]):
+		spawn_floater(pos + Vector2(-46.0, -28.0), str(eval.get("reason", "CANNOT PLACE")), Color(1.0, 0.45, 0.38))
+		return null
+	if str(eval.get("mode", "build")) == "combine":
+		return combine_tower_with_shop(eval.get("merge_target", null), t_type)
+	var p_idx: int = int(eval["pad_idx"])
+	if p_idx >= 0 and pad_occupancy[p_idx] == null:
+		return build_tower_on_pad(p_idx, t_type)
+	return build_tower_in_zone(eval["pos"], t_type, int(eval["zone_idx"]))
+
+
+func cancel_staged_placement() -> void:
+	var was_staged: bool = (staged_tower_type != "")
+	staged_tower_type = ""
+	staged_drop_pos = Vector2(-1.0, -1.0)
+	staged_zone_index = -1
+	staged_snap_pad_index = -1
+	staged_merge_target = null
+	staged_merge_combo_type = ""
+	staged_merge_cost = 0
+	staged_valid = false
+	staged_status_reason = ""
+	if was_staged:
+		staged_placement_changed.emit(false)
+		queue_redraw()
 
 
 func set_viewport_margins(left_m: float, right_m: float, top_m: float = 0.0, bottom_m: float = 0.0) -> void:
@@ -1179,7 +1322,10 @@ func _on_map_gui_input(event: InputEvent) -> void:
 			hovered_pad_index = new_hover
 			queue_redraw()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		if combine_source_tower != null:
+		if has_staged_placement():
+			cancel_staged_placement()
+			map_click_area.accept_event()
+		elif combine_source_tower != null:
 			cancel_combine_partner_pick()
 			map_click_area.accept_event()
 		elif pending_build_type != "":
@@ -1189,6 +1335,23 @@ func _on_map_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if not in_map:
 			return
+		# -1) While a placement ghost is staged, tapping any valid zone spot smoothly moves the ghost there!
+		if has_staged_placement():
+			var eval_mv: Dictionary = evaluate_drop_position(local_pos, staged_tower_type)
+			if bool(eval_mv["valid"]):
+				staged_drop_pos = eval_mv["pos"]
+				staged_zone_index = int(eval_mv["zone_idx"])
+				staged_snap_pad_index = int(eval_mv["pad_idx"])
+				staged_merge_target = eval_mv.get("merge_target", null)
+				staged_merge_combo_type = str(eval_mv.get("combo_type", ""))
+				staged_merge_cost = int(eval_mv.get("merge_cost", 0))
+				staged_status_reason = str(eval_mv["reason"])
+				staged_placement_changed.emit(true)
+				queue_redraw()
+				map_click_area.accept_event()
+				return
+			# Tapping outside valid zones cancels staged ghost only if user clicks an existing tower/citadel below
+			cancel_staged_placement()
 		# 0) If combining two placed towers, use a generous 46px partner search so slight thumb misses don't cancel Combine!
 		if combine_source_tower != null and is_instance_valid(combine_source_tower):
 			var partner: TowerUnit = _find_combinable_partner_at(local_pos, combine_source_tower, 46.0)
@@ -1297,6 +1460,7 @@ func _on_map_gui_input(event: InputEvent) -> void:
 
 
 func select_citadel() -> void:
+	cancel_staged_placement()
 	if selected_tower != null and is_instance_valid(selected_tower):
 		selected_tower.is_selected = false
 		selected_tower.queue_redraw()
@@ -1311,6 +1475,7 @@ func select_citadel() -> void:
 
 
 func select_tower_unit(tower: TowerUnit) -> void:
+	cancel_staged_placement()
 	selected_citadel = false
 	if selected_tower != null and is_instance_valid(selected_tower):
 		selected_tower.is_selected = false
@@ -1348,6 +1513,7 @@ func select_pad(pad_idx: int) -> void:
 
 
 func clear_selection() -> void:
+	cancel_staged_placement()
 	selected_citadel = false
 	selected_pad_index = -1
 	selected_zone_index = -1
@@ -2534,11 +2700,6 @@ func _draw_static_layer() -> void:
 	sl.draw_line(Vector2(active_player_base_pos.x, annex_hub.y), active_player_base_pos, conduit_col, 2.2)
 	for corner_p in [Vector2(left_x + 24.0, 24.0), Vector2(right_x - 24.0, 24.0), Vector2(right_x - 24.0, MAP_HEIGHT - 24.0)]:
 		sl.draw_arc(corner_p, 9.0, 0.0, TAU, 16, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.30), 1.2)
-	var wm_text: String = str(lvl_cfg["name"])
-	var wm_w: float = clampf(float(wm_text.length()) * 5.8 + 14.0, 120.0, 200.0)
-	var wm_x: float = MAP_WIDTH - wm_w - 6.0
-	sl.draw_rect(Rect2(Vector2(wm_x, 463.0), Vector2(wm_w, 14.0)), Color(0.03, 0.05, 0.09, 0.72))
-	sl.draw_string(font, Vector2(wm_x + 6.0, 473.0), wm_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.88))
 
 	# Static biome-themed 4-pass carved path transit trench (strictly Alien Rift -> Citadel, clean terrain in widescreen margins)
 	var road_shadow: Color = lvl_cfg.get("road_shadow", Color(0.04, 0.05, 0.08, 0.80))
@@ -2576,12 +2737,6 @@ func _draw_static_layer() -> void:
 			zrect.end - Vector2(4.0, 4.0),
 		]:
 			sl.draw_circle(rp, 1.5, rv_col)
-		var zlabel: String = str(zdef["label"])
-		var tag_w: float = maxf(44.0, float(zlabel.length()) * 6.2 + 10.0)
-		var tag_pos := Vector2(zrect.position.x, zrect.position.y - 13.0) if zrect.position.y >= 16.0 else Vector2(zrect.position.x + 4.0, zrect.position.y + 2.0)
-		sl.draw_rect(Rect2(tag_pos, Vector2(tag_w, 13.0)), Color(0.06, 0.10, 0.16, 0.90))
-		sl.draw_rect(Rect2(tag_pos, Vector2(tag_w, 13.0)), zone_border, false, 1.0)
-		sl.draw_string(font, tag_pos + Vector2(4.0, 10.0), zlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.75, 0.94, 1.0))
 
 
 func _draw_tower_badges_layer() -> void:
@@ -2941,13 +3096,13 @@ func _draw() -> void:
 					draw_circle(bp, 7.0, Color(0.35, 0.92, 1.0, 0.28))
 					draw_circle(bp, 3.2, Color(0.75, 0.98, 1.0, 0.85))
 
-	# 4) Dynamic Placement Zone Highlights ONLY when dragging/placing/selecting (static decks live on _static_layer!)
-	var active_preview_type: String = drag_tower_type if drag_tower_type != "" else (pending_build_type if pending_build_type != "" else preview_tower_type)
-	var is_placing_any: bool = (drag_tower_type != "" or pending_build_type != "")
+	# 4) Dynamic Placement Zone Highlights ONLY when dragging/staging/placing/selecting (static decks live on _static_layer!)
+	var active_preview_type: String = drag_tower_type if drag_tower_type != "" else (staged_tower_type if staged_tower_type != "" else (pending_build_type if pending_build_type != "" else preview_tower_type))
+	var is_placing_any: bool = (drag_tower_type != "" or staged_tower_type != "" or pending_build_type != "")
 	if is_placing_any or selected_zone_index >= 0:
 		var pulse_zone: float = 0.65 + 0.35 * sin(visual_time * 5.5)
 		for z_i in range(active_placement_zones.size()):
-			var is_active_drag_zone: bool = (drag_tower_type != "" and z_i == drag_zone_index and drag_valid_drop)
+			var is_active_drag_zone: bool = (drag_tower_type != "" and z_i == drag_zone_index and drag_valid_drop) or (drag_tower_type == "" and staged_tower_type != "" and z_i == staged_zone_index and staged_valid)
 			var is_sel_zone: bool = (z_i == selected_zone_index)
 			if not is_placing_any and not is_sel_zone:
 				continue
@@ -2989,6 +3144,11 @@ func _draw() -> void:
 			center = drag_drop_pos if drag_valid_drop else drag_local_pos
 			valid_drop = drag_valid_drop
 			status_txt = drag_status_reason
+		elif staged_tower_type != "" and staged_valid:
+			show_preview = true
+			center = staged_drop_pos
+			valid_drop = true
+			status_txt = staged_status_reason if staged_merge_target != null else "DRAG TO MOVE • TAP PLACE"
 		elif pending_build_type != "" and hovered_pad_index >= 0 and hovered_pad_index < active_pad_positions.size() and pad_occupancy[hovered_pad_index] == null:
 			show_preview = true
 			center = active_pad_positions[hovered_pad_index]
@@ -3001,11 +3161,14 @@ func _draw() -> void:
 			center = active_pad_positions[selected_pad_index]
 
 		if show_preview:
-			var preview_key: String = drag_merge_combo_type if (drag_merge_combo_type != "" and Balance.TOWERS.has(drag_merge_combo_type)) else active_preview_type
+			var is_ghost_active: bool = (drag_tower_type != "" or (staged_tower_type != "" and staged_valid))
+			var active_merge_target: TowerUnit = drag_merge_target if drag_tower_type != "" else staged_merge_target
+			var active_merge_combo: String = drag_merge_combo_type if drag_tower_type != "" else staged_merge_combo_type
+			var preview_key: String = active_merge_combo if (active_merge_combo != "" and Balance.TOWERS.has(active_merge_combo)) else active_preview_type
 			var cfg: Dictionary = Balance.TOWERS[preview_key]
 			var r: float = float(cfg["range"]) * GameState.get_tower_range_research_multiplier()
 			var min_r: float = float(cfg.get("min_range", 0.0))
-			var is_combine_hover: bool = (drag_merge_target != null and drag_tower_type != "")
+			var is_combine_hover: bool = (active_merge_target != null and is_ghost_active)
 			var ring_fill := Color(1.0, 0.85, 0.28, 0.14) if (is_combine_hover and valid_drop) else (Color(0.35, 0.95, 0.72, 0.11) if valid_drop else Color(1.0, 0.32, 0.32, 0.11))
 			var ring_stroke := Color(1.0, 0.88, 0.35, 0.95) if (is_combine_hover and valid_drop) else (Color(0.42, 1.0, 0.75, 0.88) if valid_drop else Color(1.0, 0.42, 0.38, 0.88))
 			draw_circle(center, r, ring_fill)
@@ -3013,15 +3176,15 @@ func _draw() -> void:
 			if min_r > 0.0:
 				draw_circle(center, min_r, Color(1.0, 0.35, 0.35, 0.08))
 				draw_arc(center, min_r, 0.0, TAU, 32, Color(1.0, 0.45, 0.45, 0.75), 1.5)
-			if drag_tower_type != "":
-				# Live Relay Tether Preview when dragging a Command Relay or Relay combo!
+			if is_ghost_active:
+				# Live Relay Tether Preview when dragging or staging a Command Relay or Relay combo!
 				var is_prev_relay: bool = bool(cfg.get("is_relay", false))
 				if is_prev_relay:
 					var p_aura_r: float = float(cfg.get("aura_radius", cfg.get("range", 95.0))) * GameState.get_tower_range_research_multiplier()
 					var p_r2: float = p_aura_r * p_aura_r
 					var link_col := Color(1.0, 0.88, 0.36, 0.85) if preview_key == "relay+relay" else Color(0.32, 0.98, 0.88, 0.85)
 					for cand_t in get_all_towers():
-						if cand_t == drag_merge_target or cand_t.is_pure_support_tower():
+						if cand_t == active_merge_target or cand_t.is_pure_support_tower():
 							continue
 						if center.distance_squared_to(cand_t.position) <= p_r2:
 							draw_line(center, cand_t.position, Color(link_col.r, link_col.g, link_col.b, 0.25), 5.0)
@@ -3032,15 +3195,24 @@ func _draw() -> void:
 					var g_meta: Dictionary = SpriteLibrary.get_tower_meta(preview_key)
 					var g_size: Vector2 = SpriteLibrary.compute_tower_draw_size(ghost_tex, g_meta, 49.0 if Balance.is_combo_tower(preview_key) else 43.0, 82.0)
 					var g_piv := Vector2(float(g_meta.get("pivot_x", 0.5)), float(g_meta.get("pivot_y", 0.5)))
-					var g_tint := Color(1.0, 0.92, 0.55, 0.82) if (is_combine_hover and valid_drop) else (Color(0.62, 1.0, 0.85, 0.78) if valid_drop else Color(1.0, 0.45, 0.42, 0.68))
+					var g_tint := Color(1.0, 0.92, 0.55, 0.84) if (is_combine_hover and valid_drop) else (Color(0.62, 1.0, 0.85, 0.80) if valid_drop else Color(1.0, 0.45, 0.42, 0.68))
 					SpriteLibrary.draw_sprite_oriented(self, ghost_tex, center, -PI * 0.5, g_size, g_piv, g_tint, _draw_shake_offset)
 				else:
 					draw_circle(center, 18.0 if is_combine_hover else 15.0, Color(1.0, 0.86, 0.28, 0.45) if (is_combine_hover and valid_drop) else (Color(0.35, 0.95, 0.82, 0.42) if valid_drop else Color(1.0, 0.38, 0.32, 0.38)))
 				draw_arc(center, 19.0 if is_combine_hover else 16.0, 0.0, TAU, 24, ring_stroke, 2.4)
+				# When parked/staged (finger lifted), draw pulsing 4-way move arrows so players immediately know they can drag to adjust!
+				if drag_tower_type == "" and staged_tower_type != "":
+					var m_off: float = 23.0 + 2.5 * sin(visual_time * 6.0)
+					for dir_v in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+						var perp := Vector2(-dir_v.y, dir_v.x)
+						var tip: Vector2 = center + dir_v * (m_off + 5.0)
+						var base_l: Vector2 = center + dir_v * m_off + perp * 4.0
+						var base_r: Vector2 = center + dir_v * m_off - perp * 4.0
+						draw_colored_polygon(PackedVector2Array([tip, base_l, base_r]), ring_stroke)
 				var box_w: float = maxf(130.0, float(status_txt.length()) * 6.5 + 16.0)
-				draw_rect(Rect2(center + Vector2(-box_w * 0.5, -36.0), Vector2(box_w, 16.0)), Color(0.05, 0.08, 0.14, 0.94))
-				draw_rect(Rect2(center + Vector2(-box_w * 0.5, -36.0), Vector2(box_w, 16.0)), ring_stroke, false, 1.2)
-				draw_string(font, center + Vector2(-box_w * 0.5 + 6.0, -24.0), status_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.92, 0.48) if (is_combine_hover and valid_drop) else (Color(0.55, 1.0, 0.82) if valid_drop else Color(1.0, 0.65, 0.55)))
+				draw_rect(Rect2(center + Vector2(-box_w * 0.5, -38.0), Vector2(box_w, 16.0)), Color(0.05, 0.08, 0.14, 0.94))
+				draw_rect(Rect2(center + Vector2(-box_w * 0.5, -38.0), Vector2(box_w, 16.0)), ring_stroke, false, 1.2)
+				draw_string(font, center + Vector2(-box_w * 0.5 + 6.0, -26.0), status_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.92, 0.48) if (is_combine_hover and valid_drop) else (Color(0.55, 1.0, 0.82) if valid_drop else Color(1.0, 0.65, 0.55)))
 
 	# 5b) Command Relay Support Network Tethers (ambient subtle links + bright pulsing links for selected Relay/buffed tower!)
 	if not active_relay_links.is_empty():
@@ -3278,10 +3450,6 @@ func _draw_enemy_base(font: Font) -> void:
 		draw_string(font, eb_pos + Vector2(-rs_w * 0.5 + 5.0, -39.5), rs_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.78, 0.96))
 	else:
 		draw_arc(eb_pos, 34.5, visual_time * 1.3, visual_time * 1.3 + PI * 1.5, 32, Color(0.95, 0.32, 0.56, 0.78), 2.2)
-		var h_box_w: float = 68.0
-		draw_rect(Rect2(eb_pos + Vector2(-h_box_w * 0.5, -49.0), Vector2(h_box_w, 14.0)), Color(0.08, 0.05, 0.10, 0.90))
-		draw_rect(Rect2(eb_pos + Vector2(-h_box_w * 0.5, -49.0), Vector2(h_box_w, 14.0)), Color(0.95, 0.34, 0.54), false, 1.0)
-		draw_string(font, eb_pos + Vector2(-h_box_w * 0.5 + 5.0, -38.0), "ALIEN RIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.74, 0.86))
 
 
 func _draw_player_base(font: Font) -> void:
@@ -3466,18 +3634,12 @@ func _draw_player_base(font: Font) -> void:
 	var life_arc_col := Color(1.0, 0.88, 0.34) if c_stage >= 3 else (Color(0.35, 0.95, 0.75) if not is_damaged else (Color(1.0, 0.25, 0.25) if is_almost_dead else Color(1.0, 0.78, 0.28)))
 	draw_arc(pb_pos, 37.5, -PI * 0.5, -PI * 0.5 + TAU * lives_ratio, 32, life_arc_col, 2.4)
 
-	# Status Badge above Player Base
+	# Emergency critical hull badge (nominal CITADEL label removed; permanent Lives pill below stays!)
 	if is_almost_dead:
 		var c_box := Rect2(pb_pos + Vector2(-42.0, -52.0), Vector2(84.0, 14.0))
 		draw_rect(c_box, Color(0.22, 0.04, 0.06, 0.94))
 		draw_rect(c_box, Color(1.0, 0.28, 0.28), false, 1.2)
 		draw_string(font, c_box.position + Vector2(5.0, 11.0), "CRITICAL %d HP" % int(pb_state["lives"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.75, 0.75))
-	else:
-		var b_lbl: String = "* TIME GOD" if c_stage >= 3 else ("CITADEL S%d" % c_stage if c_stage >= 1 else "CITADEL")
-		var bw_b: float = 76.0 if c_stage >= 2 else 58.0
-		draw_rect(Rect2(pb_pos + Vector2(-bw_b * 0.5, -50.0), Vector2(bw_b, 14.0)), Color(0.05, 0.09, 0.16, 0.90))
-		draw_rect(Rect2(pb_pos + Vector2(-bw_b * 0.5, -50.0), Vector2(bw_b, 14.0)), life_arc_col, false, 1.0)
-		draw_string(font, pb_pos + Vector2(-bw_b * 0.5 + 6.0, -39.0), b_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.92, 0.45) if c_stage >= 2 else Color(0.78, 0.94, 1.0))
 
 	# Permanent high-contrast Lives pill right beside the Player Citadel (replaces TopBar Lives counter)
 	var cur_lives: int = int(pb_state["lives"])

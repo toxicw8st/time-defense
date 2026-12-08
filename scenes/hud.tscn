@@ -173,10 +173,11 @@ text = ""
 autowrap_mode = 3
 
 [node name="HSeparator" type="HSeparator" parent="RightPanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 
 [node name="HoverInfoPanel" type="PanelContainer" parent="RightPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 64)
+visible = false
 layout_mode = 2
 size_flags_vertical = 0
 
@@ -206,11 +207,14 @@ clip_text = true
 
 [node name="Scroll" type="ScrollContainer" parent="RightPanel/Margin/VBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="ContentVBox" type="VBoxContainer" parent="RightPanel/Margin/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+clip_contents = true
 theme_override_constants/separation = 6
 
 [node name="BuildMenuBox" type="VBoxContainer" parent="RightPanel/Margin/VBox/Scroll/ContentVBox"]

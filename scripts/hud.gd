@@ -288,6 +288,18 @@ var build_buttons_grid: GridContainer = null
 var tower_buttons_grid: GridContainer = null
 var bottom_actions_grid: GridContainer = null
 var top_controls_row: HBoxContainer = null
+var top_left_pill: PanelContainer = null
+var top_left_box: HBoxContainer = null
+var top_right_pill: PanelContainer = null
+var top_right_box: HBoxContainer = null
+var top_spacer: Control = null
+var top_controls_pill: PanelContainer = null
+var placement_confirm_bar: PanelContainer = null
+var placement_confirm_btn: Button = null
+var placement_cancel_btn: Button = null
+var _repositioning_staged: bool = false
+var _staged_drag_start_pos: Vector2 = Vector2.ZERO
+var _staged_drag_moved: bool = false
 var start_level_grid: GridContainer = null
 var start_action_grid: GridContainer = null
 var start_subtitle_label: Label = null
@@ -414,6 +426,7 @@ func _ready() -> void:
 	_build_comms_toast_ui()
 	_build_citadel_overlay_ui()
 	_build_type_guide_popover()
+	_build_placement_confirm_ui()
 	var surge_row_node := get_node_or_null("BottomBar/VBox/SurgeRow") as Control
 	if surge_row_node != null:
 		surge_row_node.visible = false
@@ -486,16 +499,14 @@ func _exit_tree() -> void:
 
 func _apply_release_ui_visibility() -> void:
 	var dev_on: bool = Balance.DEV_TOOLS_ENABLED
-	var is_android: bool = OS.has_feature("android")
-	var show_web_dl: bool = OS.has_feature("web") or dev_on
 	if debug_button != null:
 		debug_button.visible = dev_on
 	if debug_panel != null and not dev_on:
 		debug_panel.visible = false
 	if download_button != null:
-		download_button.visible = show_web_dl and not is_android
+		download_button.visible = false # Removed per streamlined floating HUD
 	if start_download_button != null:
-		start_download_button.visible = show_web_dl and not is_android
+		start_download_button.visible = false # Removed per streamlined floating HUD
 	if fullscreen_button != null:
 		fullscreen_button.visible = false # Removed per v3.2 layout streamline
 	if level_picker_button != null:
@@ -510,6 +521,16 @@ func _apply_release_ui_visibility() -> void:
 
 
 func handle_back_request() -> bool:
+	if _repositioning_staged and map_ref != null:
+		_repositioning_staged = false
+		_staged_drag_moved = false
+		map_ref.cancel_drag_placement()
+		_refresh_placement_confirm_ui()
+		return true
+	if map_ref != null and map_ref.has_staged_placement():
+		map_ref.cancel_staged_placement()
+		_refresh_all()
+		return true
 	if _is_dragging_tower and map_ref != null:
 		map_ref.cancel_drag_placement()
 		_drag_candidate_type = ""
@@ -2603,6 +2624,7 @@ func _refresh_zoom_controls() -> void:
 		zoom_out_button.disabled = (z <= 1.01)
 	if zoom_in_button != null:
 		zoom_in_button.disabled = (z >= GameMap.MAX_USER_ZOOM - 0.02)
+	_refresh_placement_confirm_ui()
 
 
 func _build_wave_intel_ui() -> void:
@@ -3188,7 +3210,7 @@ func _reposition_comms_toast() -> void:
 	if is_port:
 		tw = maxf(280.0, vp_size.x - 32.0)
 		x_pos = 16.0
-		base_y = right_panel.position.y - 10.0 - inspector_lift
+		base_y = bottom_bar.position.y - 10.0 - inspector_lift
 	elif _current_layout_mode == "landscape_wide":
 		var safe_x: float = clampf((vp_size.x - 1280.0) * 0.06, 0.0, 24.0)
 		tw = minf(680.0, maxf(320.0, right_panel.position.x - safe_x - 24.0))
@@ -3422,7 +3444,8 @@ func _build_citadel_overlay_ui() -> void:
 			mbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			mbtn.custom_minimum_size = Vector2(0.0, 26.0)
 			mbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			mbtn.clip_text = true
+			mbtn.clip_text = false
+			mbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			mbtn.add_theme_font_size_override("font_size", 10)
 			var mk_copy: String = mk
 			mbtn.pressed.connect(func() -> void:
@@ -3438,6 +3461,8 @@ func _build_citadel_overlay_ui() -> void:
 		citadel_panel_close_btn.text = "Back to Towers"
 		citadel_panel_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		citadel_panel_close_btn.custom_minimum_size = Vector2(0.0, 26.0)
+		citadel_panel_close_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		citadel_panel_close_btn.clip_text = false
 		citadel_panel_close_btn.add_theme_font_size_override("font_size", 10)
 		citadel_panel_close_btn.pressed.connect(func() -> void:
 			if map_ref != null:
@@ -3471,6 +3496,7 @@ func _build_citadel_overlay_ui() -> void:
 			ab_btn.custom_minimum_size = Vector2(0.0, 28.0)
 			ab_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			ab_btn.clip_text = false
+			ab_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			ab_btn.add_theme_font_size_override("font_size", 10)
 			var ak_copy: String = ak
 			ab_btn.pressed.connect(func() -> void:
@@ -3775,7 +3801,13 @@ func _is_point_in_battlefield_open(screen_pos: Vector2) -> bool:
 		return false
 	if not map_ref.get_viewport_rect_screen().has_point(screen_pos):
 		return false
-	for hud_ctrl in [top_bar, bottom_bar, right_panel, zoom_bar, wave_intel_card, sandbox_panel, debug_panel, enemy_inspector_panel]:
+	# Transparent floating TopBar/BottomBar let empty center clicks pass straight through;
+	# only block points directly over opaque panels, pills, or floating action buttons.
+	for hud_ctrl in [
+		right_panel, zoom_bar, wave_intel_card, sandbox_panel, debug_panel, enemy_inspector_panel,
+		top_left_pill, top_right_pill, top_controls_pill, placement_confirm_bar,
+		rewind_button, pause_button, haste_button, start_wave_button,
+	]:
 		if hud_ctrl != null and hud_ctrl.visible and hud_ctrl.get_global_rect().has_point(screen_pos):
 			return false
 	return true
@@ -3883,6 +3915,7 @@ func _build_guide_ui() -> void:
 func _setup_responsive_grids() -> void:
 	_right_scroll = get_node_or_null("RightPanel/Margin/VBox/Scroll") as ScrollContainer
 	if _right_scroll != null:
+		_right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		var vbar: VScrollBar = _right_scroll.get_v_scroll_bar()
 		if vbar != null:
 			vbar.value_changed.connect(func(_val: float) -> void:
@@ -3915,7 +3948,8 @@ func _setup_responsive_grids() -> void:
 			refinery_button.reparent(build_buttons_grid)
 			refinery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			refinery_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			refinery_button.clip_text = true
+			refinery_button.clip_text = false
+			refinery_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# Compact clickable Damage Type icon legend neatly below the weapons grid
 		build_type_legend_box = HBoxContainer.new()
 		build_type_legend_box.name = "BuildDamageTypeLegend"
@@ -3948,7 +3982,8 @@ func _setup_responsive_grids() -> void:
 		tower_panel_box.move_child(tower_header_row, hdr_idx)
 		tower_header_label.reparent(tower_header_row)
 		tower_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tower_header_label.clip_text = true
+		tower_header_label.clip_text = false
+		tower_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tower_dmg_type_btn = Button.new()
 		tower_dmg_type_btn.name = "TowerDamageTypeIconButton"
 		tower_dmg_type_btn.icon = UIIcons.create_icon("dmg_piercing")
@@ -4000,14 +4035,19 @@ func _setup_responsive_grids() -> void:
 		combine_partner_box.add_theme_constant_override("separation", 5)
 		tower_panel_box.add_child(combine_partner_box)
 
-	# 3) Bottom bar actions: 3 compact Time Ability icon buttons + spacer + Start Wave (Refinery moved to Build Menu, Citadel clicked on map!)
+	# 3) Floating Bottom HUD over map: Time Ability buttons bottom-left + click-through spacer + Start Wave bottom-right
 	var bot_vbox := get_node_or_null("BottomBar/VBox") as VBoxContainer
 	var old_row2 := get_node_or_null("BottomBar/VBox/Row2") as HBoxContainer
+	if bottom_bar != null:
+		bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if bot_vbox != null:
+		bot_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if bot_vbox != null and old_row2 != null and bottom_actions_grid == null:
 		bottom_actions_grid = GridContainer.new()
 		bottom_actions_grid.name = "BottomActionsGrid"
 		bottom_actions_grid.columns = 5
 		bottom_actions_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bottom_actions_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bottom_actions_grid.add_theme_constant_override("h_separation", 8)
 		bottom_actions_grid.add_theme_constant_override("v_separation", 6)
 		bot_vbox.add_child(bottom_actions_grid)
@@ -4020,6 +4060,7 @@ func _setup_responsive_grids() -> void:
 		bottom_spacer = Control.new()
 		bottom_spacer.name = "BottomActionsSpacer"
 		bottom_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bottom_actions_grid.add_child(bottom_spacer)
 		if start_wave_button != null and start_wave_button.get_parent() != null:
 			start_wave_button.reparent(bottom_actions_grid)
@@ -4029,24 +4070,31 @@ func _setup_responsive_grids() -> void:
 			charge_button.visible = false
 		old_row2.visible = false
 
-	# 4) Dedicated Portrait Row 2 inside TopBar so controls stay clean without overflowing
+	# 4) Floating Top HUD over map: transparent bar with sleek dark-glass pills left/right + click-through center
 	var top_vbox := get_node_or_null("TopBar/VBox") as VBoxContainer
+	if top_bar != null:
+		top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if top_vbox != null:
+		top_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if top_vbox != null and top_controls_row == null:
+		top_controls_pill = PanelContainer.new()
+		top_controls_pill.name = "PortraitControlsPill"
+		top_controls_pill.visible = false
+		top_controls_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top_controls_pill.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.09, 0.16, 0.86), Color(0.32, 0.56, 0.82, 0.72), 10, 8.0, 4.0))
+		top_vbox.add_child(top_controls_pill)
 		top_controls_row = HBoxContainer.new()
 		top_controls_row.name = "PortraitControlsRow"
 		top_controls_row.visible = false
 		top_controls_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top_controls_row.add_theme_constant_override("separation", 8)
-		top_vbox.add_child(top_controls_row)
+		top_controls_pill.add_child(top_controls_row)
 
-	# 5) Single-row streamlined TopBar: WaveLabel + Refineries + single Speed Cycler + Auto-Wave + Book Icon + Menu Icon + Clock
+	# 5) Floating Top pills: Left pill (Wave + Ref) | transparent click-through spacer | Right pill (Speed + Auto + Book + Menu + Clock)
 	var top_row2 := get_node_or_null("TopBar/VBox/Row2") as HBoxContainer
 	var top_row1 := get_node_or_null("TopBar/VBox/Row1") as HBoxContainer
 	if top_row2 != null:
-		# Move WaveLabel into Row2 so Row1 (red EnemyBaseBar) can stay completely hidden
-		if wave_label != null and wave_label.get_parent() != top_row2:
-			wave_label.reparent(top_row2)
-			top_row2.move_child(wave_label, 0)
+		top_row2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if top_row1 != null:
 			top_row1.visible = false
 		if enemy_base_bar != null:
@@ -4057,6 +4105,8 @@ func _setup_responsive_grids() -> void:
 			level_picker_button.visible = false
 		if fullscreen_button != null:
 			fullscreen_button.visible = false
+		if download_button != null:
+			download_button.visible = false
 
 		# Single-button Speed Cycler (Pause -> 0.5x -> 1x -> 1.5x) inside SpeedBox
 		var spd_box := speed_pause_button.get_parent() as HBoxContainer if speed_pause_button != null else null
@@ -4077,7 +4127,7 @@ func _setup_responsive_grids() -> void:
 			UIIcons.apply_right_button_theme(speed_cycle_button, Color(0.36, 0.72, 0.96))
 			spd_box.add_child(speed_cycle_button)
 
-		# One-tap Auto-Wave toggle right on TopBar
+		# One-tap Auto-Wave toggle
 		if auto_wave_button == null:
 			auto_wave_button = Button.new()
 			auto_wave_button.name = "AutoWaveButton"
@@ -4088,8 +4138,6 @@ func _setup_responsive_grids() -> void:
 			auto_wave_button.pressed.connect(_on_auto_wave_button_pressed)
 			UIIcons.apply_right_button_theme(auto_wave_button, Color(0.36, 0.68, 0.90))
 			top_row2.add_child(auto_wave_button)
-			if menu_button != null and menu_button.get_parent() == top_row2:
-				top_row2.move_child(auto_wave_button, menu_button.get_index())
 
 		# Combinations Book icon button positioned right beside the Menu icon button!
 		if top_recipes_button == null:
@@ -4102,8 +4150,47 @@ func _setup_responsive_grids() -> void:
 			top_recipes_button.pressed.connect(open_recipes_overlay)
 			UIIcons.apply_right_button_theme(top_recipes_button, Color(0.95, 0.78, 0.30))
 			top_row2.add_child(top_recipes_button)
-			if menu_button != null and menu_button.get_parent() == top_row2:
-				top_row2.move_child(top_recipes_button, menu_button.get_index())
+
+		# Build left & right floating dark-glass pills with click-through center spacer
+		if top_left_pill == null:
+			var pill_sb := UIIcons.make_panel_style(Color(0.05, 0.09, 0.16, 0.86), Color(0.32, 0.56, 0.82, 0.72), 10, 8.0, 3.0)
+			top_left_pill = PanelContainer.new()
+			top_left_pill.name = "TopLeftPill"
+			top_left_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			top_left_pill.add_theme_stylebox_override("panel", pill_sb)
+			top_row2.add_child(top_left_pill)
+			top_row2.move_child(top_left_pill, 0)
+			top_left_box = HBoxContainer.new()
+			top_left_box.name = "TopLeftBox"
+			top_left_box.add_theme_constant_override("separation", 10)
+			top_left_pill.add_child(top_left_box)
+			if wave_label != null:
+				wave_label.reparent(top_left_box)
+				wave_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			if refineries_label != null:
+				refineries_label.reparent(top_left_box)
+				refineries_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+			top_spacer = Control.new()
+			top_spacer.name = "TopBarSpacer"
+			top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			top_row2.add_child(top_spacer)
+			top_row2.move_child(top_spacer, 1)
+
+			top_right_pill = PanelContainer.new()
+			top_right_pill.name = "TopRightPill"
+			top_right_pill.size_flags_horizontal = Control.SIZE_SHRINK_END
+			top_right_pill.add_theme_stylebox_override("panel", pill_sb.duplicate())
+			top_row2.add_child(top_right_pill)
+			top_row2.move_child(top_right_pill, 2)
+			top_right_box = HBoxContainer.new()
+			top_right_box.name = "TopRightBox"
+			top_right_box.add_theme_constant_override("separation", 5)
+			top_right_pill.add_child(top_right_box)
+			for r_ctrl in [spd_box, auto_wave_button, top_recipes_button, menu_button, sandbox_toggle_button, debug_button, download_button, clock_label]:
+				if r_ctrl != null and r_ctrl.get_parent() != top_right_box:
+					r_ctrl.reparent(top_right_box)
 
 
 func _hook_button_analytics(root: Node) -> void:
@@ -4152,7 +4239,11 @@ func _setup_right_panel_buttons() -> void:
 	surge_banner.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.24, 0.09, 0.14, 0.96), Color(1.0, 0.42, 0.42), 6, 8.0, 4.0))
 	UIIcons.style_progress_bar(enemy_base_bar, Color(0.88, 0.24, 0.30), Color(0.55, 0.25, 0.32))
 	UIIcons.style_progress_bar(surge_bar, Color(0.28, 0.78, 0.98), Color(0.28, 0.45, 0.68))
-	hover_info_panel.add_theme_stylebox_override("panel", UIIcons.make_button_style(Color(0.10, 0.13, 0.19), Color(0.32, 0.44, 0.62), 1))
+	hover_info_panel.visible = false # Removed ("Hover or tap any button..." box replaced by expanded Next Wave Briefing)
+	hover_info_panel.custom_minimum_size = Vector2.ZERO
+	var rp_hsep := get_node_or_null("RightPanel/Margin/VBox/HSeparator") as Control
+	if rp_hsep != null:
+		rp_hsep.visible = false
 
 	var icon_keys: Array[String] = [
 		"blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay", "target", "damage", "range", "fire_rate", "sell", "manipulator",
@@ -4541,6 +4632,7 @@ func set_references(
 		map_ref.selection_cleared.connect(_on_selection_cleared)
 		map_ref.enemy_inspected.connect(_on_enemy_inspected)
 		map_ref.citadel_clicked.connect(_on_citadel_selected)
+		map_ref.staged_placement_changed.connect(_on_staged_placement_changed)
 	if wave_manager_ref != null:
 		wave_manager_ref.wave_summary_updated.connect(_on_wave_summary_updated)
 		wave_manager_ref.state_changed.connect(_on_wave_state_changed)
@@ -4582,13 +4674,110 @@ func _connect_tower_drag(btn: Button, tower_type: String) -> void:
 	)
 
 
+func _build_placement_confirm_ui() -> void:
+	if placement_confirm_bar != null:
+		return
+	placement_confirm_bar = PanelContainer.new()
+	placement_confirm_bar.name = "PlacementConfirmBar"
+	placement_confirm_bar.visible = false
+	placement_confirm_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	placement_confirm_bar.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.10, 0.17, 0.96), Color(0.36, 0.94, 0.72), 10, 6.0, 5.0))
+	add_child(placement_confirm_bar)
+	if surge_banner != null and surge_banner.get_parent() == self:
+		move_child(placement_confirm_bar, surge_banner.get_index())
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	placement_confirm_bar.add_child(hb)
+
+	placement_confirm_btn = Button.new()
+	placement_confirm_btn.name = "PlacementConfirmButton"
+	placement_confirm_btn.text = "Place"
+	placement_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	placement_confirm_btn.pressed.connect(_on_placement_confirm_pressed)
+	UIIcons.apply_right_button_theme(placement_confirm_btn, Color(0.28, 0.92, 0.62), true)
+	hb.add_child(placement_confirm_btn)
+
+	placement_cancel_btn = Button.new()
+	placement_cancel_btn.name = "PlacementCancelButton"
+	placement_cancel_btn.text = "Cancel"
+	placement_cancel_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	placement_cancel_btn.pressed.connect(_on_placement_cancel_pressed)
+	UIIcons.apply_right_button_theme(placement_cancel_btn, Color(0.96, 0.42, 0.42), false)
+	hb.add_child(placement_cancel_btn)
+
+
+func _on_staged_placement_changed(_active: bool) -> void:
+	_refresh_placement_confirm_ui()
+	_refresh_selection_panel()
+
+
+func _on_placement_confirm_pressed() -> void:
+	if map_ref == null or not map_ref.has_staged_placement():
+		return
+	_repositioning_staged = false
+	_staged_drag_moved = false
+	map_ref.confirm_staged_placement()
+	_refresh_all()
+
+
+func _on_placement_cancel_pressed() -> void:
+	_repositioning_staged = false
+	_staged_drag_moved = false
+	if map_ref != null:
+		map_ref.cancel_staged_placement()
+	_refresh_all()
+
+
+func _refresh_placement_confirm_ui() -> void:
+	if placement_confirm_bar == null:
+		return
+	if map_ref == null or not map_ref.has_staged_placement() or _repositioning_staged or _is_any_blocking_overlay_visible():
+		placement_confirm_bar.visible = false
+		return
+	var is_port: bool = (_current_layout_mode == "portrait")
+	var is_wide: bool = (_current_layout_mode == "landscape_wide")
+	var btn_h: float = 56.0 if is_port else (42.0 if is_wide else 34.0)
+	var btn_fs: int = 20 if is_port else (13 if is_wide else 12)
+	var cost: int = map_ref.get_staged_placement_cost()
+	var is_merge: bool = (map_ref.staged_merge_target != null and is_instance_valid(map_ref.staged_merge_target))
+	placement_confirm_btn.text = ("Fuse $%d" % cost) if is_merge else ("Place $%d" % cost)
+	placement_confirm_btn.custom_minimum_size = Vector2(150.0 if is_port else (116.0 if is_wide else 102.0), btn_h)
+	placement_confirm_btn.add_theme_font_size_override("font_size", btn_fs)
+	placement_cancel_btn.text = "Cancel"
+	placement_cancel_btn.custom_minimum_size = Vector2(104.0 if is_port else (78.0 if is_wide else 68.0), btn_h)
+	placement_cancel_btn.add_theme_font_size_override("font_size", btn_fs)
+	UIIcons.apply_right_button_theme(placement_confirm_btn, Color(1.0, 0.84, 0.30) if is_merge else Color(0.28, 0.92, 0.62), true)
+
+	var bar_w: float = 280.0 if is_port else (216.0 if is_wide else 192.0)
+	var bar_h: float = btn_h + 12.0
+	var map_rect: Rect2 = map_ref.get_viewport_rect_screen()
+	var ghost_sp: Vector2 = map_ref.get_staged_screen_pos()
+	var min_x: float = map_rect.position.x + 8.0
+	var max_x: float = maxf(min_x, map_rect.end.x - bar_w - 8.0)
+	var min_y: float = (top_bar.position.y + top_bar.size.y + 6.0) if top_bar != null else (map_rect.position.y + 8.0)
+	var max_y: float = ((bottom_bar.position.y - bar_h - 6.0) if bottom_bar != null else (map_rect.end.y - bar_h - 8.0))
+	max_y = maxf(min_y, max_y)
+	var bx: float = clampf(ghost_sp.x - bar_w * 0.5, min_x, max_x)
+	var by: float = ghost_sp.y + (48.0 if is_port else 36.0)
+	if by > max_y:
+		by = clampf(ghost_sp.y - bar_h - (48.0 if is_port else 38.0), min_y, max_y)
+	placement_confirm_bar.custom_minimum_size = Vector2(bar_w, bar_h)
+	placement_confirm_bar.size = Vector2(bar_w, bar_h)
+	placement_confirm_bar.position = Vector2(bx, by)
+	placement_confirm_bar.visible = true
+
+
 func drag_and_drop_tower(tower_type: String, target_screen_pos: Vector2) -> TowerUnit:
 	if map_ref == null:
 		return null
 	map_ref.update_drag_placement(tower_type, target_screen_pos)
-	var built: TowerUnit = map_ref.finish_drag_placement(tower_type, target_screen_pos)
+	if map_ref.stage_drag_placement(tower_type, target_screen_pos):
+		var built: TowerUnit = map_ref.confirm_staged_placement()
+		_refresh_all()
+		return built
 	_refresh_all()
-	return built
+	return null
 
 
 func _input(event: InputEvent) -> void:
@@ -4609,6 +4798,10 @@ func _input(event: InputEvent) -> void:
 			handle_back_request()
 			get_viewport().set_input_as_handled()
 		elif not _is_any_blocking_overlay_visible():
+			if map_ref != null and map_ref.has_staged_placement() and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE):
+				_on_placement_confirm_pressed()
+				get_viewport().set_input_as_handled()
+				return
 			if event.keycode == KEY_EQUAL or event.keycode == KEY_KP_ADD:
 				_step_map_zoom(1)
 				get_viewport().set_input_as_handled()
@@ -4619,6 +4812,40 @@ func _input(event: InputEvent) -> void:
 				_reset_map_zoom()
 				get_viewport().set_input_as_handled()
 		return
+
+	# Staged Tower Repositioning: after dropping a tower, grab & slide it again with finger/mouse to inspect & fine-tune!
+	if map_ref != null and map_ref.has_staged_placement() and _drag_candidate_type == "" and not _is_dragging_tower and not _is_any_blocking_overlay_visible():
+		var is_emulated_mouse: bool = (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)
+		if not is_emulated_mouse:
+			if (event is InputEventScreenTouch and event.pressed and _active_touches.is_empty()) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
+				var ppos: Vector2 = event.position
+				if _is_point_in_battlefield_open(ppos):
+					_repositioning_staged = true
+					_staged_drag_start_pos = ppos
+					_staged_drag_moved = false
+					map_ref.update_staged_placement(ppos)
+					_refresh_placement_confirm_ui()
+					get_viewport().set_input_as_handled()
+					return
+			elif _repositioning_staged and (event is InputEventScreenDrag or event is InputEventMouseMotion):
+				var mpos: Vector2 = event.position
+				if mpos.distance_to(_staged_drag_start_pos) >= 6.0:
+					_staged_drag_moved = true
+				map_ref.update_staged_placement(mpos)
+				get_viewport().set_input_as_handled()
+				return
+			elif _repositioning_staged and ((event is InputEventScreenTouch and not event.pressed) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed)):
+				var rpos: Vector2 = event.position
+				_repositioning_staged = false
+				var was_moved: bool = _staged_drag_moved
+				_staged_drag_moved = false
+				if was_moved or not map_ref.is_screen_pos_near_staged(rpos, 32.0):
+					map_ref.finish_staged_reposition(rpos)
+				else:
+					map_ref.cancel_drag_placement()
+				_refresh_placement_confirm_ui()
+				get_viewport().set_input_as_handled()
+				return
 
 	# Battlefield Zoom & Pan Gestures (Wheel Zoom, 2-Finger Pinch-to-Zoom, 1-Finger / Drag-to-Pan when zoomed)
 	if map_ref != null and _drag_candidate_type == "" and not _is_dragging_tower and not _is_any_blocking_overlay_visible():
@@ -4719,15 +4946,16 @@ func _input(event: InputEvent) -> void:
 					return
 				_is_dragging_tower = true
 				if map_ref != null:
+					map_ref.cancel_staged_placement()
 					map_ref.set_pending_build_type(_drag_candidate_type)
 			if _is_dragging_tower and map_ref != null:
 				map_ref.update_drag_placement(_drag_candidate_type, gpos)
 				_refresh_selection_panel()
 		elif (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) or (event is InputEventScreenTouch and not event.pressed):
 			if _is_dragging_tower and map_ref != null:
-				var built: TowerUnit = map_ref.finish_drag_placement(_drag_candidate_type, event.position)
-				if built != null:
-					map_ref.set_pending_build_type("")
+				# Drop & Stage: park the ghost so player can lift their finger, see under it, slide it again, then tap Place!
+				map_ref.stage_drag_placement(_drag_candidate_type, event.position)
+				_refresh_placement_confirm_ui()
 				_refresh_all()
 			_drag_candidate_type = ""
 			_is_dragging_tower = false
@@ -5400,6 +5628,8 @@ func _refresh_selection_panel() -> void:
 		var z_rule: String = str(Balance.LEVELS.get(cur_lvl, Balance.LEVELS[1])["zone_type"]).to_upper()
 		if _is_dragging_tower and _drag_candidate_type != "":
 			build_pad_label.text = "DROP %s IN ANY %s" % [Balance.TOWERS[_drag_candidate_type]["name"].to_upper(), z_rule]
+		elif map_ref != null and map_ref.has_staged_placement():
+			build_pad_label.text = "SLIDE GHOST TO ADJUST • TAP PLACE"
 		elif pending != "":
 			build_pad_label.text = "TAP OR DROP IN %s TO PLACE %s" % [z_rule, Balance.TOWERS[pending]["name"].to_upper()]
 		else:
@@ -5818,6 +6048,7 @@ func _on_refinery_tech_pressed() -> void:
 func _build_tower(tower_type: String) -> void:
 	if map_ref == null:
 		return
+	map_ref.cancel_staged_placement()
 	if _selected_pad_idx >= 0 and _selected_pad_idx < map_ref.pad_occupancy.size() and map_ref.pad_occupancy[_selected_pad_idx] == null:
 		map_ref.build_tower_on_pad(_selected_pad_idx, tower_type)
 	elif map_ref.selected_drop_pos.x >= 0.0:
@@ -6239,15 +6470,14 @@ func _on_viewport_size_changed() -> void:
 func _apply_bar_safe_margins(bar: PanelContainer, pad_x: float) -> void:
 	if bar == null:
 		return
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.10, 0.13, 0.19, 1.0)
-	sb.border_color = Color(0.26, 0.34, 0.48)
-	sb.set_border_width_all(1)
-	sb.content_margin_left = 6.0 + pad_x
-	sb.content_margin_right = 6.0 + pad_x
+	# Transparent floating HUD container over the battlefield (opaque pills hold individual controls)
+	var sb := StyleBoxEmpty.new()
+	sb.content_margin_left = 8.0 + pad_x
+	sb.content_margin_right = 8.0 + pad_x
 	sb.content_margin_top = 4.0
 	sb.content_margin_bottom = 4.0
 	bar.add_theme_stylebox_override("panel", sb)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _set_bottom_button_widths(scale_mult: float, btn_height: float = 44.0, font_sz: int = 10, portrait_grid: bool = false) -> void:
@@ -6314,7 +6544,8 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		enemy_base_label.clip_text = is_port
 	var top_row2 := get_node_or_null("TopBar/VBox/Row2") as HBoxContainer
 	var speed_box := speed_pause_button.get_parent() as Control if speed_pause_button != null else null
-	if top_controls_row != null and top_row2 != null:
+	var right_parent: HBoxContainer = top_right_box if top_right_box != null else top_row2
+	if top_controls_row != null and right_parent != null:
 		var ctrl_items: Array[Control] = []
 		if speed_box != null:
 			ctrl_items.append(speed_box)
@@ -6322,19 +6553,23 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 			if b != null:
 				ctrl_items.append(b)
 		if is_port:
+			if top_controls_pill != null:
+				top_controls_pill.visible = true
 			top_controls_row.visible = true
 			for ci in ctrl_items:
 				if ci.get_parent() != top_controls_row:
 					ci.reparent(top_controls_row)
 				ci.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		else:
+			if top_controls_pill != null:
+				top_controls_pill.visible = false
 			top_controls_row.visible = false
 			for ci in ctrl_items:
-				if ci.get_parent() != top_row2:
-					ci.reparent(top_row2)
+				if ci.get_parent() != right_parent:
+					ci.reparent(right_parent)
 				ci.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			if clock_label != null and clock_label.get_parent() == top_row2:
-				top_row2.move_child(clock_label, top_row2.get_child_count() - 1)
+			if clock_label != null and clock_label.get_parent() == right_parent:
+				right_parent.move_child(clock_label, right_parent.get_child_count() - 1)
 	for tb in [speed_cycle_button, auto_wave_button, top_recipes_button, menu_button, debug_button, download_button, sandbox_toggle_button]:
 		if tb != null:
 			tb.custom_minimum_size.y = top_btn_h
@@ -6342,6 +6577,7 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	if is_port:
 		if speed_cycle_button != null:
 			speed_cycle_button.custom_minimum_size.x = 96.0
+			speed_cycle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if auto_wave_button != null:
 			auto_wave_button.custom_minimum_size.x = 0.0
 		if top_recipes_button != null:
@@ -6355,6 +6591,7 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	else:
 		if speed_cycle_button != null:
 			speed_cycle_button.custom_minimum_size.x = 58.0 if is_wide else 48.0
+			speed_cycle_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if auto_wave_button != null:
 			auto_wave_button.custom_minimum_size.x = 64.0 if is_wide else 56.0
 		if top_recipes_button != null:
@@ -6416,18 +6653,24 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	var is_two_col_shop: bool = true
 	if build_recipes_button != null:
 		build_recipes_button.text = "28 Combos" if is_two_col_shop else "28 Combos & Apex Overdrives..."
-	for bgrid_btn in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, build_recipes_button]:
+	for bgrid_btn in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, refinery_button, build_recipes_button]:
 		if bgrid_btn != null:
 			bgrid_btn.clip_text = false
+			bgrid_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			bgrid_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bgrid_btn.custom_minimum_size.x = 0.0
 
-	var shop_btn_h: float = 104.0 if is_port else (46.0 if is_wide else 30.0)
+	var shop_btn_h: float = 104.0 if is_port else (48.0 if is_wide else 36.0)
 	var shop_btn_fs: int = 22 if is_port else (13 if is_wide else 10)
 	var shop_lbl_fs: int = 22 if is_port else (13 if is_wide else 11)
 	for sb in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, refinery_button, build_recipes_button, target_mode_button, upg_dmg_button, upg_rng_button, upg_spd_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
 		if sb != null:
-			sb.custom_minimum_size.y = shop_btn_h
+			sb.custom_minimum_size = Vector2(0.0, shop_btn_h)
+			sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sb.clip_text = false
+			sb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sb.add_theme_font_size_override("font_size", shop_btn_fs)
-	var cit_btn_h: float = 76.0 if is_port else (31.0 if is_wide else 28.0)
+	var cit_btn_h: float = 76.0 if is_port else (36.0 if is_wide else 34.0)
 	var cit_ab_fs: int = 20 if is_port else (11 if is_wide else 10)
 	if citadel_panel_modules_grid != null:
 		citadel_panel_modules_grid.columns = 2
@@ -6439,18 +6682,30 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	for mk in citadel_panel_module_btns.keys():
 		var mb: Button = citadel_panel_module_btns[mk]
 		if mb != null:
-			mb.custom_minimum_size.y = cit_btn_h
+			mb.custom_minimum_size = Vector2(0.0, cit_btn_h)
+			mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			mb.clip_text = false
+			mb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			mb.add_theme_font_size_override("font_size", shop_btn_fs)
 	for ak in citadel_panel_ability_btns.keys():
 		var cb: Button = citadel_panel_ability_btns[ak]
 		if cb != null:
-			cb.custom_minimum_size.y = cit_btn_h + (8.0 if is_port else 2.0)
+			cb.custom_minimum_size = Vector2(0.0, cit_btn_h + (8.0 if is_port else 2.0))
+			cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cb.clip_text = false
+			cb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cb.add_theme_font_size_override("font_size", cit_ab_fs)
 	if citadel_panel_ascend_btn != null:
-		citadel_panel_ascend_btn.custom_minimum_size.y = cit_btn_h + (12.0 if is_port else 4.0)
+		citadel_panel_ascend_btn.custom_minimum_size = Vector2(0.0, cit_btn_h + (12.0 if is_port else 4.0))
+		citadel_panel_ascend_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		citadel_panel_ascend_btn.clip_text = false
+		citadel_panel_ascend_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		citadel_panel_ascend_btn.add_theme_font_size_override("font_size", shop_btn_fs)
 	if citadel_panel_close_btn != null:
-		citadel_panel_close_btn.custom_minimum_size.y = cit_btn_h
+		citadel_panel_close_btn.custom_minimum_size = Vector2(0.0, cit_btn_h)
+		citadel_panel_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		citadel_panel_close_btn.clip_text = false
+		citadel_panel_close_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		citadel_panel_close_btn.add_theme_font_size_override("font_size", shop_btn_fs)
 	if citadel_panel_header != null:
 		citadel_panel_header.add_theme_font_size_override("font_size", 24 if is_port else (14 if is_wide else 12))
@@ -6462,6 +6717,8 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		for ch in build_type_legend_box.get_children():
 			if ch is Button:
 				(ch as Button).custom_minimum_size = Vector2(leg_sz, leg_sz)
+			elif ch is Label:
+				(ch as Label).add_theme_font_size_override("font_size", 20 if is_port else (12 if is_wide else 10))
 	if tower_dmg_type_btn != null:
 		var th_sz: float = 40.0 if is_port else (26.0 if is_wide else 22.0)
 		tower_dmg_type_btn.custom_minimum_size = Vector2(th_sz, th_sz)
@@ -6478,11 +6735,10 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	var meta_hint := get_node_or_null("RightPanel/Margin/VBox/Scroll/ContentVBox/MetaHintLabel") as Label
 	if meta_hint != null:
 		meta_hint.add_theme_font_size_override("font_size", 19 if is_port else 10)
-	hover_info_panel.custom_minimum_size.y = 116.0 if is_port else (58.0 if is_wide else 48.0)
-	var hclip := hover_info_panel.get_node_or_null("HoverMargin/HoverClip") as Control
-	if hclip != null:
-		hclip.custom_minimum_size.y = 100.0 if is_port else (50.0 if is_wide else 40.0)
-	hover_info_label.add_theme_font_size_override("font_size", 21 if is_port else (12 if is_wide else 10))
+	hover_info_panel.visible = false
+	hover_info_panel.custom_minimum_size = Vector2.ZERO
+	if wave_intel_body_scroll != null:
+		wave_intel_body_scroll.custom_minimum_size = Vector2(0.0, 156.0 if is_port else (96.0 if is_wide else 88.0))
 
 	# BottomBar labels & Surge bar
 	var bot_lbl_fs: int = 19 if is_port else (13 if is_wide else 12)
@@ -6625,27 +6881,26 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		bg.size = vp_size
 
 	var use_touch_landscape: bool = (force_touch_ui or _seen_touch_input or DisplayServer.is_touchscreen_available())
-	# 1) Non-touch Desktop 16:9 (1280x720) — sleek 40px TopBar + 60px BottomBar + fixed 320x620 RightPanel -> expanded 960x620 map!
+	# 1) Non-touch Desktop 16:9 (1280x720) — Floating Top/Bottom pills OVER full-height 960x720 map + full-height 320x720 RightPanel!
 	if vp_size.x <= 1285.0 and vp_size.y <= 725.0 and not use_touch_landscape:
 		_apply_responsive_ergonomics("desktop")
 		_apply_bar_safe_margins(top_bar, 0.0)
 		_apply_bar_safe_margins(bottom_bar, 2.0)
 		_set_bottom_button_widths(1.0, 42.0, 10, false)
 		var d_top_h: float = 40.0
-		var d_bot_h: float = 60.0
+		var d_bot_h: float = 54.0
 		var d_rp_w: float = 320.0
-		var d_mid_h: float = 720.0 - d_top_h - d_bot_h # 620px (+140px taller than legacy 480px!)
-		top_bar.position = Vector2.ZERO
-		top_bar.size = Vector2(1280.0, d_top_h)
-		bottom_bar.position = Vector2(0.0, 720.0 - d_bot_h)
-		bottom_bar.size = Vector2(1280.0, d_bot_h)
-		right_panel.custom_minimum_size = Vector2(d_rp_w, d_mid_h)
-		right_panel.position = Vector2(1280.0 - d_rp_w, d_top_h)
-		right_panel.size = Vector2(d_rp_w, d_mid_h)
-		right_panel.set_deferred("size", Vector2(d_rp_w, d_mid_h))
+		var d_avail_w: float = 1280.0 - d_rp_w # 960px full map width
+		var d_avail_h: float = 720.0 # Full vertical height under floating HUD pills!
+		top_bar.position = Vector2(0.0, 2.0)
+		top_bar.size = Vector2(d_avail_w, d_top_h)
+		bottom_bar.position = Vector2(0.0, 720.0 - d_bot_h - 4.0)
+		bottom_bar.size = Vector2(d_avail_w, d_bot_h)
+		right_panel.custom_minimum_size = Vector2(d_rp_w, d_avail_h)
+		right_panel.position = Vector2(d_avail_w, 0.0)
+		right_panel.size = Vector2(d_rp_w, d_avail_h)
+		right_panel.set_deferred("size", Vector2(d_rp_w, d_avail_h))
 		if map_ref != null:
-			var d_avail_w: float = 1280.0 - d_rp_w # 960px
-			var d_avail_h: float = d_mid_h # 614px
 			var d_scale: float = minf(d_avail_w / GameMap.MAP_WIDTH, d_avail_h / GameMap.MAP_HEIGHT)
 			var d_ex_w: float = maxf(0.0, (d_avail_w / d_scale) - GameMap.MAP_WIDTH)
 			var d_ex_l: float = floorf(d_ex_w * 0.5)
@@ -6655,12 +6910,12 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 			var d_ex_b: float = d_ex_h - d_ex_t
 			map_ref.set_viewport_margins(d_ex_l, d_ex_r, d_ex_t, d_ex_b)
 			map_ref.set_base_layout(
-				Rect2(0.0, d_top_h, d_avail_w, d_avail_h),
-				Vector2(d_ex_l * d_scale, d_top_h + d_ex_t * d_scale),
+				Rect2(0.0, 0.0, d_avail_w, d_avail_h),
+				Vector2(d_ex_l * d_scale, d_ex_t * d_scale),
 				d_scale
 			)
 		if zoom_bar != null:
-			_place_overlay_exact(zoom_bar, Vector2(right_panel.position.x - 144.0, d_top_h + 4.0), Vector2(138.0, 32.0))
+			_place_overlay_exact(zoom_bar, Vector2(right_panel.position.x - 144.0, d_top_h + 6.0), Vector2(138.0, 32.0))
 			for zb in [zoom_out_button, zoom_reset_button, zoom_in_button]:
 				if zb != null:
 					zb.custom_minimum_size = Vector2(34.0, 24.0)
@@ -6671,9 +6926,9 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		if wave_intel_card != null:
 			_last_wave_intel_sig = ""
 			_refresh_wave_intel_card()
-		surge_banner.position = Vector2(150.0, d_top_h + 4.0)
+		surge_banner.position = Vector2(150.0, d_top_h + 6.0)
 		surge_banner.size = Vector2(410.0, 42.0)
-		prompt_banner.position = Vector2(572.0, d_top_h + 4.0)
+		prompt_banner.position = Vector2(572.0, d_top_h + 6.0)
 		prompt_banner.size = Vector2(362.0, 54.0)
 		_place_overlay_exact(pause_overlay, Vector2(240.0, 80.0), Vector2(800.0, 500.0))
 		_place_overlay_exact(between_levels_overlay, Vector2(220.0, 74.0), Vector2(840.0, 480.0))
@@ -6692,34 +6947,35 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		return
 
 	# 2) Phone / Touch Landscape & Widescreen (1280x720 Touch AND Pixel 11 Pro 20:9 1600x720)
-	# Ultra-slim 46px TopBar + 70px BottomBar maximizes battlefield zoom (>1.25x on 20:9 phones!)
+	# Floating Top/Bottom pills OVER full-height map + full-height RightPanel!
 	if vp_size.x >= vp_size.y:
 		_apply_responsive_ergonomics("landscape_wide")
 		var hw_safe: Dictionary = _get_safe_area_insets(vp_size)
-		var top_h: float = 46.0
-		var bot_h: float = 66.0
+		var safe_l: float = float(hw_safe["left"])
+		var safe_r: float = float(hw_safe["right"])
+		var safe_t: float = float(hw_safe["top"])
+		var safe_b: float = float(hw_safe["bottom"])
+		var top_h: float = 48.0
+		var bot_h: float = 60.0
 		var rp_w: float = 420.0 if vp_size.x >= 1460.0 else (380.0 if vp_size.x >= 1360.0 else 348.0)
-		var safe_x: float = maxf(clampf((vp_size.x - 1280.0) * 0.06, 0.0, 24.0), maxf(float(hw_safe["left"]), float(hw_safe["right"])))
+		var safe_x: float = clampf((vp_size.x - 1280.0) * 0.04, 0.0, 16.0)
 		_apply_bar_safe_margins(top_bar, safe_x)
 		_apply_bar_safe_margins(bottom_bar, safe_x)
 
-		top_bar.position = Vector2(0.0, float(hw_safe["top"]))
-		top_bar.size = Vector2(vp_size.x, top_h)
+		var full_h: float = maxf(480.0, vp_size.y - safe_t - safe_b)
+		right_panel.custom_minimum_size = Vector2(rp_w, full_h)
+		right_panel.position = Vector2(vp_size.x - rp_w - safe_r, safe_t)
+		right_panel.size = Vector2(rp_w, full_h)
 
-		var safe_bot_l: float = float(hw_safe["bottom"])
-		bottom_bar.position = Vector2(0.0, vp_size.y - bot_h - safe_bot_l)
-		_set_bottom_button_widths(clampf(vp_size.x / 1280.0, 1.0, 1.24), 48.0, 11, false)
-		bottom_bar.size = Vector2(vp_size.x, bot_h)
+		var avail_w: float = maxf(300.0, right_panel.position.x - safe_l)
+		var avail_h: float = full_h
+		top_bar.position = Vector2(safe_l, safe_t + 2.0)
+		top_bar.size = Vector2(avail_w, top_h)
 
-		var top_edge_l: float = float(hw_safe["top"]) + top_h
-		var middle_h: float = maxf(440.0, vp_size.y - top_edge_l - bot_h - safe_bot_l)
-		var rp_right_inset: float = float(hw_safe["right"])
-		right_panel.custom_minimum_size = Vector2(rp_w, middle_h)
-		right_panel.position = Vector2(vp_size.x - rp_w - rp_right_inset, top_edge_l)
-		right_panel.size = Vector2(rp_w, middle_h)
+		bottom_bar.position = Vector2(safe_l, vp_size.y - safe_b - bot_h - 2.0)
+		_set_bottom_button_widths(clampf(avail_w / 960.0, 0.92, 1.18), 48.0, 11, false)
+		bottom_bar.size = Vector2(avail_w, bot_h)
 
-		var avail_w: float = maxf(300.0, right_panel.position.x - float(hw_safe["left"]))
-		var avail_h: float = middle_h
 		var map_scale: float = minf(avail_w / GameMap.MAP_WIDTH, avail_h / GameMap.MAP_HEIGHT)
 		var extra_w: float = maxf(0.0, (avail_w / map_scale) - GameMap.MAP_WIDTH)
 		var extra_left: float = floorf(extra_w * 0.5)
@@ -6727,12 +6983,12 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		var extra_h: float = maxf(0.0, (avail_h / map_scale) - GameMap.MAP_HEIGHT)
 		var extra_top: float = floorf(extra_h * 0.5)
 		var extra_bot: float = extra_h - extra_top
-		var map_y: float = top_edge_l + extra_top * map_scale
+		var map_y: float = safe_t + extra_top * map_scale
 		if map_ref != null:
 			map_ref.set_viewport_margins(extra_left, extra_right, extra_top, extra_bot)
-			map_ref.set_base_layout(Rect2(float(hw_safe["left"]), top_edge_l, avail_w, avail_h), Vector2(float(hw_safe["left"]) + extra_left * map_scale, map_y), map_scale)
+			map_ref.set_base_layout(Rect2(safe_l, safe_t, avail_w, avail_h), Vector2(safe_l + extra_left * map_scale, map_y), map_scale)
 		if zoom_bar != null:
-			_place_overlay_exact(zoom_bar, Vector2(right_panel.position.x - 186.0, top_edge_l + 6.0), Vector2(178.0, 44.0))
+			_place_overlay_exact(zoom_bar, Vector2(right_panel.position.x - 186.0, safe_t + top_h + 6.0), Vector2(178.0, 44.0))
 			for zb in [zoom_out_button, zoom_reset_button, zoom_in_button]:
 				if zb != null:
 					zb.custom_minimum_size = Vector2(46.0, 36.0)
@@ -6744,9 +7000,9 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 			_last_wave_intel_sig = ""
 			_refresh_wave_intel_card()
 
-		surge_banner.position = Vector2(safe_x + 12.0, top_h + 6.0)
+		surge_banner.position = Vector2(safe_l + safe_x + 12.0, safe_t + top_h + 6.0)
 		surge_banner.size = Vector2(410.0, 42.0)
-		prompt_banner.position = Vector2(maxf(safe_x + 12.0, right_panel.position.x - 368.0), top_h + 6.0)
+		prompt_banner.position = Vector2(maxf(safe_l + safe_x + 12.0, right_panel.position.x - 368.0), safe_t + top_h + 6.0)
 		prompt_banner.size = Vector2(362.0, 54.0)
 		_center_overlay(pause_overlay, vp_size, Vector2(820.0, 520.0))
 		_center_overlay(between_levels_overlay, vp_size, Vector2(920.0, 500.0))
@@ -6757,35 +7013,44 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_center_overlay(analytics_overlay, vp_size, Vector2(1060.0, 590.0))
 		_center_overlay(citadel_overlay, vp_size, Vector2(1060.0, 590.0))
 		_position_guide_panel(vp_size)
-		debug_panel.position = Vector2(safe_x + 16.0, top_h + 10.0)
+		debug_panel.position = Vector2(safe_l + safe_x + 16.0, safe_t + top_h + 10.0)
 		if sandbox_panel != null:
-			sandbox_panel.position = Vector2(safe_x + 12.0, top_h + 8.0)
+			sandbox_panel.position = Vector2(safe_l + safe_x + 12.0, safe_t + top_h + 8.0)
 		if enemy_inspector_panel != null:
-			enemy_inspector_panel.position = Vector2(safe_x + 12.0, bottom_bar.position.y - 98.0)
+			enemy_inspector_panel.position = Vector2(safe_l + safe_x + 12.0, bottom_bar.position.y - 98.0)
 		_reposition_comms_toast()
 		return
 
-	# 3) Phone Portrait Ergonomic Layout (e.g. 1280x2844 — 2-row TopBar, 2-col shop cards, 1-row icon bottom bar!)
+	# 3) Phone Portrait Ergonomic Layout (e.g. 1280x2844)
+	# Floating Top HUD over top of map + Floating Time Abilities & Start Wave over bottom of map + spacious RightPanel below!
 	_apply_responsive_ergonomics("portrait")
 	var hw_safe_p: Dictionary = _get_safe_area_insets(vp_size)
 	var safe_top: float = maxf(36.0, float(hw_safe_p["top"]))
 	var safe_bot: float = maxf(20.0, float(hw_safe_p["bottom"]))
-	var p_top_h: float = 104.0
-	var p_bot_h: float = 124.0
+	var p_top_h: float = 112.0
+	var p_bot_h: float = 112.0
 	_apply_bar_safe_margins(top_bar, maxf(10.0, maxf(float(hw_safe_p["left"]), float(hw_safe_p["right"]))))
 	_apply_bar_safe_margins(bottom_bar, maxf(10.0, maxf(float(hw_safe_p["left"]), float(hw_safe_p["right"]))))
 
-	top_bar.position = Vector2(0.0, safe_top)
-	top_bar.size = Vector2(vp_size.x, p_top_h)
-
-	var bot_y: float = vp_size.y - safe_bot - p_bot_h
-	var max_map_h: float = maxf(360.0, bot_y - (safe_top + p_top_h) - 520.0)
-	var p_scale: float = minf(vp_size.x / GameMap.MAP_WIDTH, max_map_h / GameMap.MAP_HEIGHT)
-	var map_h: float = GameMap.MAP_HEIGHT * p_scale
+	var max_core_map_h: float = maxf(360.0, vp_size.y - safe_top - safe_bot - p_top_h - p_bot_h - 680.0)
+	var p_scale: float = minf(vp_size.x / GameMap.MAP_WIDTH, max_core_map_h / GameMap.MAP_HEIGHT)
+	var core_map_h: float = GameMap.MAP_HEIGHT * p_scale
+	var total_map_h: float = p_top_h + core_map_h + p_bot_h
 	if map_ref != null:
 		var map_x: float = floorf(maxf(0.0, (vp_size.x - GameMap.MAP_WIDTH * p_scale) * 0.5))
-		map_ref.set_viewport_margins(0.0, 0.0, 0.0, 0.0)
-		map_ref.set_base_layout(Rect2(0.0, safe_top + p_top_h, vp_size.x, map_h), Vector2(map_x, safe_top + p_top_h), p_scale)
+		var p_ex_t: float = p_top_h / maxf(0.01, p_scale)
+		var p_ex_b: float = p_bot_h / maxf(0.01, p_scale)
+		map_ref.set_viewport_margins(0.0, 0.0, p_ex_t, p_ex_b)
+		map_ref.set_base_layout(Rect2(0.0, safe_top, vp_size.x, total_map_h), Vector2(map_x, safe_top + p_top_h), p_scale)
+
+	top_bar.position = Vector2(0.0, safe_top + 2.0)
+	top_bar.size = Vector2(vp_size.x, p_top_h - 4.0)
+
+	var map_bottom_y: float = safe_top + total_map_h
+	bottom_bar.position = Vector2(0.0, map_bottom_y - p_bot_h + 4.0)
+	_set_bottom_button_widths(1.0, 92.0, 20, true)
+	bottom_bar.size = Vector2(vp_size.x, p_bot_h - 8.0)
+
 	if zoom_bar != null:
 		_place_overlay_exact(zoom_bar, Vector2(vp_size.x - 242.0, safe_top + p_top_h + 4.0), Vector2(232.0, 46.0))
 		for zb in [zoom_out_button, zoom_reset_button, zoom_in_button]:
@@ -6799,12 +7064,8 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_last_wave_intel_sig = ""
 		_refresh_wave_intel_card()
 
-	bottom_bar.position = Vector2(0.0, bot_y)
-	_set_bottom_button_widths(1.0, 96.0, 20, true)
-	bottom_bar.size = Vector2(vp_size.x, p_bot_h)
-
-	var rp_top: float = safe_top + p_top_h + map_h
-	var rp_h: float = maxf(400.0, bot_y - rp_top)
+	var rp_top: float = map_bottom_y
+	var rp_h: float = maxf(400.0, vp_size.y - safe_bot - rp_top)
 	right_panel.custom_minimum_size = Vector2(0.0, 400.0)
 	right_panel.position = Vector2(0.0, rp_top)
 	right_panel.size = Vector2(vp_size.x, rp_h)
