@@ -1,469 +1,469 @@
 {
 	"character:vex": {
-		"base_h_ratio": 1,
-		"h": 423,
+		"base_h_ratio": 1.0,
+		"h": 423.0,
 		"path": "res://assets/sprites/characters/vex.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 490
+		"w": 490.0
 	},
 	"enemy:blitzer": {
-		"base_h_ratio": 1,
-		"h": 91,
+		"base_h_ratio": 1.0,
+		"h": 83,
 		"path": "res://assets/sprites/enemies/blitzer.png",
-		"pivot_x": 0.5,
-		"pivot_y": 0.5,
-		"radial": false,
-		"w": 152
-	},
-	"enemy:brute": {
-		"base_h_ratio": 1,
-		"h": 115,
-		"path": "res://assets/sprites/enemies/brute.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
 		"w": 168
 	},
+	"enemy:brute": {
+		"base_h_ratio": 1.0,
+		"h": 142,
+		"path": "res://assets/sprites/enemies/brute.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 176
+	},
 	"enemy:carrier": {
-		"base_h_ratio": 1,
-		"h": 163,
+		"base_h_ratio": 1.0,
+		"h": 101,
 		"path": "res://assets/sprites/enemies/carrier.png",
-		"pivot_x": 0.5,
-		"pivot_y": 0.5,
-		"radial": false,
-		"w": 192
-	},
-	"enemy:colossus": {
-		"base_h_ratio": 1,
-		"h": 124,
-		"path": "res://assets/sprites/enemies/colossus.png",
-		"pivot_x": 0.5,
-		"pivot_y": 0.5,
-		"radial": false,
-		"w": 220
-	},
-	"enemy:conduit": {
-		"base_h_ratio": 1,
-		"h": 165,
-		"path": "res://assets/sprites/enemies/conduit.png",
-		"pivot_x": 0.5,
-		"pivot_y": 0.5,
-		"radial": false,
-		"w": 180
-	},
-	"enemy:crawler": {
-		"base_h_ratio": 1,
-		"h": 99,
-		"path": "res://assets/sprites/enemies/crawler.png",
-		"pivot_x": 0.5,
-		"pivot_y": 0.5,
-		"radial": false,
-		"w": 140
-	},
-	"enemy:juggernaut": {
-		"base_h_ratio": 1,
-		"h": 136,
-		"path": "res://assets/sprites/enemies/juggernaut.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
 		"w": 200
 	},
+	"enemy:colossus": {
+		"base_h_ratio": 1.0,
+		"h": 216,
+		"path": "res://assets/sprites/enemies/colossus.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 228
+	},
+	"enemy:conduit": {
+		"base_h_ratio": 1.0,
+		"h": 150,
+		"path": "res://assets/sprites/enemies/conduit.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 184
+	},
+	"enemy:crawler": {
+		"base_h_ratio": 1.0,
+		"h": 99.0,
+		"path": "res://assets/sprites/enemies/crawler.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 140.0
+	},
+	"enemy:juggernaut": {
+		"base_h_ratio": 1.0,
+		"h": 174,
+		"path": "res://assets/sprites/enemies/juggernaut.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 208
+	},
 	"enemy:mender": {
-		"base_h_ratio": 1,
-		"h": 143,
+		"base_h_ratio": 1.0,
+		"h": 142,
 		"path": "res://assets/sprites/enemies/mender.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 168
+	},
+	"enemy:rusher": {
+		"base_h_ratio": 1.0,
+		"h": 70.0,
+		"path": "res://assets/sprites/enemies/rusher.png",
+		"pivot_x": 0.5,
+		"pivot_y": 0.5,
+		"radial": false,
+		"w": 140.0
+	},
+	"enemy:stalker": {
+		"base_h_ratio": 1.0,
+		"h": 114,
+		"path": "res://assets/sprites/enemies/stalker.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
 		"w": 160
 	},
-	"enemy:rusher": {
-		"base_h_ratio": 1,
-		"h": 70,
-		"path": "res://assets/sprites/enemies/rusher.png",
-		"pivot_x": 0.5,
-		"pivot_y": 0.5,
-		"radial": false,
-		"w": 140
-	},
-	"enemy:stalker": {
-		"base_h_ratio": 1,
-		"h": 118,
-		"path": "res://assets/sprites/enemies/stalker.png",
-		"pivot_x": 0.5,
-		"pivot_y": 0.5,
-		"radial": false,
-		"w": 152
-	},
 	"structure:alien_base": {
-		"base_h_ratio": 1,
-		"h": 184,
+		"base_h_ratio": 1.0,
+		"h": 184.0,
 		"path": "res://assets/sprites/structures/alien_base.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 240
+		"w": 240.0
 	},
 	"structure:chrono_manipulator": {
-		"base_h_ratio": 1,
-		"h": 180,
+		"base_h_ratio": 1.0,
+		"h": 180.0,
 		"path": "res://assets/sprites/structures/chrono_manipulator.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 180
+		"w": 180.0
 	},
 	"structure:hive_destroyer": {
-		"base_h_ratio": 1,
-		"h": 123,
+		"base_h_ratio": 1.0,
+		"h": 123.0,
 		"path": "res://assets/sprites/structures/hive_destroyer.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 210
+		"w": 210.0
 	},
 	"structure:player_base": {
-		"base_h_ratio": 1,
-		"h": 234,
+		"base_h_ratio": 1.0,
+		"h": 234.0,
 		"path": "res://assets/sprites/structures/player_base.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 240
+		"w": 240.0
 	},
 	"structure:refinery": {
-		"base_h_ratio": 1,
-		"h": 145,
+		"base_h_ratio": 1.0,
+		"h": 145.0,
 		"path": "res://assets/sprites/structures/refinery.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 180
+		"w": 180.0
 	},
 	"tower:annihilator": {
 		"base_h_ratio": 0.978,
-		"h": 107,
+		"h": 107.0,
 		"path": "res://assets/sprites/towers/annihilator.png",
 		"pivot_x": 0.344,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:annihilator+annihilator": {
 		"base_h_ratio": 0.985,
-		"h": 158,
+		"h": 158.0,
 		"path": "res://assets/sprites/towers/annihilator_annihilator.png",
 		"pivot_x": 0.4,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 196
+		"w": 196.0
 	},
 	"tower:annihilator+relay": {
 		"base_h_ratio": 0.96,
-		"h": 206,
+		"h": 206.0,
 		"path": "res://assets/sprites/towers/annihilator_relay.png",
 		"pivot_x": 0.44,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 220
+		"w": 220.0
 	},
 	"tower:blaster": {
 		"base_h_ratio": 0.971,
-		"h": 146,
+		"h": 146.0,
 		"path": "res://assets/sprites/towers/blaster.png",
 		"pivot_x": 0.422,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 180
+		"w": 180.0
 	},
 	"tower:blaster+annihilator": {
 		"base_h_ratio": 0.978,
-		"h": 139,
+		"h": 139.0,
 		"path": "res://assets/sprites/towers/blaster_annihilator.png",
 		"pivot_x": 0.408,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 196
+		"w": 196.0
 	},
 	"tower:blaster+blaster": {
 		"base_h_ratio": 0.965,
-		"h": 128,
+		"h": 128.0,
 		"path": "res://assets/sprites/towers/blaster_blaster.png",
 		"pivot_x": 0.379,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:blaster+laser": {
 		"base_h_ratio": 0.976,
-		"h": 93,
+		"h": 93.0,
 		"path": "res://assets/sprites/towers/blaster_laser.png",
 		"pivot_x": 0.286,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:blaster+mortar": {
 		"base_h_ratio": 0.962,
-		"h": 158,
+		"h": 158.0,
 		"path": "res://assets/sprites/towers/blaster_mortar.png",
 		"pivot_x": 0.402,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:blaster+railgun": {
 		"base_h_ratio": 0.905,
-		"h": 110,
+		"h": 110.0,
 		"path": "res://assets/sprites/towers/blaster_railgun.png",
 		"pivot_x": 0.22,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 204
+		"w": 204.0
 	},
 	"tower:blaster+relay": {
 		"base_h_ratio": 0.96,
-		"h": 172,
+		"h": 172.0,
 		"path": "res://assets/sprites/towers/blaster_relay.png",
 		"pivot_x": 0.42,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 210
+		"w": 210.0
 	},
 	"tower:blaster+slow": {
 		"base_h_ratio": 0.976,
-		"h": 153,
+		"h": 153.0,
 		"path": "res://assets/sprites/towers/blaster_slow.png",
 		"pivot_x": 0.409,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:laser": {
 		"base_h_ratio": 0.977,
-		"h": 104,
+		"h": 104.0,
 		"path": "res://assets/sprites/towers/laser.png",
 		"pivot_x": 0.29,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 180
+		"w": 180.0
 	},
 	"tower:laser+annihilator": {
 		"base_h_ratio": 0.976,
-		"h": 113,
+		"h": 113.0,
 		"path": "res://assets/sprites/towers/laser_annihilator.png",
 		"pivot_x": 0.327,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 200
+		"w": 200.0
 	},
 	"tower:laser+laser": {
 		"base_h_ratio": 0.975,
-		"h": 119,
+		"h": 119.0,
 		"path": "res://assets/sprites/towers/laser_laser.png",
 		"pivot_x": 0.316,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 200
+		"w": 200.0
 	},
 	"tower:laser+railgun": {
 		"base_h_ratio": 0.965,
-		"h": 72,
+		"h": 72.0,
 		"path": "res://assets/sprites/towers/laser_railgun.png",
 		"pivot_x": 0.22,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 210
+		"w": 210.0
 	},
 	"tower:laser+relay": {
 		"base_h_ratio": 0.96,
-		"h": 176,
+		"h": 176.0,
 		"path": "res://assets/sprites/towers/laser_relay.png",
 		"pivot_x": 0.42,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 210
+		"w": 210.0
 	},
 	"tower:laser+slow": {
 		"base_h_ratio": 0.974,
-		"h": 136,
+		"h": 136.0,
 		"path": "res://assets/sprites/towers/laser_slow.png",
 		"pivot_x": 0.309,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 200
+		"w": 200.0
 	},
 	"tower:mortar": {
 		"base_h_ratio": 0.972,
-		"h": 153,
+		"h": 153.0,
 		"path": "res://assets/sprites/towers/mortar.png",
 		"pivot_x": 0.435,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 180
+		"w": 180.0
 	},
 	"tower:mortar+annihilator": {
 		"base_h_ratio": 0.98,
-		"h": 128,
+		"h": 128.0,
 		"path": "res://assets/sprites/towers/mortar_annihilator.png",
 		"pivot_x": 0.355,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 196
+		"w": 196.0
 	},
 	"tower:mortar+laser": {
 		"base_h_ratio": 0.976,
-		"h": 165,
+		"h": 165.0,
 		"path": "res://assets/sprites/towers/mortar_laser.png",
 		"pivot_x": 0.503,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:mortar+mortar": {
 		"base_h_ratio": 0.916,
-		"h": 138,
+		"h": 138.0,
 		"path": "res://assets/sprites/towers/mortar_mortar.png",
 		"pivot_x": 0.399,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:mortar+railgun": {
 		"base_h_ratio": 0.974,
-		"h": 107,
+		"h": 107.0,
 		"path": "res://assets/sprites/towers/mortar_railgun.png",
 		"pivot_x": 0.442,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 200
+		"w": 200.0
 	},
 	"tower:mortar+relay": {
 		"base_h_ratio": 0.96,
-		"h": 189,
+		"h": 189.0,
 		"path": "res://assets/sprites/towers/mortar_relay.png",
 		"pivot_x": 0.44,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 210
+		"w": 210.0
 	},
 	"tower:mortar+slow": {
 		"base_h_ratio": 0.976,
-		"h": 134,
+		"h": 134.0,
 		"path": "res://assets/sprites/towers/mortar_slow.png",
 		"pivot_x": 0.381,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 192
+		"w": 192.0
 	},
 	"tower:railgun": {
 		"base_h_ratio": 0.972,
-		"h": 86,
+		"h": 86.0,
 		"path": "res://assets/sprites/towers/railgun.png",
 		"pivot_x": 0.226,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 200
+		"w": 200.0
 	},
 	"tower:railgun+annihilator": {
 		"base_h_ratio": 0.976,
-		"h": 108,
+		"h": 108.0,
 		"path": "res://assets/sprites/towers/railgun_annihilator.png",
 		"pivot_x": 0.242,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 220
+		"w": 220.0
 	},
 	"tower:railgun+railgun": {
 		"base_h_ratio": 0.967,
-		"h": 73,
+		"h": 73.0,
 		"path": "res://assets/sprites/towers/railgun_railgun.png",
 		"pivot_x": 0.289,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 210
+		"w": 210.0
 	},
 	"tower:railgun+relay": {
 		"base_h_ratio": 0.92,
-		"h": 175,
+		"h": 175.0,
 		"path": "res://assets/sprites/towers/railgun_relay.png",
 		"pivot_x": 0.34,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 220
+		"w": 220.0
 	},
 	"tower:relay": {
-		"base_h_ratio": 1,
-		"h": 210,
+		"base_h_ratio": 1.0,
+		"h": 210.0,
 		"path": "res://assets/sprites/towers/relay.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 210
+		"w": 210.0
 	},
 	"tower:relay+relay": {
-		"base_h_ratio": 1,
-		"h": 220,
+		"base_h_ratio": 1.0,
+		"h": 220.0,
 		"path": "res://assets/sprites/towers/relay_relay.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 219
+		"w": 219.0
 	},
 	"tower:slow": {
-		"base_h_ratio": 1,
-		"h": 180,
+		"base_h_ratio": 1.0,
+		"h": 180.0,
 		"path": "res://assets/sprites/towers/slow.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 179
+		"w": 179.0
 	},
 	"tower:slow+annihilator": {
 		"base_h_ratio": 0.972,
-		"h": 119,
+		"h": 119.0,
 		"path": "res://assets/sprites/towers/slow_annihilator.png",
 		"pivot_x": 0.349,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 200
+		"w": 200.0
 	},
 	"tower:slow+railgun": {
 		"base_h_ratio": 0.974,
-		"h": 93,
+		"h": 93.0,
 		"path": "res://assets/sprites/towers/slow_railgun.png",
 		"pivot_x": 0.258,
 		"pivot_y": 0.5,
 		"radial": false,
-		"w": 204
+		"w": 204.0
 	},
 	"tower:slow+relay": {
-		"base_h_ratio": 1,
-		"h": 210,
+		"base_h_ratio": 1.0,
+		"h": 210.0,
 		"path": "res://assets/sprites/towers/slow_relay.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 208
+		"w": 208.0
 	},
 	"tower:slow+slow": {
-		"base_h_ratio": 1,
-		"h": 173,
+		"base_h_ratio": 1.0,
+		"h": 173.0,
 		"path": "res://assets/sprites/towers/slow_slow.png",
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"radial": true,
-		"w": 184
+		"w": 184.0
 	},
 	"tower_anim:annihilator": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/annihilator_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.44,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -471,18 +471,23 @@
 		"pivot_x": 0.305,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 3.6,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/annihilator_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:annihilator+annihilator": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/annihilator_annihilator_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.42,
 		"is_radial": false,
 		"is_twin_barrel": true,
@@ -490,18 +495,23 @@
 		"pivot_x": 0.359,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.4,
-		"turret_hframes": 5,
+		"turret_hframes": 5.0,
 		"turret_path": "res://assets/sprites/towers/annihilator_annihilator_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:annihilator+relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/annihilator_relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.54,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -509,33 +519,43 @@
 		"pivot_x": 0.406,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 3.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/annihilator_relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"is_twin_barrel": true,
 		"pedestal_ratio": 0.734,
 		"pivot_x": 0.398,
 		"pivot_y": 0.5,
-		"rank_thresholds": [0, 3, 7, 12],
-		"turret_hframes": 5,
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
+		"turret_hframes": 5.0,
 		"turret_path": "res://assets/sprites/towers/blaster_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster+annihilator": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_annihilator_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.34,
 		"is_radial": false,
 		"is_twin_barrel": true,
@@ -543,18 +563,23 @@
 		"pivot_x": 0.344,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.4,
-		"turret_hframes": 5,
+		"turret_hframes": 5.0,
 		"turret_path": "res://assets/sprites/towers/blaster_annihilator_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster+blaster": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_blaster_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.3,
 		"is_radial": false,
 		"is_twin_barrel": true,
@@ -562,18 +587,23 @@
 		"pivot_x": 0.359,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.4,
-		"turret_hframes": 5,
+		"turret_hframes": 5.0,
 		"turret_path": "res://assets/sprites/towers/blaster_blaster_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster+laser": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_laser_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.32,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -581,18 +611,23 @@
 		"pivot_x": 0.258,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 1.6,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/blaster_laser_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster+mortar": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_mortar_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.38,
 		"is_radial": false,
 		"is_twin_barrel": true,
@@ -600,18 +635,23 @@
 		"pivot_x": 0.367,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.2,
-		"turret_hframes": 5,
+		"turret_hframes": 5.0,
 		"turret_path": "res://assets/sprites/towers/blaster_mortar_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster+railgun": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_railgun_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.36,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -619,18 +659,23 @@
 		"pivot_x": 0.242,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/blaster_railgun_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster+relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.28,
 		"is_radial": false,
 		"is_twin_barrel": true,
@@ -638,18 +683,23 @@
 		"pivot_x": 0.344,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 1.8,
-		"turret_hframes": 5,
+		"turret_hframes": 5.0,
 		"turret_path": "res://assets/sprites/towers/blaster_relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:blaster+slow": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/blaster_slow_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.34,
 		"is_radial": false,
 		"is_twin_barrel": true,
@@ -657,36 +707,46 @@
 		"pivot_x": 0.398,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 1.8,
-		"turret_hframes": 5,
+		"turret_hframes": 5.0,
 		"turret_path": "res://assets/sprites/towers/blaster_slow_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:laser": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/laser_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.34,
 		"is_twin_barrel": false,
 		"pedestal_ratio": 0.445,
 		"pivot_x": 0.258,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.5,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/laser_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:laser+annihilator": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/laser_annihilator_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.48,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -694,18 +754,23 @@
 		"pivot_x": 0.336,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/laser_annihilator_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:laser+laser": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/laser_laser_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.34,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -713,18 +778,23 @@
 		"pivot_x": 0.281,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.5,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/laser_laser_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:laser+railgun": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/laser_railgun_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.52,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -732,18 +802,23 @@
 		"pivot_x": 0.227,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.2,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/laser_railgun_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:laser+relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/laser_relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.4,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -751,18 +826,23 @@
 		"pivot_x": 0.367,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.8,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/laser_relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:laser+slow": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/laser_slow_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.42,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -770,35 +850,45 @@
 		"pivot_x": 0.32,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 1.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/laser_slow_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:mortar": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/mortar_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.64,
 		"is_twin_barrel": false,
 		"pedestal_ratio": 0.72,
 		"pivot_x": 0.4375,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
-		"turret_hframes": 4,
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/mortar_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:mortar+annihilator": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/mortar_annihilator_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.56,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -806,18 +896,23 @@
 		"pivot_x": 0.367,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 3.2,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/mortar_annihilator_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:mortar+laser": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/mortar_laser_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.56,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -825,18 +920,23 @@
 		"pivot_x": 0.375,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.8,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/mortar_laser_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:mortar+mortar": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/mortar_mortar_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.6,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -844,18 +944,23 @@
 		"pivot_x": 0.336,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 3.6,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/mortar_mortar_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:mortar+railgun": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/mortar_railgun_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.6,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -863,18 +968,23 @@
 		"pivot_x": 0.336,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 3.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/mortar_railgun_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:mortar+relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/mortar_relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.56,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -882,18 +992,23 @@
 		"pivot_x": 0.367,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 3.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/mortar_relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:mortar+slow": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/mortar_slow_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.6,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -901,18 +1016,23 @@
 		"pivot_x": 0.359,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.8,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/mortar_slow_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:railgun": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/railgun_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.56,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -920,18 +1040,23 @@
 		"pivot_x": 0.227,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.2,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/railgun_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:railgun+annihilator": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/railgun_annihilator_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.58,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -939,18 +1064,23 @@
 		"pivot_x": 0.328,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.8,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/railgun_annihilator_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:railgun+railgun": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/railgun_railgun_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.58,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -958,18 +1088,23 @@
 		"pivot_x": 0.266,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.6,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/railgun_railgun_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:railgun+relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/railgun_relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.52,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -977,18 +1112,23 @@
 		"pivot_x": 0.32,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.2,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/railgun_relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.45,
 		"is_radial": true,
 		"is_twin_barrel": false,
@@ -996,18 +1136,23 @@
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:relay+relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/relay_relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.48,
 		"is_radial": true,
 		"is_twin_barrel": false,
@@ -1015,18 +1160,23 @@
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": false,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/relay_relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:slow": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/slow_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.44,
 		"is_radial": true,
 		"is_twin_barrel": false,
@@ -1034,18 +1184,23 @@
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/slow_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:slow+annihilator": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/slow_annihilator_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.52,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -1053,18 +1208,23 @@
 		"pivot_x": 0.367,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.6,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/slow_annihilator_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:slow+railgun": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/slow_railgun_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.56,
 		"is_radial": false,
 		"is_twin_barrel": false,
@@ -1072,18 +1232,23 @@
 		"pivot_x": 0.25,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 2.2,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/slow_railgun_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:slow+relay": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/slow_relay_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.46,
 		"is_radial": true,
 		"is_twin_barrel": false,
@@ -1091,18 +1256,23 @@
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/slow_relay_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	},
 	"tower_anim:slow+slow": {
-		"base_hframes": 4,
+		"base_hframes": 4.0,
 		"base_path": "res://assets/sprites/towers/slow_slow_base_sheet.png",
-		"base_vframes": 1,
-		"cell_h": 256,
-		"cell_w": 256,
+		"base_vframes": 1.0,
+		"cell_h": 256.0,
+		"cell_w": 256.0,
 		"fire_anim_max_dur": 0.46,
 		"is_radial": true,
 		"is_twin_barrel": false,
@@ -1110,10 +1280,15 @@
 		"pivot_x": 0.5,
 		"pivot_y": 0.5,
 		"pre_fire_ignite": true,
-		"rank_thresholds": [0, 3, 7, 12],
+		"rank_thresholds": [
+			0.0,
+			3.0,
+			7.0,
+			12.0
+		],
 		"recoil_px": 0.0,
-		"turret_hframes": 4,
+		"turret_hframes": 4.0,
 		"turret_path": "res://assets/sprites/towers/slow_slow_turret_sheet.png",
-		"turret_vframes": 4
+		"turret_vframes": 4.0
 	}
 }
