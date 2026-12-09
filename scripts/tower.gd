@@ -2,6 +2,7 @@ extends Node2D
 class_name TowerUnit
 
 const Visuals = preload("res://scripts/tower_visuals.gd")
+const TowerAbilitiesData = preload("res://data/tower_abilities.gd")
 
 ## Tower unit supporting 4 damage types & 5 tower types:
 ## - Blaster Turret ($90): Piercing (150% vs Armored, 120% vs Reflective, 180% vs Juggernaut)
@@ -68,6 +69,8 @@ var _turret_is_radial: bool = false
 var _anim_cfg: Dictionary = {}
 var _fire_anim_timer: float = 0.0
 var _fire_anim_duration: float = 0.28
+var _ability_mods: Dictionary = {}
+var _ability_mods_sig: String = ""
 var _last_shot_top: bool = true
 var _radial_spin_angle: float = 0.0
 var _preview_target_ref: WeakRef = null
@@ -138,8 +141,33 @@ func is_relay_tower() -> bool:
 	return bool(Balance.TOWERS.get(tower_type, {}).get("is_relay", false))
 
 
+func get_ability_mods() -> Dictionary:
+	var sig: String = "%s|%d|%d|%d" % [
+		tower_type,
+		int(levels.get("damage", 0)),
+		int(levels.get("range", 0)),
+		int(levels.get("fire_rate", 0)),
+	]
+	if sig != _ability_mods_sig:
+		_ability_mods_sig = sig
+		_ability_mods = TowerAbilitiesData.get_active_mods(tower_type, levels)
+	return _ability_mods
+
+
+func get_ability_mod_float(key: String, default_val: float = 0.0) -> float:
+	return float(get_ability_mods().get(key, default_val))
+
+
+func get_ability_mod_int(key: String, default_val: int = 0) -> int:
+	return int(get_ability_mods().get(key, default_val))
+
+
+func has_ability_mod(key: String) -> bool:
+	return bool(get_ability_mods().get(key, false))
+
+
 func has_shield_strip() -> bool:
-	return bool(Balance.TOWERS.get(tower_type, {}).get("strip_shield_aura_base", false)) or has_apex_mod("strip_shield_aura") or aura_strip_shield
+	return bool(Balance.TOWERS.get(tower_type, {}).get("strip_shield_aura_base", false)) or has_apex_mod("strip_shield_aura") or has_ability_mod("strip_shield") or aura_strip_shield
 
 
 func get_aura_bounty_bonus() -> float:
@@ -147,14 +175,15 @@ func get_aura_bounty_bonus() -> float:
 
 
 func get_aura_combat_flags() -> Dictionary:
+	var ab: Dictionary = get_ability_mods()
 	return {
 		"adaptive_mib": aura_adaptive_mib,
-		"ignore_reflective": aura_ignore_reflective,
+		"ignore_reflective": aura_ignore_reflective or bool(ab.get("ignore_reflective", false)),
 		"armor_pen_pct": aura_armor_pen_pct,
-		"boss_dmg_bonus": aura_boss_dmg_bonus,
+		"boss_dmg_bonus": aura_boss_dmg_bonus + float(ab.get("boss_dmg_bonus", 0.0)),
 		"laser_echo_pct": aura_laser_echo_pct,
-		"strip_shield": aura_strip_shield,
-		"execute_hp_pct": aura_execute_hp_pct,
+		"strip_shield": aura_strip_shield or bool(ab.get("strip_shield", false)),
+		"execute_hp_pct": maxf(aura_execute_hp_pct, float(ab.get("execute_hp_pct", 0.0))),
 	}
 
 
@@ -194,10 +223,11 @@ func get_provided_aura() -> Dictionary:
 	var spl_arr: Array = cfg.get("aura_splash_by_level", [])
 	if not spl_arr.is_empty():
 		a_splash = float(spl_arr[clampi(d_lvl, 0, spl_arr.size() - 1)])
-	a_splash += get_apex_mod_float("aura_splash_add", 0.0)
+	var ab_a: Dictionary = get_ability_mods()
+	a_splash += get_apex_mod_float("aura_splash_add", 0.0) + float(ab_a.get("aura_splash_add", 0.0))
 	var min_camo_lv: int = int(cfg.get("aura_camo_min_range_lv", 99))
-	var grants_camo: bool = bool(cfg.get("aura_camo_grant", false)) or (r_lvl >= min_camo_lv) or has_apex_mod("aura_camo_grant")
-	var discount: float = float(cfg.get("aura_discount_pct", 0.0)) + get_apex_mod_float("aura_discount_add", 0.0)
+	var grants_camo: bool = bool(cfg.get("aura_camo_grant", false)) or (r_lvl >= min_camo_lv) or has_apex_mod("aura_camo_grant") or bool(ab_a.get("aura_camo_grant", false))
+	var discount: float = minf(0.40, float(cfg.get("aura_discount_pct", 0.0)) + get_apex_mod_float("aura_discount_add", 0.0) + float(ab_a.get("aura_discount_add", 0.0)))
 	return {
 		"rate": a_rate,
 		"dmg": a_dmg,
@@ -205,15 +235,15 @@ func get_provided_aura() -> Dictionary:
 		"splash": a_splash,
 		"camo": grants_camo,
 		"discount": discount,
-		"strip_shield": has_apex_mod("aura_strip_shield"),
-		"adaptive_mib": has_apex_mod("aura_adaptive_mib"),
-		"bounty_bonus": get_apex_mod_float("aura_bounty_bonus", 0.0),
-		"boss_dmg_bonus": get_apex_mod_float("aura_boss_dmg_bonus", 0.0),
-		"execute_hp_pct": get_apex_mod_float("aura_execute_hp_pct", 0.0),
-		"armor_pen_pct": float(cfg.get("aura_armor_pen_pct", 0.0)),
-		"armor_crack": has_apex_mod("aura_armor_crack"),
-		"laser_echo_pct": get_apex_mod_float("aura_laser_echo_pct", 0.0),
-		"ignore_reflective": has_apex_mod("aura_ignore_reflective"),
+		"strip_shield": has_apex_mod("aura_strip_shield") or bool(ab_a.get("aura_strip_shield", false)),
+		"adaptive_mib": has_apex_mod("aura_adaptive_mib") or bool(ab_a.get("aura_adaptive_mib", false)),
+		"bounty_bonus": get_apex_mod_float("aura_bounty_bonus", 0.0) + float(ab_a.get("aura_bounty_bonus_add", 0.0)),
+		"boss_dmg_bonus": get_apex_mod_float("aura_boss_dmg_bonus", 0.0) + float(ab_a.get("aura_boss_dmg_add", 0.0)),
+		"execute_hp_pct": maxf(get_apex_mod_float("aura_execute_hp_pct", 0.0), float(ab_a.get("aura_execute_hp_pct", 0.0))),
+		"armor_pen_pct": minf(0.60, float(cfg.get("aura_armor_pen_pct", 0.0)) + float(ab_a.get("aura_armor_pen_add", 0.0))),
+		"armor_crack": has_apex_mod("aura_armor_crack") or bool(ab_a.get("aura_armor_crack", false)),
+		"laser_echo_pct": get_apex_mod_float("aura_laser_echo_pct", 0.0) + float(ab_a.get("aura_laser_echo_add", 0.0)),
+		"ignore_reflective": has_apex_mod("aura_ignore_reflective") or bool(ab_a.get("aura_ignore_reflective", false)),
 	}
 
 
@@ -372,7 +402,7 @@ func has_apex_mod(key: String) -> bool:
 
 
 func get_apex_execute_pct() -> float:
-	return get_apex_mod_float("execute_hp_pct", 0.0)
+	return maxf(get_apex_mod_float("execute_hp_pct", 0.0), get_ability_mod_float("execute_hp_pct", 0.0))
 
 
 func get_next_apex_cfg() -> Dictionary:
@@ -1229,12 +1259,13 @@ func _fire_radial_time_wave() -> void:
 		return
 	var cfg: Dictionary = Balance.TOWERS[tower_type]
 	var accent_col: Color = cfg.get("bubble_color", Visuals.get_accent_color(tower_type))
-	var slow_pct: float = minf(0.75, float(cfg.get("slow_pct", 0.30)) + get_apex_mod_float("bubble_slow_add", 0.0))
-	var slow_dur: float = float(cfg.get("slow_duration", 2.8)) + get_apex_mod_float("bubble_duration_add", 0.0)
+	var ab_w: Dictionary = get_ability_mods()
+	var slow_pct: float = minf(0.75, float(cfg.get("slow_pct", 0.30)) + get_apex_mod_float("bubble_slow_add", 0.0) + float(ab_w.get("slow_add", 0.0)))
+	var slow_dur: float = float(cfg.get("slow_duration", 2.8)) + get_apex_mod_float("bubble_duration_add", 0.0) + float(ab_w.get("slow_dur_add", 0.0))
 	var decay_flat: float = get_decay_flat_damage()
 	var decay_ticks: int = int(cfg.get("decay_ticks", 3))
-	var anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false))
-	var pull_px: float = get_apex_mod_float("bubble_pull_px_per_sec", 0.0)
+	var anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false)) or bool(ab_w.get("anti_regen", false))
+	var pull_px: float = maxf(get_apex_mod_float("bubble_pull_px_per_sec", 0.0), float(ab_w.get("wave_pull_px", 0.0)))
 	var wave_dur: float = float(cfg.get("wave_duration", 0.65))
 	var wave_rad: float = get_effective_range() * get_apex_mod_float("bubble_radius_mult", 1.0)
 	var wave: ProjectileEffect = map_ref.spawn_projectile()
@@ -1251,6 +1282,11 @@ func _fire_radial_time_wave() -> void:
 		anti_regen,
 		pull_px,
 		self
+	)
+	wave.configure_time_wave_extras(
+		float(ab_w.get("stun_duration", 0.0)),
+		int(ab_w.get("armor_shred_stacks", 0)),
+		float(ab_w.get("paint_mark_pct", 0.0))
 	)
 
 
@@ -1303,10 +1339,12 @@ func _fire_at(target: EnemyUnit) -> void:
 				best_type = cand
 		dtype = best_type
 
-	# Ramp bonus on locked target (e.g. laser+laser) — Haste doubles ramp speed!
-	if bool(cfg.get("ramps_damage", false)):
-		var max_r: int = int(cfg.get("ramp_max_stacks", 7)) + get_apex_mod_int("ramp_max_add", 0)
-		var per_r: float = float(cfg.get("ramp_per_stack", 0.12))
+	var ab: Dictionary = get_ability_mods()
+
+	# Ramp bonus on locked target (laser Focused Lens..Core-Drill Meltdown & laser+laser) — Haste doubles ramp speed!
+	if bool(cfg.get("ramps_damage", false)) or bool(ab.get("ramps_damage", false)):
+		var max_r: int = maxi(int(cfg.get("ramp_max_stacks", 0)), int(ab.get("ramp_max_stacks", 4))) + get_apex_mod_int("ramp_max_add", 0)
+		var per_r: float = maxf(float(cfg.get("ramp_per_stack", 0.0)), float(ab.get("ramp_per_stack", 0.06)))
 		var step_r: int = 2 if GameState.is_haste_active else 1
 		if _ramp_target_id == target.enemy_id:
 			_ramp_stacks = mini(max_r, _ramp_stacks + step_r)
@@ -1317,8 +1355,8 @@ func _fire_at(target: EnemyUnit) -> void:
 	else:
 		_ramp_stacks = 0
 
-	# First-shot opener bonus (e.g. annihilator+annihilator)
-	var opener_bonus: float = float(cfg.get("opener_bonus_pct", 0.0)) + get_apex_mod_float("opener_bonus_add", 0.0)
+	# First-shot opener bonus (Laser Target Lock, Railgun First-Strike, MAC Reinforced Crates, annihilator+annihilator)
+	var opener_bonus: float = maxf(float(cfg.get("opener_bonus_pct", 0.0)), float(ab.get("opener_bonus_pct", 0.0))) + get_apex_mod_float("opener_bonus_add", 0.0)
 	var triggered_opener: bool = false
 	if opener_bonus > 0.0 and not _opened_enemy_ids.has(target.enemy_id):
 		if _opened_enemy_ids.size() > 128:
@@ -1327,12 +1365,15 @@ func _fire_at(target: EnemyUnit) -> void:
 		dmg *= (1.0 + opener_bonus)
 		triggered_opener = true
 
-	# Every-Nth-shot armor crack burst (native +25%, or linked Synchronized Volley +20% every 5th shot!)
-	var crack_every: int = int(cfg.get("armor_crack_every", 0))
+	# Every-Nth-shot armor crack burst (Blaster Depleted Core, MAC Double-Stamp, native combos, or Relay Synchronized Volley!)
+	var cfg_crack: int = int(cfg.get("armor_crack_every", 0))
+	var ab_crack: int = int(ab.get("armor_crack_every", 0))
+	var crack_every: int = cfg_crack if (cfg_crack > 0 and (ab_crack <= 0 or cfg_crack <= ab_crack)) else ab_crack
 	var is_crack_shot: bool = false
 	if crack_every > 0 and (_shot_counter % crack_every == 0):
 		is_crack_shot = true
-		dmg *= (float(cfg.get("armor_crack_mult", 1.25)) + get_apex_mod_float("armor_crack_mult_add", 0.0))
+		var crack_mult: float = maxf(float(cfg.get("armor_crack_mult", 1.25)), float(ab.get("armor_crack_mult", 1.25))) + get_apex_mod_float("armor_crack_mult_add", 0.0)
+		dmg *= crack_mult
 	elif aura_armor_crack and (_shot_counter % 5 == 0):
 		is_crack_shot = true
 		dmg *= 1.20
@@ -1344,30 +1385,34 @@ func _fire_at(target: EnemyUnit) -> void:
 
 	var sec_dmg: float = float(cfg.get("secondary_damage", 0.0)) * dmg_scale
 	var sec_type: String = String(cfg.get("secondary_damage_type", "Laser" if tower_type.contains("laser") else "Time"))
-	var slow_pct: float = minf(0.75, float(cfg.get("slow_pct", 0.0)) + get_apex_mod_float("bubble_slow_add", 0.0))
-	var slow_dur: float = float(cfg.get("slow_duration", 3.5))
+	var slow_pct: float = minf(0.75, float(cfg.get("slow_pct", 0.0)) + get_apex_mod_float("bubble_slow_add", 0.0) + (float(ab.get("slow_add", 0.0)) if float(cfg.get("slow_pct", 0.0)) > 0.0 else 0.0))
+	var slow_dur: float = float(cfg.get("slow_duration", 3.5)) + float(ab.get("slow_dur_add", 0.0))
 	var decay_flat: float = get_decay_flat_damage()
 	var decay_ticks: int = int(cfg.get("decay_ticks", 2))
 	var creates_bubble: bool = spawner_creates_bubble()
-	var apex_stun: float = get_apex_mod_float("stun_duration", 0.0)
-	var apex_slag_nova: float = get_apex_mod_float("slag_nova_dmg", 0.0)
-	var apex_anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false))
-	var apex_reveals: bool = has_apex_mod("reveals_cloaked") or bool(cfg.get("reveals_cloaked_on_hit", false))
-	var apex_vortex_pull: float = get_apex_mod_float("bubble_pull_px_per_sec", 0.0)
-	var flare_mark_pct: float = float(cfg.get("flare_splash_mark_pct", 0.0)) + get_apex_mod_float("flare_splash_mark_add", 0.0)
+	var apex_stun: float = maxf(get_apex_mod_float("stun_duration", 0.0), float(ab.get("stun_duration", 0.0)))
+	var apex_slag_nova: float = maxf(get_apex_mod_float("slag_nova_dmg", 0.0), float(ab.get("slag_nova_dmg", 0.0)))
+	var apex_anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false)) or bool(ab.get("anti_regen", false))
+	var apex_reveals: bool = has_apex_mod("reveals_cloaked") or bool(cfg.get("reveals_cloaked_on_hit", false)) or bool(ab.get("reveals_cloaked", false))
+	var apex_vortex_pull: float = maxf(get_apex_mod_float("bubble_pull_px_per_sec", 0.0), float(ab.get("wave_pull_px", 0.0)))
+	var flare_mark_pct: float = maxf(float(cfg.get("flare_splash_mark_pct", 0.0)), float(ab.get("flare_mark_pct", 0.0))) + get_apex_mod_float("flare_splash_mark_add", 0.0)
 	var flare_mark_dur: float = float(cfg.get("flare_mark_dur", 4.5))
-	var boss_mark_pct: float = float(cfg.get("boss_mark_pct", 0.0)) + get_apex_mod_float("boss_mark_add", 0.0)
+	var boss_mark_pct: float = maxf(float(cfg.get("boss_mark_pct", 0.0)), float(ab.get("boss_mark_pct", 0.0))) + get_apex_mod_float("boss_mark_add", 0.0)
 	var boss_mark_dur: float = float(cfg.get("boss_mark_dur", 5.5))
-	var paint_mark_pct: float = get_apex_mod_float("paint_mark_pct", 0.0)
+	var paint_mark_pct: float = maxf(get_apex_mod_float("paint_mark_pct", 0.0), float(ab.get("paint_mark_pct", 0.0)))
 	var paint_mark_dur: float = get_apex_mod_float("paint_mark_dur", 4.5)
 	var orbital_every: int = get_apex_mod_int("orbital_strike_every", 0)
 	var orbital_dmg: float = get_apex_mod_float("orbital_strike_dmg", 0.0) * GameState.get_tower_damage_research_multiplier() * (1.0 + aura_dmg_bonus)
+	if orbital_every <= 0 and int(ab.get("orbital_every", 0)) > 0:
+		orbital_every = int(ab.get("orbital_every", 0))
+		orbital_dmg = dmg * float(ab.get("orbital_dmg_mult", 1.60))
 	var shred_bonus: int = get_apex_mod_int("bonus_shred_stacks", 0)
+	var ab_shred: int = int(ab.get("armor_shred_stacks", 0))
 	var shred_pct: float = float(cfg.get("armor_shred_pct", 0.0))
-	var shred_max: int = int(cfg.get("armor_shred_max_stacks", 3)) + shred_bonus
-	if shred_pct <= 0.0 and shred_bonus > 0:
+	var shred_max: int = maxi(int(cfg.get("armor_shred_max_stacks", 3)) + shred_bonus, ab_shred)
+	if shred_pct <= 0.0 and (shred_bonus > 0 or ab_shred > 0):
 		shred_pct = 0.10
-		shred_max = shred_bonus
+		shred_max = maxi(shred_bonus, ab_shred)
 
 	var bubble_cfg: Dictionary = {}
 	var has_split_bubble_decay: bool = cfg.has("bubble_decay_flat_by_level")
@@ -1392,7 +1437,8 @@ func _fire_at(target: EnemyUnit) -> void:
 		var side_s: Vector2 = Vector2(-fwd_s.y, fwd_s.x) * (-1.0 if _last_shot_top else 1.0)
 		shot_origin = position + fwd_s * 16.0 + side_s * 6.5
 
-	var splash_r: float = float(cfg.get("splash_radius", 0.0)) * get_apex_mod_float("splash_mult", 1.0) * (1.0 + aura_splash_bonus)
+	var ab_splash_m: float = maxf(1.0, float(ab.get("splash_mult", 1.0)))
+	var splash_r: float = float(cfg.get("splash_radius", 0.0)) * get_apex_mod_float("splash_mult", 1.0) * ab_splash_m * (1.0 + aura_splash_bonus)
 	if splash_r > 0.0:
 		# Mortar & mortar-hybrid shell delivery
 		if SfxManager != null:
@@ -1413,7 +1459,7 @@ func _fire_at(target: EnemyUnit) -> void:
 				accent_col,
 				sec_dmg,
 				sec_type,
-				int(cfg.get("mirv_subshells", 0)) + get_apex_mod_int("bonus_mirv_subshells", 0),
+				int(cfg.get("mirv_subshells", 0)) + get_apex_mod_int("bonus_mirv_subshells", 0) + int(ab.get("bonus_mirv", 0)),
 				slow_pct if not creates_bubble else 0.0,
 				slow_dur,
 				decay_flat,
@@ -1455,7 +1501,7 @@ func _fire_at(target: EnemyUnit) -> void:
 		else:
 			SfxManager.play("blaster")
 
-	var pierce_cnt: int = maxi(1, int(cfg.get("pierce_count", 1)) + get_apex_mod_int("bonus_pierce", 0))
+	var pierce_cnt: int = maxi(1, int(cfg.get("pierce_count", 1)) + get_apex_mod_int("bonus_pierce", 0) + int(ab.get("bonus_pierce", 0)))
 	var hit_targets: Array[EnemyUnit] = [target]
 	var beam_end: Vector2 = target.position
 
@@ -1558,16 +1604,18 @@ func _fire_at(target: EnemyUnit) -> void:
 				h_target.suppress_regen(2.8)
 			if paint_mark_pct > 0.0:
 				h_target.apply_damage_mark(paint_mark_pct, paint_mark_dur)
-			if boss_mark_pct > 0.0 and (h_target.enemy_type == "juggernaut" or h_target.enemy_type == "colossus" or h_target.enemy_type == "carrier"):
+			if boss_mark_pct > 0.0 and (h_target.enemy_type == "juggernaut" or h_target.enemy_type == "colossus" or h_target.enemy_type == "carrier" or h_target.enemy_type == "scrap_barge_queen" or h_target.enemy_type == "rewind_beetle" or h_target.enemy_type == "thermos_hauler" or h_target.enemy_type == "megala_moth"):
 				h_target.apply_damage_mark(boss_mark_pct, boss_mark_dur)
 
-	# Secondary Prism Chain Refraction (laser+laser native 1 target, boosted to 3/5 targets + added on Apex combos!)
+	# Secondary Prism Chain Refraction & Named Ability Ricochet (Blaster Rapid Loader, Laser Split Prism, Railgun Chain, MAC Hyper-Mail!)
 	var base_refract_r: float = float(cfg.get("refract_radius", 0.0))
 	var base_refract_ratio: float = float(cfg.get("refract_ratio", 0.0))
 	var bonus_refract_cnt: int = get_apex_mod_int("bonus_refract_targets", 0)
-	var total_refract_cnt: int = (1 if (base_refract_r > 0.0 and base_refract_ratio > 0.0) else 0) + bonus_refract_cnt
-	var eff_refract_r: float = base_refract_r + get_apex_mod_float("refract_radius_add", 0.0)
-	var eff_refract_ratio: float = base_refract_ratio + get_apex_mod_float("refract_ratio_add", 0.0)
+	var ab_rico_every: int = int(ab.get("ricochet_every", 0))
+	var ab_rico_cnt: int = int(ab.get("ricochet_bounces", 0)) if (ab_rico_every > 0 and (_shot_counter % ab_rico_every == 0)) else 0
+	var total_refract_cnt: int = maxi((1 if (base_refract_r > 0.0 and base_refract_ratio > 0.0) else 0) + bonus_refract_cnt, ab_rico_cnt)
+	var eff_refract_r: float = maxf(base_refract_r + get_apex_mod_float("refract_radius_add", 0.0), 110.0 if ab_rico_cnt > 0 else 0.0)
+	var eff_refract_ratio: float = maxf(base_refract_ratio + get_apex_mod_float("refract_ratio_add", 0.0), 0.65 if ab_rico_cnt > 0 else 0.0)
 	if total_refract_cnt > 0 and eff_refract_r > 0.0 and eff_refract_ratio > 0.0 and map_ref != null:
 		var origin_p: Vector2 = beam_end
 		var ref_r2: float = eff_refract_r * eff_refract_r

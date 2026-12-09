@@ -1000,12 +1000,12 @@ const TOWER_UPGRADE_COST_RATIOS: Array[float] = [0.35, 0.55, 0.85, 1.25, 1.80]
 const TOWER_RANGE_UPGRADE_COSTS: Array[int] = [75, 160, 320, 440, 580] # Range Lv 1..5 baseline
 const TOWER_RANGE_EXTRA_RATIOS: Array[float] = [0.15, 0.25, 0.40, 0.55, 0.70]
 const TOWER_UPGRADE_BUILD_TIMES: Array[float] = [3.0, 4.0, 5.0, 6.0, 7.0]
-const TOWER_DAMAGE_TOTAL_BONUSES: Array[float] = [0.0, 0.30, 0.68, 1.15, 1.70, 2.35] # Up to 3.35x damage at Lv5
+const TOWER_DAMAGE_TOTAL_BONUSES: Array[float] = [0.0, 0.20, 0.45, 0.78, 1.15, 1.60] # Trimmed stat-stick curve (2.60x at Lv5) so named tower abilities carry the real power spike
 const TOWER_DAMAGE_PER_LEVEL: float = 0.25 # Legacy fallback constant
 const TOWER_RANGE_TOTAL_BONUSES: Array[float] = [0.0, 0.25, 0.55, 0.90, 1.10, 1.25] # Snappy Lv1-3 for short-range towers, capped late-game so ranges don't exceed map
 const TOWER_RANGE_PER_LEVEL: float = 0.25 # Legacy fallback constant
 const MAX_TOWER_EFFECTIVE_RANGE: float = 340.0 # Hard cap so no sniper/relay stack covers more than the whole battlefield
-const TOWER_FIRE_RATE_TOTAL_BONUSES: Array[float] = [0.0, 0.18, 0.38, 0.62, 0.90, 1.20] # Up to 2.20x fire rate at Lv5
+const TOWER_FIRE_RATE_TOTAL_BONUSES: Array[float] = [0.0, 0.14, 0.30, 0.48, 0.68, 0.90] # Trimmed stat-stick curve (1.90x at Lv5) so named rapid/ricochet abilities carry tempo
 const TOWER_FIRE_RATE_PER_LEVEL: float = 0.15
 const TOWER_SELL_REFUND_RATIO: float = 0.5 # LOCKED 50% refund
 

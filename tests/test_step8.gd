@@ -1285,6 +1285,25 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	assert(hud.enemy_inspector_panel.visible and hud.enemy_inspector_label.text.contains(Balance.ENEMIES["juggernaut"]["name"]), "Enemy Inspector must display tapped enemy details")
 	hud.open_recipes_overlay()
 	assert(hud.recipes_overlay.visible and hud.recipes_list_box.get_child_count() == 28, "RecipesOverlay must list all 28 combinations")
+	hud.switch_codex_tab("towers")
+	assert(hud.recipes_list_box.get_child_count() == 7, "Towers & Abilities tab must list all 7 base towers, got %d" % hud.recipes_list_box.get_child_count())
+	hud.switch_codex_tab("aliens")
+	assert(hud.recipes_list_box.get_child_count() == 17, "Aliens & Stats tab must list all 17 aliens, got %d" % hud.recipes_list_box.get_child_count())
+	hud.switch_codex_tab("combos")
+	# Verify all 7 base towers x 3 tracks x 5 tiers = 105 named abilities & live mod resolution!
+	var ab_script = preload("res://data/tower_abilities.gd")
+	var ab_total: int = 0
+	for b_k in Balance.BASE_TOWER_KEYS:
+		for sk_k in ["damage", "fire_rate", "range"]:
+			for ti_k in range(1, 6):
+				var tinfo: Dictionary = ab_script.get_tier_info(b_k, sk_k, ti_k)
+				assert(str(tinfo.get("name", "")) != "" and str(tinfo.get("desc", "")) != "", "Missing named ability %s.%s.%d" % [b_k, sk_k, ti_k])
+				ab_total += 1
+	assert(ab_total == 105, "Expected 105 named base tower abilities (7x3x5), got %d" % ab_total)
+	var b_ab_mods: Dictionary = ab_script.get_active_mods("blaster", {"damage": 4, "fire_rate": 2, "range": 4})
+	assert(int(b_ab_mods.get("bonus_pierce", 0)) == 1 and int(b_ab_mods.get("armor_shred_stacks", 0)) == 3 and int(b_ab_mods.get("ricochet_every", 0)) == 4 and is_equal_approx(float(b_ab_mods.get("paint_mark_pct", 0.0)), 0.12), "Blaster 4/2/4 abilities must resolve Tungsten Sabot + Twin-Link + Spotter Mark")
+	var r_ab_mods: Dictionary = ab_script.get_active_mods("relay", {"damage": 2, "fire_rate": 3, "range": 2})
+	assert(is_equal_approx(float(r_ab_mods.get("aura_discount_add", 0.0)), 0.12) and is_equal_approx(float(r_ab_mods.get("aura_bounty_bonus_add", 0.0)), 0.12) and bool(r_ab_mods.get("aura_camo_grant", false)), "Relay 2/3/2 must grant Salvage Ops + Discount Depot + Radar Scanner")
 	for test_vp in [Vector2(1280.0, 720.0), Vector2(1600.0, 720.0), Vector2(1280.0, 2844.0)]:
 		hud.apply_responsive_layout(test_vp)
 		await get_tree().process_frame

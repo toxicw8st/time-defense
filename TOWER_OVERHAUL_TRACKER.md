@@ -19,13 +19,20 @@ Resumable multi-part tracker for the BTD-inspired tower ability overhaul, Chrono
 - [x] On fusion (`combine_two_towers` & `combine_tower_with_shop`), pooled exact dollars spent on both parents' upgrade tracks via `Balance.compute_merged_upgrade_tracks(...)` to auto-unlock full combo tiers and store remaining cash as pre-paid credit toward the next tier (`($310 • -$75 cr)` in HUD).
 - [x] Updated HUD copy, verified all 12 CI suites (`ALL12_FAILED=0`), full 40-wave + Endless `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`, W10 20/20, W16 10/20, W20 2/20, W30 5/20, W40 5/20, 95–148 FPS), visually verified `qa_fusion_credit.png`, and committed Part 2.
 
-## Part 3 — Bloons-Inspired Named Ability Upgrades for All 7 Base Towers [PENDING]
-- [ ] Replace generic `Damage / Range / Fire Rate` stat-sticks with 3 tower-specific named ability tracks per base tower where every tier adds a tangible mechanic (e.g., Hollow-Point / Twin-Link / Shredder / Ricochet / Shrapnel Frags / Recursive Cluster / Napalm Paste / Focused Lens / Split Prism / Perma-Lag / Brittle Time / Deep Stasis / Maim Shot / Shockwave Impact / Radar Scanner / Discount Depot / Salvage Bonus).
-- [ ] Re-tune base tower power & upgrade prices so unupgraded towers aren't cheap & overly strong, and investing in ability upgrades drives real tactical power.
-- [ ] Ensure Fusions inherit parent abilities cleanly alongside their T4 Milestone & T5 Apex evolutions.
-- [ ] Verify with `test_step0..9` (full 40-wave + Endless curve & FPS check) and visual QA, then report polish candidates to owner.
+## Part 2B — Freeform Off-Track Placement, Red-Staged Anywhere Drag & Starter Pacing [DONE]
+- [x] Removed rectangular placement rows & pad circles completely (`scripts/map.gd`); anywhere off-track (clearing track, Refinery, Rift, Citadel, and other towers) is buildable.
+- [x] Dropping a tower on an invalid spot (e.g. track) keeps the ghost staged in RED with `Can't Place / Cancel`; pressing and dragging anywhere on screen moves the staged tower by finger delta without covering it (`qa_freeform_red_stage.png`).
+- [x] Simplified fusion-credit upgrade buttons to show only the net price (`$310` / `FREE`) with no subtraction text clutter.
+- [x] Raised Gnawer (`crawler`) speed from `0.75` to `0.90` and slowed Lv 0 Blaster (`1.20 -> 0.90/s`) and Laser (`2.50 -> 1.85/s`) fire rates. Committed `fa95f5a`.
 
-## Part 4 — Economy & Refinery Specialization Pass [PENDING]
-- [ ] Review Refinery payback curves (aim ~6–9 waves payback for a 40-wave campaign) and display payback clarity in UI.
-- [ ] Add meaningful economy playstyle choices (steady Extractor vs. compounding Temporal Bank vs. Command Relay Discount Depot / Salvage Bonus).
+## Part 3 — Bloons-Inspired Named Ability Upgrades (7 Towers × 3 × 5 = 105 Abilities) & Full Field Manual Viewer [DONE]
+- [x] Created `data/tower_abilities.gd` with 105 unique named abilities across all 7 base towers (Option A: 3 open tracks × 5 tiers) plus complete 17-alien Codex data (`ENEMY_CODEX_INFO`).
+- [x] Wired real mechanics into `scripts/tower.gd` and `scripts/projectile.gd` (Armor Shred, Armor Crack, Pierce, Ricochet/Split Prism Chain, MIRV Clusters, Napalm Slag, Beam Heat Ramp, Reflective Bypass, Brittle Paint, Boss Marks, Maim Stun, Time Wave Micro-Freeze & Pull, Shield Strip, Execute, Relay Discount Depot, Salvage Ops, MIB, Radar Scanner) inherited cleanly by all 28 fusions.
+- [x] Trimmed raw stat-stick multipliers (`TOWER_DAMAGE_TOTAL_BONUSES` `3.35x -> 2.60x`, `TOWER_FIRE_RATE_TOTAL_BONUSES` `2.20x -> 1.90x`) so named abilities carry the real power curve.
+- [x] Upgraded HUD upgrade buttons (`qa_named_abilities_hud.png`) and the top-bar book modal into a 3-tab in-game Field Manual (`28 Fusions`, `Towers & Abilities (7)`, `Aliens & Stats (17)` — `qa_codex_towers.png`, `qa_codex_aliens.png`) plus self-contained offline HTML5 Almanac (`rock42_towers_and_aliens_almanac.html`).
+- [x] Verified all 12 CI suites (`ALL12_FAILED=0`) + full 40-wave + Endless `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`, 77–148 FPS) and committed Part 3.
+
+## Part 4 — Economy, Refinery Specialization & Ability Balance Polish [PENDING]
+- [ ] Review Refinery payback curves (aim ~6–9 waves payback for a 40-wave campaign) and display payback clarity in UI (Relay `Discount Depot` + `Salvage Ops` already live in Part 3!).
+- [ ] Polish pass on mid/late-game difficulty with inherited combo abilities once owner playtests on phone (consider whether combos should inherit full dual-parent abilities or tune raw/ability costs tighter).
 - [ ] Verify Waves 1–40 + Endless cash pacing with `test_step9` and live playtest telemetry once available.

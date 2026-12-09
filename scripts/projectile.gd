@@ -314,9 +314,18 @@ func setup_time_wave_sphere(
 	map_ref = p_map
 	source_tower_ref = weakref(p_source_tower) if p_source_tower != null else null
 	_wave_hit_ids.clear()
+	shell_stun_duration = 0.0
+	shell_shred_max = 0
+	shell_flare_mark_pct = 0.0
 	position = p_center
 	_sweep_time_wave(14.0)
 	queue_redraw()
+
+
+func configure_time_wave_extras(p_stun_dur: float, p_shred_stacks: int, p_paint_mark_pct: float) -> void:
+	shell_stun_duration = maxf(0.0, p_stun_dur)
+	shell_shred_max = maxi(0, p_shred_stacks)
+	shell_flare_mark_pct = maxf(0.0, p_paint_mark_pct)
 
 
 func _process(delta: float) -> void:
@@ -406,6 +415,12 @@ func _sweep_time_wave(cur_r: float) -> void:
 				enemy.suppress_regen(maxf(2.0, bubble_slow_linger))
 			if bubble_pull_px_per_sec > 0.0 and not GameState.is_enemies_frozen:
 				enemy.apply_vortex_pull(bubble_pull_px_per_sec * 0.35)
+			if shell_stun_duration > 0.0 and enemy.is_alive():
+				enemy.apply_stun(shell_stun_duration)
+			if shell_shred_max > 0 and enemy.is_alive():
+				enemy.apply_armor_shred(shell_shred_max, 3.8)
+			if shell_flare_mark_pct > 0.0 and enemy.is_alive():
+				enemy.apply_damage_mark(shell_flare_mark_pct, maxf(3.0, bubble_slow_linger))
 
 
 func _apply_bubble_pulse(pulse_dt: float) -> void:

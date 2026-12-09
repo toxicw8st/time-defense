@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const GuidePortraitScript = preload("res://scripts/guide_portrait.gd")
+const TowerAbilitiesData = preload("res://data/tower_abilities.gd")
 
 signal restart_requested
 signal start_wave_requested
@@ -230,6 +231,9 @@ var build_recipes_button: Button = null
 var recipes_overlay: PanelContainer = null
 var recipes_search_edit: LineEdit = null
 var recipes_list_box: VBoxContainer = null
+var codex_current_tab: String = "combos"
+var codex_title_label: Label = null
+var codex_tab_buttons: Dictionary = {}
 var type_guide_popover: PanelContainer = null
 var type_guide_icon: TextureRect = null
 var type_guide_title: Label = null
@@ -1414,18 +1418,18 @@ func _build_combine_and_sandbox_ui() -> void:
 	r_top.add_theme_constant_override("separation", 8)
 	r_vbox.add_child(r_top)
 
-	var r_title := Label.new()
-	r_title.text = "TOWER COMBINATIONS (Fuse Any 2 Base Towers — Upgrade Cash Carries Over)"
-	r_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	r_title.add_theme_font_size_override("font_size", 13)
-	r_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38))
-	r_top.add_child(r_title)
+	codex_title_label = Label.new()
+	codex_title_label.text = "ROCK 42 FIELD MANUAL — FUSIONS, TOWERS & ALIENS"
+	codex_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	codex_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	codex_title_label.add_theme_font_size_override("font_size", 13)
+	codex_title_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38))
+	r_top.add_child(codex_title_label)
 
 	recipes_search_edit = LineEdit.new()
 	recipes_search_edit.name = "RecipesSearchEdit"
 	recipes_search_edit.custom_minimum_size = Vector2(210, 28)
-	recipes_search_edit.placeholder_text = "Search combinations..."
+	recipes_search_edit.placeholder_text = "Search manual..."
 	recipes_search_edit.text_changed.connect(func(_txt: String) -> void: _populate_recipes_list())
 	r_top.add_child(recipes_search_edit)
 
@@ -1439,6 +1443,25 @@ func _build_combine_and_sandbox_ui() -> void:
 	)
 	UIIcons.apply_right_button_theme(r_close, Color(0.95, 0.45, 0.45))
 	r_top.add_child(r_close)
+
+	var codex_tabs_row := HBoxContainer.new()
+	codex_tabs_row.add_theme_constant_override("separation", 6)
+	r_vbox.add_child(codex_tabs_row)
+	codex_tab_buttons.clear()
+	for tdef in [
+		{"key": "combos", "label": "28 Fusions"},
+		{"key": "towers", "label": "Towers & Abilities (7)"},
+		{"key": "aliens", "label": "Aliens & Stats (17)"},
+	]:
+		var tk: String = str(tdef["key"])
+		var tbtn := Button.new()
+		tbtn.name = "CodexTab_%s" % tk
+		tbtn.text = str(tdef["label"])
+		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tbtn.custom_minimum_size = Vector2(0.0, 30.0)
+		tbtn.pressed.connect(func() -> void: switch_codex_tab(tk))
+		codex_tab_buttons[tk] = tbtn
+		codex_tabs_row.add_child(tbtn)
 
 	var r_scroll := ScrollContainer.new()
 	r_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1893,7 +1916,7 @@ func _make_sandbox_enemy_btn(enemy_type: String) -> Button:
 	return b
 
 
-func open_recipes_overlay() -> void:
+func open_recipes_overlay(tab: String = "combos") -> void:
 	if recipes_overlay == null:
 		return
 	if analytics_overlay != null:
@@ -1906,10 +1929,36 @@ func open_recipes_overlay() -> void:
 	_sacrifice_refinery_checked = false
 	if AnalyticsManager != null:
 		AnalyticsManager.record_feature_used("recipes_opened")
+	codex_current_tab = tab if tab in ["combos", "towers", "aliens"] else "combos"
+	_refresh_codex_tab_styles()
 	_populate_recipes_list()
 	recipes_overlay.visible = true
 	_reapply_overlay_bounds()
 	call_deferred("_reapply_overlay_bounds")
+
+
+func switch_codex_tab(tab_key: String) -> void:
+	codex_current_tab = tab_key if tab_key in ["combos", "towers", "aliens"] else "combos"
+	_refresh_codex_tab_styles()
+	_populate_recipes_list()
+
+
+func _refresh_codex_tab_styles() -> void:
+	for tk in codex_tab_buttons.keys():
+		var btn: Button = codex_tab_buttons[tk]
+		var active: bool = (tk == codex_current_tab)
+		var col := Color(1.0, 0.86, 0.34) if tk == "combos" else (Color(0.38, 0.94, 1.0) if tk == "towers" else Color(1.0, 0.56, 0.42))
+		UIIcons.apply_right_button_theme(btn, col, active)
+		btn.modulate = Color.WHITE if active else Color(0.75, 0.82, 0.90)
+	if codex_title_label != null:
+		if codex_current_tab == "towers":
+			codex_title_label.text = "TOWERS & NAMED ABILITIES (7 Base Towers • 3 Open Tracks × 5 Tiers)"
+		elif codex_current_tab == "aliens":
+			codex_title_label.text = "ROCK 42 ALIEN FIELD GUIDE (17 Termites, Ants & Wave 40 Boss)"
+		else:
+			codex_title_label.text = "TOWER COMBINATIONS (28 Fusions — Upgrade Cash Carries Over 1:1)"
+	if recipes_search_edit != null:
+		recipes_search_edit.placeholder_text = "Search towers or abilities..." if codex_current_tab == "towers" else ("Search aliens, armor or traits..." if codex_current_tab == "aliens" else "Search combinations...")
 
 
 func _make_analytics_section(parent_box: VBoxContainer, title_text: String, accent: Color) -> Label:
@@ -2417,8 +2466,18 @@ func _populate_recipes_list() -> void:
 		recipes_list_box.remove_child(ch)
 		ch.queue_free()
 	var q: String = recipes_search_edit.text.strip_edges().to_lower() if recipes_search_edit != null else ""
-	var bkeys: Array[String] = Balance.BASE_TOWER_KEYS
 	var is_port: bool = (_current_layout_mode == "portrait")
+	if codex_current_tab == "towers":
+		_populate_codex_towers(q, is_port)
+		if is_port:
+			_scale_overlay_typography(recipes_list_box, true)
+		return
+	if codex_current_tab == "aliens":
+		_populate_codex_aliens(q, is_port)
+		if is_port:
+			_scale_overlay_typography(recipes_list_box, true)
+		return
+	var bkeys: Array[String] = Balance.BASE_TOWER_KEYS
 	var base_ic_px: int = 44 if is_port else 34
 	var res_ic_px: int = 54 if is_port else 42
 	for i in range(bkeys.size()):
@@ -2533,6 +2592,160 @@ func _populate_recipes_list() -> void:
 			recipes_list_box.add_child(row)
 	if is_port:
 		_scale_overlay_typography(recipes_list_box, true)
+
+
+func _populate_codex_towers(q: String, is_port: bool) -> void:
+	var ic_px: int = 56 if is_port else 44
+	for tk in Balance.BASE_TOWER_KEYS:
+		var cfg: Dictionary = Balance.TOWERS[tk]
+		var tname: String = str(cfg["name"])
+		var meta: Dictionary = TowerAbilitiesData.TRACK_META.get(tk, {})
+		var lore_txt: String = str(meta.get("lore", str(cfg.get("role", ""))))
+		var ab_tracks: Dictionary = TowerAbilitiesData.ABILITIES.get(tk, {})
+		var hay: String = ("%s %s %s %s" % [tname, str(cfg.get("damage_type", "")), lore_txt, str(ab_tracks)]).to_lower()
+		if q != "" and not hay.contains(q):
+			continue
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.12, 0.20, 0.96), Color(0.36, 0.86, 1.0), 8, 10.0, 8.0))
+		var cv := VBoxContainer.new()
+		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cv.add_theme_constant_override("separation", 6)
+		card.add_child(cv)
+		var hdr := HBoxContainer.new()
+		hdr.add_theme_constant_override("separation", 10)
+		cv.add_child(hdr)
+		var tex: Texture2D = SpriteLibrary.get_ui_badge_icon(tk, ic_px)
+		if tex == null:
+			tex = UIIcons.create_icon(tk)
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.custom_minimum_size = Vector2(ic_px, ic_px)
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hdr.add_child(pic)
+		var hv := VBoxContainer.new()
+		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hv.add_theme_constant_override("separation", 2)
+		hdr.add_child(hv)
+		var title_l := Label.new()
+		title_l.text = "%s  ($%d)  •  %s" % [tname, int(cfg["cost"]), str(cfg.get("damage_type_label", cfg.get("damage_type", "Normal")))]
+		title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title_l.add_theme_font_size_override("font_size", 14)
+		title_l.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0))
+		hv.add_child(title_l)
+		var stat_str: String = "Dmg %.1f  •  Rate %.2f/s  •  Range %dpx" % [float(cfg["damage"]), float(cfg["fire_rate"]), int(cfg["range"])]
+		if bool(cfg.get("is_support_only", false)):
+			stat_str = "Support Aura Hub  •  Radius %dpx  •  No Gun" % int(cfg.get("aura_radius", cfg["range"]))
+		elif bool(cfg.get("radial_time_wave", false)):
+			stat_str = "360° Time Wave  •  Rate %.2f/s  •  Radius %dpx  •  %d%% Slow" % [float(cfg["fire_rate"]), int(cfg["range"]), int(round(float(cfg.get("slow_pct", 0.30)) * 100.0))]
+		var stat_l := Label.new()
+		stat_l.text = "%s  —  %s" % [stat_str, lore_txt]
+		stat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		stat_l.add_theme_font_size_override("font_size", 11)
+		stat_l.add_theme_color_override("font_color", Color(0.84, 0.91, 0.98))
+		hv.add_child(stat_l)
+		var tracks_box: Container = VBoxContainer.new() if is_port else HBoxContainer.new()
+		tracks_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tracks_box.add_theme_constant_override("separation", 6)
+		cv.add_child(tracks_box)
+		for sk_def in [
+			{"key": "damage", "col": Color(1.0, 0.72, 0.42)},
+			{"key": "fire_rate", "col": Color(0.95, 0.92, 0.45)},
+			{"key": "range", "col": Color(0.45, 0.96, 0.92)},
+		]:
+			var sk: String = str(sk_def["key"])
+			var scol: Color = sk_def["col"]
+			var tpanel := PanelContainer.new()
+			tpanel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tpanel.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.08, 0.14, 0.92), Color(scol.r, scol.g, scol.b, 0.55), 6, 7.0, 5.0))
+			var tv := VBoxContainer.new()
+			tv.add_theme_constant_override("separation", 2)
+			tpanel.add_child(tv)
+			var th := Label.new()
+			th.text = TowerAbilitiesData.get_track_name(tk, sk).to_upper()
+			th.add_theme_font_size_override("font_size", 11)
+			th.add_theme_color_override("font_color", scol)
+			tv.add_child(th)
+			var tiers: Array = ab_tracks.get(sk, [])
+			for ti in range(tiers.size()):
+				var td: Dictionary = tiers[ti]
+				var tcost: int = Balance.get_tower_upgrade_cost(sk, ti, tk)
+				var tl := Label.new()
+				tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				tl.add_theme_font_size_override("font_size", 10)
+				tl.add_theme_color_override("font_color", Color(0.90, 0.95, 1.0))
+				tl.text = "%d. %s ($%d): %s" % [ti + 1, str(td["name"]), tcost, str(td["desc"])]
+				tv.add_child(tl)
+			tracks_box.add_child(tpanel)
+		recipes_list_box.add_child(card)
+
+
+func _populate_codex_aliens(q: String, is_port: bool) -> void:
+	var ic_px: int = 84 if is_port else 72
+	for ek in TowerAbilitiesData.ENEMY_CODEX_ORDER:
+		if not Balance.ENEMIES.has(ek):
+			continue
+		var cfg: Dictionary = Balance.ENEMIES[ek]
+		var info: Dictionary = TowerAbilitiesData.get_enemy_codex_entry(ek)
+		var ename: String = str(cfg["name"])
+		var species: String = str(info["species"])
+		var armor_lbl: String = str(cfg.get("armour_label", "Standard"))
+		var ab_txt: String = str(info["abilities"])
+		var ctr_txt: String = str(info["counter"])
+		var hay: String = ("%s %s %s %s %s %s" % [ek, ename, species, armor_lbl, ab_txt, ctr_txt]).to_lower()
+		if q != "" and not hay.contains(q):
+			continue
+		var is_boss: bool = (ek == "megala_moth" or ek == "colossus" or ek == "juggernaut" or ek == "rewind_beetle" or ek == "scrap_barge_queen")
+		var border_col := Color(1.0, 0.45, 0.35) if ek == "megala_moth" else (Color(1.0, 0.78, 0.34) if is_boss else Color(0.45, 0.80, 0.96))
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.12, 0.20, 0.96), border_col, 8, 10.0, 6.0))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 10)
+		card.add_child(hb)
+		var frame := PanelContainer.new()
+		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		frame.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.08, 0.14, 0.96), border_col, 6, 4.0, 4.0))
+		var pic := TextureRect.new()
+		pic.texture = SpriteLibrary.get_enemy_texture(ek)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.custom_minimum_size = Vector2(ic_px, ic_px)
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		frame.add_child(pic)
+		hb.add_child(frame)
+		var rv := VBoxContainer.new()
+		rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rv.add_theme_constant_override("separation", 2)
+		hb.add_child(rv)
+		var hl := Label.new()
+		hl.text = "%s  •  Wave %d+  •  %s" % [ename, int(cfg.get("first_wave", 1)), species]
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hl.add_theme_font_size_override("font_size", 14)
+		hl.add_theme_color_override("font_color", border_col)
+		rv.add_child(hl)
+		var sl := Label.new()
+		sl.text = "HP %d  •  Speed %.2fx  •  Bounty $%d  •  Leak -%d Lives  •  %s" % [
+			int(round(float(cfg["base_hp"]))), float(cfg.get("speed_mult", 1.0)),
+			int(cfg.get("bounty_b", 0)), int(cfg.get("leak_cost", 1)), armor_lbl,
+		]
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.add_theme_font_size_override("font_size", 11)
+		sl.add_theme_color_override("font_color", Color(0.68, 0.94, 1.0))
+		rv.add_child(sl)
+		var al := Label.new()
+		al.text = "Abilities: %s" % ab_txt
+		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		al.add_theme_font_size_override("font_size", 11)
+		al.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+		rv.add_child(al)
+		var cl := Label.new()
+		cl.text = "Counter: %s" % ctr_txt
+		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cl.add_theme_font_size_override("font_size", 11)
+		cl.add_theme_color_override("font_color", Color(0.62, 0.96, 0.72))
+		rv.add_child(cl)
+		recipes_list_box.add_child(card)
 
 
 func _build_zoom_controls_ui() -> void:
@@ -5872,12 +6085,9 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 func _style_upgrade_button(btn: Button, title: String, key: String, tower: TowerUnit, money: int, desc_detail: String) -> void:
 	var lvl: int = int(tower.levels.get(key, 0))
 	var compact_lbl: bool = (_current_layout_mode == "landscape_wide")
-	var pips: String = ""
-	if compact_lbl:
-		pips = "L%d/5" % lvl
-	else:
-		for i in range(Balance.TOWER_UPGRADE_MAX_LEVEL):
-			pips += "[*]" if i < lvl else "[ ]"
+	var parents: Array[String] = TowerAbilitiesData.get_parent_base_keys(tower.tower_type)
+	var is_combo_t: bool = parents.size() > 1
+	var track_name: String = TowerAbilitiesData.get_track_name(tower.tower_type, key)
 	if key == "range":
 		var has_or_unlocks_cloak: bool = false
 		if tower.is_pure_support_tower():
@@ -5887,17 +6097,29 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 		if _icons.has("eye") and _icons.has("range"):
 			btn.icon = _icons["eye"] if has_or_unlocks_cloak else _icons["range"]
 	if lvl >= Balance.TOWER_UPGRADE_MAX_LEVEL:
+		var max_info: Dictionary = TowerAbilitiesData.get_tier_info(tower.tower_type, key, Balance.TOWER_UPGRADE_MAX_LEVEL)
+		var max_ab_name: String = str(max_info.get("name", title))
+		if is_combo_t and parents.size() >= 1:
+			var p0_max: Dictionary = TowerAbilitiesData.get_tier_info(parents[0], key, Balance.TOWER_UPGRADE_MAX_LEVEL)
+			max_ab_name = str(p0_max.get("name", title)) + "+"
+		var max_label: String = ("%s: %s" % [title, max_ab_name]) if tower.is_pure_support_tower() else max_ab_name
 		var max_cloak: String = ""
 		if key == "range":
 			if tower.is_pure_support_tower() and bool(tower.get_provided_aura().get("camo", false)):
 				max_cloak = " • Shares Cloak" if not compact_lbl else " • Cloak"
 			elif tower.can_detect_cloaked():
 				max_cloak = " • Detects Cloaked" if not compact_lbl else " • Cloak"
-		btn.text = ("%s MAX%s" % [title, max_cloak]) if compact_lbl else ("%s %s MAX%s" % [title, pips, max_cloak])
+		btn.text = "%s MAX%s" % [max_label, max_cloak]
 		btn.disabled = true
 		btn.modulate = Color(0.75, 0.92, 0.78)
-		_set_button_description(btn, "%s MAX (%d/%d): %s." % [title, Balance.TOWER_UPGRADE_MAX_LEVEL, Balance.TOWER_UPGRADE_MAX_LEVEL, desc_detail])
+		_set_button_description(btn, "%s MAX (5/5): %s" % [str(max_info.get("name", title)), str(max_info.get("desc", desc_detail))])
 		return
+	var next_info: Dictionary = TowerAbilitiesData.get_tier_info(tower.tower_type, key, lvl + 1)
+	var next_ab_short: String = str(next_info.get("name", title))
+	if is_combo_t and parents.size() >= 1:
+		var p0_next: Dictionary = TowerAbilitiesData.get_tier_info(parents[0], key, lvl + 1)
+		next_ab_short = str(p0_next.get("name", title)) + "+"
+	var next_ab_desc: String = str(next_info.get("desc", desc_detail))
 	var cost: int = tower.get_upgrade_cost_effective(key)
 	var credit: int = tower.get_upgrade_credit(key)
 	var full_cost: int = tower.get_upgrade_full_cost_effective(key)
@@ -5923,25 +6145,28 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 		elif lvl == 0:
 			cloak_suffix = " • Cloak Lv 2"
 	var price_tag: String = "FREE" if cost <= 0 else ("$%d" % cost)
-	btn.text = "%s %s (%s)%s" % [title, pips, price_tag, cloak_suffix]
+	var disp_name: String = ("%s: %s" % [title, next_ab_short]) if tower.is_pure_support_tower() else next_ab_short
+	btn.text = ("%s L%d/5 (%s)%s" % [disp_name, lvl, price_tag, cloak_suffix]) if compact_lbl else ("%s [%d/5] (%s)%s" % [disp_name, lvl, price_tag, cloak_suffix])
 	btn.disabled = not can_buy
-	var credit_note: String = (" ($%d fusion credit applied; base $%d)" % [credit, full_cost]) if credit > 0 else ""
+	var credit_note: String = (" (fusion credit applied; base $%d)" % full_cost) if credit > 0 else ""
 	if GameState.uses_construction_timers():
-		_set_button_description(btn, "Lvl %d/%d ($%d, %ds%s): %s. No fire while building." % [
+		_set_button_description(btn, "%s — %s Lv %d/5 ($%d, %ds%s): %s No fire while building." % [
+			track_name,
+			str(next_info.get("name", title)),
 			lvl + 1,
-			Balance.TOWER_UPGRADE_MAX_LEVEL,
 			cost,
 			btime,
 			credit_note,
-			desc_detail,
+			next_ab_desc,
 		])
 	else:
-		_set_button_description(btn, "Lvl %d/%d ($%d%s): %s." % [
+		_set_button_description(btn, "%s — %s Lv %d/5 ($%d%s): %s" % [
+			track_name,
+			str(next_info.get("name", title)),
 			lvl + 1,
-			Balance.TOWER_UPGRADE_MAX_LEVEL,
 			cost,
 			credit_note,
-			desc_detail,
+			next_ab_desc,
 		])
 	if money < cost:
 		btn.modulate = Color(1.0, 0.65, 0.65)
