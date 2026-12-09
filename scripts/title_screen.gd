@@ -1011,7 +1011,7 @@ func _fill_matchup_badge_row(box: HBoxContainer, prefix: String, keys: Array, co
 
 
 func _combo_detects_cloaked(cfg: Dictionary) -> bool:
-	if bool(cfg.get("reveals_cloaked_on_hit", false)) or bool(cfg.get("aura_camo_grant", false)) or bool(cfg.get("spawns_bubble", false)):
+	if bool(cfg.get("reveals_cloaked_on_hit", false)) or bool(cfg.get("aura_camo_grant", false)) or bool(cfg.get("spawns_bubble", false)) or bool(cfg.get("radial_time_wave", false)):
 		return true
 	var dt: String = str(cfg.get("damage_type", ""))
 	return dt == "Time" or dt == "Laser"

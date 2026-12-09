@@ -5439,6 +5439,14 @@ func _refresh_selection_panel() -> void:
 		if is_pure_sup:
 			var prov_s: String = _selected_tower.get_provided_aura_summary()
 			tower_ratings_label.text = "HUB (%d linked) | Aura %.0fpx\n%s" % [linked_cnt, _selected_tower.get_effective_aura_radius(), prov_s]
+		elif _selected_tower.is_radial_time_wave():
+			var w_slow_pct: int = int(round(minf(0.75, float(cfg.get("slow_pct", 0.30)) + _selected_tower.get_apex_mod_float("bubble_slow_add", 0.0)) * 100.0))
+			var wave_txt: String = "360° Time Wave | -%d%% Slow | Rng %.0f | %.2f/s" % [w_slow_pct, eff_rng, eff_rate]
+			if eff_dps > 0.05:
+				wave_txt = "DPS %.1f | -%d%% Wave | Rng %.0f" % [eff_dps, w_slow_pct, eff_rng]
+			if is_relay_t:
+				wave_txt += "\nAURA (%d): %s" % [linked_cnt, _selected_tower.get_provided_aura_summary()]
+			tower_ratings_label.text = wave_txt
 		elif _selected_tower.spawner_creates_bubble():
 			var bub_txt: String = "DPS %.1f | Bub %.0fpx (%.1fs) | Rng %.0f" % [
 				eff_dps,
@@ -5492,6 +5500,10 @@ func _refresh_selection_panel() -> void:
 			target_mode_button.text = "Passive Aura Hub" if compact_2col else "Mode: Passive Aura Hub (No Gun)"
 			target_mode_button.disabled = true
 			_set_button_description(target_mode_button, "Command Relays buff linked allies (highest aura only; never buffs other pure Relays).")
+		elif _selected_tower.is_radial_time_wave():
+			target_mode_button.text = "360° Time Wave" if compact_2col else "Mode: 360° Time Wave Sphere"
+			target_mode_button.disabled = true
+			_set_button_description(target_mode_button, "Pulses a radial Time Wave sphere around itself. Fuse with any weapon tower to shoot outward!")
 		else:
 			var tlabel: String = str(Balance.TARGETING_LABELS.get(_selected_tower.target_mode, "First"))
 			target_mode_button.text = ("Target: %s" % tlabel) if compact_2col else ("Target: %s (tap to cycle)" % tlabel)
@@ -5503,11 +5515,11 @@ func _refresh_selection_panel() -> void:
 			_style_upgrade_button(upg_rng_button, "Rad" if compact_2col else "Aura Radius", "range", _selected_tower, money, "Expands aura reach and ally range; Lv 2 shares Cloak detection")
 			_style_upgrade_button(upg_spd_button, "Ovd" if compact_2col else "Overdrive", "fire_rate", _selected_tower, money, "Boosts linked towers' fire speed")
 		elif _selected_tower.uses_decay_upgrades():
-			var decay_desc: String = "Stronger Time Decay and wider Stasis Bubbles" if _selected_tower.spawner_creates_bubble() else "Stronger Time Decay damage over time"
-			var decay_lbl: String = "Decay" if compact_2col else ("Decay+Rad" if _selected_tower.spawner_creates_bubble() else "Decay DoT")
+			var decay_desc: String = "Stronger Time Decay inside the radial Time Wave sphere" if _selected_tower.is_radial_time_wave() else ("Stronger Time Decay and wider Stasis Bubbles" if _selected_tower.spawner_creates_bubble() else "Stronger Time Decay damage over time")
+			var decay_lbl: String = "Decay" if compact_2col else ("Wave Decay" if _selected_tower.is_radial_time_wave() else ("Decay+Rad" if _selected_tower.spawner_creates_bubble() else "Decay DoT"))
 			_style_upgrade_button(upg_dmg_button, decay_lbl, "damage", _selected_tower, money, decay_desc)
-			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "Wider reach; Lv 2 detects Cloaked aliens and deals bonus damage to them")
-			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else "Fire Rate", "fire_rate", _selected_tower, money, "Faster shots per second")
+			_style_upgrade_button(upg_rng_button, "Rad" if (compact_2col and _selected_tower.is_radial_time_wave()) else ("Wave Radius" if _selected_tower.is_radial_time_wave() else ("Rng" if compact_2col else "Range")), "range", _selected_tower, money, "Expands radial Time Wave sphere radius" if _selected_tower.is_radial_time_wave() else "Wider reach; Lv 2 detects Cloaked aliens and deals bonus damage to them")
+			_style_upgrade_button(upg_spd_button, "Spd" if compact_2col else ("Wave Speed" if _selected_tower.is_radial_time_wave() else "Fire Rate"), "fire_rate", _selected_tower, money, "Faster radial Time Wave pulses" if _selected_tower.is_radial_time_wave() else "Faster shots per second")
 		else:
 			_style_upgrade_button(upg_dmg_button, "Dmg" if compact_2col else "Damage", "damage", _selected_tower, money, "Stronger damage on every hit")
 			_style_upgrade_button(upg_rng_button, "Rng" if compact_2col else "Range", "range", _selected_tower, money, "Wider reach; Lv 2 detects Cloaked aliens and deals bonus damage to them")

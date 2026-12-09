@@ -6,6 +6,9 @@ class_name ProjectileEffect
 
 var is_tracer: bool = false
 var is_bubble: bool = false
+var is_time_wave: bool = false
+var wave_max_radius: float = 115.0
+var _wave_hit_ids: Dictionary = {}
 var tracer_color: Color = Color(0.45, 0.9, 1.0)
 var tracer_width: float = 2.5
 var damage_type: String = "Normal"
@@ -60,6 +63,9 @@ func reset_for_pool(p_map: GameMap = null) -> void:
 	_pooled = false
 	is_tracer = false
 	is_bubble = false
+	is_time_wave = false
+	wave_max_radius = 115.0
+	_wave_hit_ids.clear()
 	tracer_color = Color(0.45, 0.9, 1.0)
 	tracer_width = 2.5
 	damage_type = "Normal"
@@ -275,12 +281,62 @@ func setup_chrono_bubble(
 	queue_redraw()
 
 
+func setup_time_wave_sphere(
+	p_center: Vector2,
+	p_duration: float,
+	p_max_radius: float,
+	p_slow_pct: float,
+	p_slow_duration: float,
+	p_decay_flat: float,
+	p_decay_ticks: int,
+	p_map: GameMap,
+	p_color: Color = Color(0.28, 0.92, 1.0),
+	p_anti_regen: bool = false,
+	p_pull_px: float = 0.0,
+	p_source_tower: Node = null
+) -> void:
+	is_tracer = false
+	is_bubble = false
+	is_time_wave = true
+	start_pos = p_center
+	target_pos = p_center
+	flight_time = maxf(0.25, p_duration)
+	elapsed = 0.0
+	wave_max_radius = maxf(24.0, p_max_radius)
+	bubble_radius = wave_max_radius
+	bubble_slow_pct = p_slow_pct
+	bubble_slow_linger = maxf(0.8, p_slow_duration)
+	bubble_decay_flat = p_decay_flat
+	bubble_decay_ticks = p_decay_ticks
+	bubble_color = p_color
+	bubble_anti_regen = p_anti_regen
+	bubble_pull_px_per_sec = p_pull_px
+	map_ref = p_map
+	source_tower_ref = weakref(p_source_tower) if p_source_tower != null else null
+	_wave_hit_ids.clear()
+	position = p_center
+	_sweep_time_wave(14.0)
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	advance_projectile(GameState.get_sim_delta(delta))
 
 
 func advance_projectile(delta: float) -> void:
 	if _pooled or GameState.mission.is_over or delta <= 0.0:
+		return
+	if is_time_wave:
+		elapsed += delta
+		var prog: float = clampf(elapsed / maxf(0.05, flight_time), 0.0, 1.0)
+		var eased: float = 1.0 - pow(1.0 - prog, 2.2)
+		var eff_max: float = wave_max_radius * (1.20 if GameState.is_enemies_frozen else 1.0)
+		var cur_r: float = lerpf(14.0, eff_max, eased)
+		_sweep_time_wave(cur_r)
+		if elapsed >= flight_time:
+			_recycle()
+		else:
+			queue_redraw()
 		return
 	if is_bubble:
 		elapsed += delta
@@ -328,6 +384,28 @@ func _get_source_tower() -> Node:
 		return null
 	var obj = source_tower_ref.get_ref()
 	return obj if (obj != null and is_instance_valid(obj)) else null
+
+
+func _sweep_time_wave(cur_r: float) -> void:
+	if map_ref == null:
+		return
+	var src_t: Node = _get_source_tower()
+	var r2: float = cur_r * cur_r
+	for enemy in map_ref.get_active_enemies():
+		if not is_instance_valid(enemy) or not enemy.is_alive():
+			continue
+		var eid: int = enemy.get_instance_id()
+		if _wave_hit_ids.has(eid):
+			continue
+		if enemy.position.distance_squared_to(position) <= r2:
+			_wave_hit_ids[eid] = true
+			enemy.apply_bubble_aura(bubble_slow_pct, bubble_slow_linger, bubble_decay_flat, bubble_decay_ticks, src_t)
+			if enemy.has_method("reveal_cloak"):
+				enemy.reveal_cloak(maxf(3.0, bubble_slow_linger + 1.0))
+			if bubble_anti_regen:
+				enemy.suppress_regen(maxf(2.0, bubble_slow_linger))
+			if bubble_pull_px_per_sec > 0.0 and not GameState.is_enemies_frozen:
+				enemy.apply_vortex_pull(bubble_pull_px_per_sec * 0.35)
 
 
 func _apply_bubble_pulse(pulse_dt: float) -> void:
@@ -438,6 +516,23 @@ func _detonate() -> void:
 
 
 func _draw() -> void:
+	if is_time_wave:
+		var prog: float = clampf(elapsed / maxf(0.05, flight_time), 0.0, 1.0)
+		var eased: float = 1.0 - pow(1.0 - prog, 2.2)
+		var fade: float = clampf(1.0 - pow(prog, 1.8), 0.0, 1.0)
+		var eff_max: float = wave_max_radius * (1.20 if GameState.is_enemies_frozen else 1.0)
+		var r: float = lerpf(14.0, eff_max, eased)
+		# Translucent spherical temporal dome + bright expanding wave crest + echo ring + clock ticks
+		draw_circle(Vector2.ZERO, r, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.14 * fade))
+		draw_circle(Vector2.ZERO, r * 0.62, Color(0.75, 0.98, 1.0, 0.08 * fade))
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.38 * fade), 7.0)
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(0.86, 0.99, 1.0, 0.95 * fade), 2.6)
+		draw_arc(Vector2.ZERO, r * 0.78, 0.0, TAU, 36, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.52 * fade), 1.6)
+		for ti in range(12):
+			var ang: float = float(ti) * (TAU / 12.0) + prog * 0.65
+			var dir_v := Vector2(cos(ang), sin(ang))
+			draw_line(dir_v * maxf(6.0, r - 8.0), dir_v * (r + 1.0), Color(0.88, 0.99, 1.0, 0.62 * fade), 1.4)
+		return
 	if is_bubble:
 		var life_ratio: float = clampf(elapsed / maxf(0.2, flight_time), 0.0, 1.0)
 		var fade_in: float = clampf(elapsed / 0.14, 0.0, 1.0)

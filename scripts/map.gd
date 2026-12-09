@@ -2782,7 +2782,7 @@ func _draw_tower_badges_layer() -> void:
 		if not is_instance_valid(t) or t.current_job != null:
 			continue
 		var tp: Vector2 = t.position
-		var tgt_tag: String = "HUB" if t.is_pure_support_tower() else str(Balance.TARGETING_SHORT_TAGS.get(t.target_mode, "1ST"))
+		var tgt_tag: String = "HUB" if t.is_pure_support_tower() else ("360" if t.is_radial_time_wave() else str(Balance.TARGETING_SHORT_TAGS.get(t.target_mode, "1ST")))
 		bl.draw_string(font, tp + Vector2(-10.0, 17.0), tgt_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.38, 1.0, 0.90) if t.is_pure_support_tower() else Color(0.98, 0.95, 0.68))
 		var total_lvl: int = int(t.levels["damage"]) + int(t.levels["range"]) + int(t.levels["fire_rate"])
 		if t.apex_tier >= 1:

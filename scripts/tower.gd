@@ -434,7 +434,7 @@ func can_detect_cloaked() -> bool:
 		return true
 	if bool(Balance.TOWERS.get(tower_type, {}).get("reveals_cloaked_on_hit", false)) or bool(Balance.TOWERS.get(tower_type, {}).get("aura_camo_grant", false)):
 		return true
-	if spawner_creates_bubble():
+	if spawner_creates_bubble() or is_radial_time_wave():
 		return true
 	var dt: String = get_damage_type()
 	return dt == "Time" or dt == "Laser"
@@ -588,6 +588,10 @@ func uses_decay_upgrades() -> bool:
 
 func spawner_creates_bubble() -> bool:
 	return bool(Balance.TOWERS[tower_type].get("spawns_bubble", false))
+
+
+func is_radial_time_wave() -> bool:
+	return bool(Balance.TOWERS[tower_type].get("radial_time_wave", false))
 
 
 func get_effective_bubble_radius() -> float:
@@ -1074,6 +1078,17 @@ func advance_tower(delta: float) -> void:
 		return
 
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+	# Radial Time Wave Sphere towers (standalone Chrono Slow & Slow+Relay): pulse 360-degree sphere around tower, never shoot projectiles!
+	if is_radial_time_wave():
+		aim_angle = wrapf(aim_angle + delta * 0.55, -PI, PI)
+		if fire_cooldown <= 0.0:
+			var any_in_r: EnemyUnit = _pick_target()
+			if any_in_r != null:
+				_fire_radial_time_wave()
+				var rate_w: float = maxf(0.05, get_effective_fire_rate())
+				fire_cooldown = 1.0 / rate_w
+		return
+
 	_preview_retarget_cd = maxf(0.0, _preview_retarget_cd - delta)
 	var preview_tgt: EnemyUnit = null
 	if fire_cooldown <= 0.0:
@@ -1157,6 +1172,48 @@ func _pick_target() -> EnemyUnit:
 				if enemy.distance_along_path > best.distance_along_path:
 					best = enemy
 	return best
+
+
+func _fire_radial_time_wave() -> void:
+	muzzle_flash_timer = 0.18
+	_recoil_spring = 0.65
+	_recoil_vel = 2.0
+	_shot_counter += 1
+	if not _anim_cfg.is_empty():
+		var shot_period: float = 1.0 / maxf(0.18, get_effective_fire_rate())
+		var max_dur: float = float(_anim_cfg.get("fire_anim_max_dur", 0.34))
+		_fire_anim_duration = clampf(shot_period * 0.50, 0.14, max_dur)
+		_fire_anim_timer = _fire_anim_duration
+	queue_redraw()
+	if SfxManager != null:
+		SfxManager.play("bubble")
+	if map_ref == null:
+		return
+	var cfg: Dictionary = Balance.TOWERS[tower_type]
+	var accent_col: Color = cfg.get("bubble_color", Visuals.get_accent_color(tower_type))
+	var slow_pct: float = minf(0.75, float(cfg.get("slow_pct", 0.30)) + get_apex_mod_float("bubble_slow_add", 0.0))
+	var slow_dur: float = float(cfg.get("slow_duration", 2.8)) + get_apex_mod_float("bubble_duration_add", 0.0)
+	var decay_flat: float = get_decay_flat_damage()
+	var decay_ticks: int = int(cfg.get("decay_ticks", 3))
+	var anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false))
+	var pull_px: float = get_apex_mod_float("bubble_pull_px_per_sec", 0.0)
+	var wave_dur: float = float(cfg.get("wave_duration", 0.65))
+	var wave_rad: float = get_effective_range() * get_apex_mod_float("bubble_radius_mult", 1.0)
+	var wave: ProjectileEffect = map_ref.spawn_projectile()
+	wave.setup_time_wave_sphere(
+		position,
+		wave_dur,
+		wave_rad,
+		slow_pct,
+		slow_dur,
+		decay_flat,
+		decay_ticks,
+		map_ref,
+		accent_col,
+		anti_regen,
+		pull_px,
+		self
+	)
 
 
 func _fire_at(target: EnemyUnit) -> void:

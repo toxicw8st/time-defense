@@ -1022,32 +1022,41 @@ func _test_g_combos_bubble_and_sandbox() -> void:
 	assert(slow_t != null)
 	slow_t.current_job = null
 	slow_t.is_built = true
-	assert(is_equal_approx(slow_t.get_effective_fire_rate(), 0.40), "Chrono Slow should fire slower at 0.40/s")
-	assert(slow_t.spawner_creates_bubble(), "Chrono Slow must spawn Status Bubbles")
-	var base_r: float = slow_t.get_effective_bubble_radius()
+	assert(is_equal_approx(slow_t.get_effective_fire_rate(), 0.40), "Chrono Slow should pulse at 0.40/s")
+	assert(slow_t.is_radial_time_wave() and not slow_t.spawner_creates_bubble(), "Standalone Chrono Slow must emit a radial Time Wave sphere around itself (no ranged bubbles/shots)")
+	assert(bool(Balance.TOWERS["slow+relay"].get("radial_time_wave", false)), "Slow+Relay must stay a radial Time Wave sphere")
+	for ranged_slow_combo in ["blaster+slow", "mortar+slow", "laser+slow", "slow+railgun", "slow+annihilator", "slow+slow"]:
+		assert(not bool(Balance.TOWERS[ranged_slow_combo].get("radial_time_wave", false)), "%s must shoot out (not radial-only)" % ranged_slow_combo)
+	var base_r: float = slow_t.get_effective_range()
 	var base_dot: float = slow_t.get_decay_flat_damage()
 	slow_t.levels["damage"] = 3
-	assert(slow_t.get_effective_bubble_radius() > base_r, "Damage upgrade must increase Chrono Bubble radius (was %.1f, now %.1f)" % [base_r, slow_t.get_effective_bubble_radius()])
-	assert(slow_t.get_decay_flat_damage() > base_dot and slow_t.get_decay_flat_damage() < 30.0, "Slow bubble Decay DoT should be lessened vs old single-target")
+	slow_t.levels["range"] = 2
+	assert(slow_t.get_effective_range() > base_r, "Range upgrade must expand Chrono Slow radial Time Wave sphere")
+	assert(slow_t.get_decay_flat_damage() > base_dot and slow_t.get_decay_flat_damage() < 30.0, "Slow wave Decay DoT should stay calibrated")
+	slow_t.levels["range"] = 0
 
-	# Spawn 2 nearby Crawlers inside P1's range; step tower + projectiles and confirm BOTH get slowed & take Decay ticks
+	# Spawn 2 nearby Crawlers inside P1's range; step tower + projectiles and confirm radial Time Wave slows & damages BOTH with ZERO tracers!
 	var c1: EnemyUnit = map.spawn_enemy("crawler", 1)
 	var c2: EnemyUnit = map.spawn_enemy("crawler", 1)
 	c1.advance_along_path(2.6)
 	c2.advance_along_path(3.1)
 	var hp1_before: float = c1.hp
 	var hp2_before: float = c2.hp
-	var found_bubble: bool = false
+	var found_wave: bool = false
+	var found_tracer: bool = false
 	for _step in range(30): # 3.0s simulation
 		slow_t.advance_tower(0.1)
 		c1.advance_along_path(0.1)
 		c2.advance_along_path(0.1)
 		for p in map.projectiles_container.get_children():
-			if p is ProjectileEffect:
-				if p.is_bubble:
-					found_bubble = true
+			if p is ProjectileEffect and not p._pooled:
+				if p.is_time_wave:
+					found_wave = true
+					assert(p.position.distance_to(slow_t.position) <= 1.0, "Radial Time Wave sphere must center strictly on Chrono Slow tower")
+				if p.is_tracer:
+					found_tracer = true
 				p.advance_projectile(0.1)
-	assert(found_bubble, "Chrono Slow attack must create a ProjectileEffect status bubble")
+	assert(found_wave and not found_tracer, "Standalone Chrono Slow must emit a radial Time Wave sphere around itself and NEVER shoot tracers")
 	assert(c1.slow_pct >= 0.25 and c2.slow_pct >= 0.25, "Both nearby enemies must be slowed inside Chrono Status Bubble!")
 	assert(c1.hp < hp1_before and c2.hp < hp2_before, "Time Decay inside Chrono Bubble must tick damage cleanly without timer reset starvation")
 	map.clear_all_enemies()
