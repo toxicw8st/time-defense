@@ -494,9 +494,8 @@ func evaluate_drop_position(local_pos: Vector2, incoming_tower_type: String = ""
 			var combo_key: String = Balance.get_combo_key(target_t.tower_type, eff_in_type)
 			if Balance.TOWERS.has(combo_key):
 				var cur_ranks: int = target_t.get_total_upgrade_ranks()
-				var meets_ranks: bool = GameState.is_sandbox_mode or cur_ranks >= Balance.COMBINE_MIN_TOTAL_RANKS
-				var upg_xfer: int = Balance.get_merge_upgrade_transfer_fee(target_t.tower_type, target_t.levels, eff_in_type, {}, combo_key)
-				var total_cost: int = int(Balance.TOWERS[eff_in_type]["cost"]) + Balance.get_merge_surcharge(target_t.tower_type, eff_in_type) + upg_xfer
+				var meets_ranks: bool = GameState.is_sandbox_mode or Balance.COMBINE_MIN_TOTAL_RANKS <= 0 or cur_ranks >= Balance.COMBINE_MIN_TOTAL_RANKS
+				var total_cost: int = int(Balance.TOWERS[eff_in_type]["cost"]) + Balance.get_merge_surcharge(target_t.tower_type, eff_in_type)
 				var can_pay: bool = GameState.is_sandbox_mode or GameState.mission.economy["money"] >= total_cost
 				var rsn: String = "COMBINE -> %s ($%d)" % [str(Balance.TOWERS[combo_key]["name"]), total_cost]
 				if not meets_ranks:
@@ -1628,10 +1627,10 @@ func get_two_tower_combine_quote(tower_a: TowerUnit, tower_b: TowerUnit) -> Dict
 	if not Balance.TOWERS.has(combo_key):
 		return {}
 	var combined_ranks: int = tower_a.get_total_upgrade_ranks() + tower_b.get_total_upgrade_ranks()
-	var meets_ranks: bool = GameState.is_sandbox_mode or combined_ranks >= Balance.COMBINE_MIN_TOTAL_RANKS
+	var meets_ranks: bool = GameState.is_sandbox_mode or Balance.COMBINE_MIN_TOTAL_RANKS <= 0 or combined_ranks >= Balance.COMBINE_MIN_TOTAL_RANKS
 	var base_fee: int = Balance.get_merge_surcharge(tower_a.tower_type, tower_b.tower_type)
-	var xfer_fee: int = Balance.get_merge_upgrade_transfer_fee(tower_a.tower_type, tower_a.levels, tower_b.tower_type, tower_b.levels, combo_key)
-	var total_cost: int = base_fee + xfer_fee
+	var xfer_fee: int = 0
+	var total_cost: int = base_fee
 	var money: int = int(GameState.mission.economy.get("money", 0))
 	var can_afford: bool = GameState.is_sandbox_mode or money >= total_cost
 	return {
@@ -1743,7 +1742,7 @@ func combine_tower_with_shop(target_tower: TowerUnit, shop_type: String) -> Towe
 	if not Balance.BASE_TOWER_KEYS.has(shop_type):
 		return null
 	var cur_ranks: int = target_tower.get_total_upgrade_ranks()
-	if not GameState.is_sandbox_mode and cur_ranks < Balance.COMBINE_MIN_TOTAL_RANKS:
+	if not GameState.is_sandbox_mode and Balance.COMBINE_MIN_TOTAL_RANKS > 0 and cur_ranks < Balance.COMBINE_MIN_TOTAL_RANKS:
 		spawn_floater(target_tower.position + Vector2(-58.0, -30.0), "NEED %d+ UPGRADE RANKS (%d/%d)!" % [Balance.COMBINE_MIN_TOTAL_RANKS, cur_ranks, Balance.COMBINE_MIN_TOTAL_RANKS], Color(1.0, 0.62, 0.32))
 		return null
 	var combo_key: String = Balance.get_combo_key(target_tower.tower_type, shop_type)
@@ -1751,19 +1750,22 @@ func combine_tower_with_shop(target_tower: TowerUnit, shop_type: String) -> Towe
 		return null
 	var base_shop: int = int(Balance.TOWERS[shop_type]["cost"])
 	var merge_fee: int = Balance.get_merge_surcharge(target_tower.tower_type, shop_type)
-	var upg_xfer: int = Balance.get_merge_upgrade_transfer_fee(target_tower.tower_type, target_tower.levels, shop_type, {}, combo_key)
-	var cost: int = base_shop + merge_fee + upg_xfer
+	var cost: int = base_shop + merge_fee
 	if not GameState.spend_money(cost, true):
 		var have: int = int(GameState.mission.economy.get("money", 0))
 		spawn_floater(target_tower.position + Vector2(-62.0, -32.0), "NEED $%d TO FUSE (HAVE $%d)!" % [cost, have], Color(1.0, 0.42, 0.38))
-		GameState.event_logged.emit("Need $%d to fuse %s ($%d tower + $%d merge + $%d upgrade sync) — have $%d!" % [
-			cost, str(Balance.TOWERS[combo_key]["name"]), base_shop, merge_fee, upg_xfer, have
+		GameState.event_logged.emit("Need $%d to fuse %s ($%d tower + $%d fusion fee) — have $%d!" % [
+			cost, str(Balance.TOWERS[combo_key]["name"]), base_shop, merge_fee, have
 		])
 		return null
 	var prev_type_a: String = target_tower.tower_type
+	var merged_res: Dictionary = Balance.compute_merged_upgrade_tracks(
+		prev_type_a, target_tower.levels, target_tower.upgrade_credit,
+		shop_type, {}, {}, combo_key
+	)
 	var b_time: float = Balance.get_merge_build_time(prev_type_a, shop_type)
 	cancel_combine_partner_pick()
-	target_tower.transform_to_combo(combo_key, cost, target_tower.levels.duplicate(), b_time)
+	target_tower.transform_to_combo(combo_key, cost, merged_res["levels"], b_time, false, merged_res["credits"])
 	recompute_support_auras()
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_combine(prev_type_a, shop_type, combo_key, cost, target_tower.total_spent, "drag_shop")
@@ -1772,6 +1774,9 @@ func combine_tower_with_shop(target_tower: TowerUnit, shop_type: String) -> Towe
 		SfxManager.play("combine")
 	spawn_apex_shockwave(target_tower.position, Color(1.0, 0.86, 0.34), 84.0, 0.50)
 	spawn_floater(target_tower.position + Vector2(-46.0, -32.0), "COMBINED: %s!" % str(Balance.TOWERS[combo_key]["name"]), Color(1.0, 0.88, 0.35))
+	var carried_dollars: int = int(merged_res.get("total_dollar_credit", 0))
+	if carried_dollars > 0:
+		GameState.event_logged.emit("Fused %s! $%d in prior upgrades carried over into its upgrade tracks." % [str(Balance.TOWERS[combo_key]["name"]), carried_dollars])
 	queue_redraw()
 	return target_tower
 
@@ -1791,22 +1796,21 @@ func combine_two_towers(tower_a: TowerUnit, tower_b: TowerUnit) -> TowerUnit:
 		GameState.event_logged.emit("Need %d+ combined upgrade ranks (%d/%d) before fusing!" % [Balance.COMBINE_MIN_TOTAL_RANKS, int(q["combined_ranks"]), Balance.COMBINE_MIN_TOTAL_RANKS])
 		return null
 	var combo_key: String = str(q["combo_key"])
-	var base_fee: int = int(q["base_fee"])
-	var upg_xfer: int = int(q["xfer_fee"])
 	var surcharge: int = int(q["total_cost"])
 	if not GameState.spend_money(surcharge, true):
 		var have: int = int(GameState.mission.economy.get("money", 0))
 		spawn_floater(tower_b.position + Vector2(-64.0, -32.0), "NEED $%d TO FUSE (HAVE $%d)!" % [surcharge, have], Color(1.0, 0.42, 0.38))
-		GameState.event_logged.emit("Need $%d to fuse %s ($%d merge + $%d upgrade sync) — have $%d!" % [
-			surcharge, str(q["combo_name"]), base_fee, upg_xfer, have
+		GameState.event_logged.emit("Need $%d to fuse %s — have $%d!" % [
+			surcharge, str(q["combo_name"]), have
 		])
 		refresh_combine_partner_badges()
 		return null
-	var merged_levels := {
-		"damage": maxi(int(tower_a.levels["damage"]), int(tower_b.levels["damage"])),
-		"range": maxi(int(tower_a.levels["range"]), int(tower_b.levels["range"])),
-		"fire_rate": maxi(int(tower_a.levels["fire_rate"]), int(tower_b.levels["fire_rate"])),
-	}
+	var prev_a: String = tower_a.tower_type
+	var prev_b: String = tower_b.tower_type
+	var merged_res: Dictionary = Balance.compute_merged_upgrade_tracks(
+		prev_a, tower_a.levels, tower_a.upgrade_credit,
+		prev_b, tower_b.levels, tower_b.upgrade_credit, combo_key
+	)
 	tower_a.total_damage_dealt += tower_b.total_damage_dealt
 	tower_a.total_kills += tower_b.total_kills
 	var added_spent: int = tower_b.total_spent + surcharge
@@ -1815,11 +1819,9 @@ func combine_two_towers(tower_a: TowerUnit, tower_b: TowerUnit) -> TowerUnit:
 		pad_occupancy[b_pad] = null
 	placed_towers.erase(tower_b)
 	tower_b.queue_free()
-	var prev_a: String = tower_a.tower_type
-	var prev_b: String = tower_b.tower_type
 	var b_time: float = Balance.get_merge_build_time(prev_a, prev_b)
 	cancel_combine_partner_pick()
-	tower_a.transform_to_combo(combo_key, added_spent, merged_levels, b_time)
+	tower_a.transform_to_combo(combo_key, added_spent, merged_res["levels"], b_time, false, merged_res["credits"])
 	recompute_support_auras()
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_combine(prev_a, prev_b, combo_key, surcharge, tower_a.total_spent, "two_tower")
@@ -1828,6 +1830,9 @@ func combine_two_towers(tower_a: TowerUnit, tower_b: TowerUnit) -> TowerUnit:
 		SfxManager.play("combine")
 	spawn_apex_shockwave(tower_a.position, Color(1.0, 0.86, 0.34), 84.0, 0.50)
 	spawn_floater(tower_a.position + Vector2(-46.0, -32.0), "MERGED: %s!" % str(Balance.TOWERS[combo_key]["name"]), Color(1.0, 0.88, 0.35))
+	var carried_dollars: int = int(merged_res.get("total_dollar_credit", 0))
+	if carried_dollars > 0:
+		GameState.event_logged.emit("Merged %s! $%d in prior upgrades carried over into its upgrade tracks." % [str(Balance.TOWERS[combo_key]["name"]), carried_dollars])
 	queue_redraw()
 	return tower_a
 

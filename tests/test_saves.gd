@@ -79,7 +79,7 @@ func _ready() -> void:
 	assert(t1 != null)
 	t1.current_job = null
 	t1.is_built = true
-	t1.transform_to_combo("blaster+laser", 400, {"damage": 3, "range": 2, "fire_rate": 4}, 0.0, true)
+	t1.transform_to_combo("blaster+laser", 400, {"damage": 3, "range": 2, "fire_rate": 4}, 0.0, true, {"damage": 145, "range": 45, "fire_rate": 0})
 	t1.apex_tier = 2
 	t1.set_target_mode("strongest")
 	t1.total_damage_dealt = 1234.5
@@ -123,6 +123,7 @@ func _ready() -> void:
 	var restored_combo: TowerUnit = map.pad_occupancy[5]
 	assert(restored_combo != null and restored_combo.tower_type == "blaster+laser" and restored_combo.apex_tier == 2)
 	assert(restored_combo.levels["damage"] == 3 and restored_combo.levels["range"] == 2 and restored_combo.levels["fire_rate"] == 4)
+	assert(restored_combo.get_upgrade_credit("damage") == 145 and restored_combo.get_upgrade_credit("range") == 45 and restored_combo.get_upgrade_credit("fire_rate") == 0)
 	assert(restored_combo.target_mode == "strongest" and restored_combo.total_kills == 42)
 
 	# 6) Starting a different level rewrites Auto-Save slot!

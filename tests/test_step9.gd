@@ -104,6 +104,10 @@ func _ready() -> void:
 			target_wave, GameState.mission.lives, str(GameState.mission.is_over), GameState.mission.outcome
 		])
 		if not cleared:
+			var t_desc: Array[String] = []
+			for tt in map.get_all_towers():
+				t_desc.append("%s(d%d/r%d/s%d)" % [tt.tower_type, int(tt.levels["damage"]), int(tt.levels["range"]), int(tt.levels["fire_rate"])])
+			print("  [DEBUG FAIL W%02d] cash=$%d end_reason=%s towers=%s" % [target_wave, int(GameState.mission.economy["money"]), GameState.mission.end_reason, ", ".join(t_desc)])
 			break
 		if target_wave % 10 == 0:
 			print("  [Milestone W%02d Cleared] Lives=%d/20 Cash=$%d Towers=%d Fusions=%d Apex=%d Citadel=S%d" % [
@@ -354,67 +358,84 @@ func _run_commander_build_phase(
 		if int(GameState.mission.economy["money"]) >= c_cost + 200:
 			ba.ascend_citadel([], false)
 
-	# 1) COMBAT FIRST: build, upgrade, fuse & evolve core towers so every wave holds with 15-20 lives!
-	var desired_slots: int = 3 if wave_num <= 7 else (4 if wave_num <= 12 else clampi(4 + int((wave_num - 10) / 2), 4, blueprint.size()))
-	for _pass in range(8):
+	# 1) COMBAT FIRST: upgrade & fuse evenly by tier — build core killbox, then scale evenly up to cap!
+	var desired_slots: int = 3 if wave_num <= 8 else (4 if wave_num <= 11 else clampi(4 + int((wave_num - 10) / 2), 4, blueprint.size()))
+	var cap: int = 2 if wave_num < 12 else (3 if wave_num < 18 else (4 if wave_num < 26 else 5))
+	var rng_cap: int = mini(cap, 2) if wave_num < 22 else cap
+	for _pass in range(10):
 		var did_action: bool = false
+		# 1a) Ensure core slots have base towers placed
 		for bi in range(desired_slots):
 			var slot: Dictionary = blueprint[bi]
 			var pad_idx: int = int(slot["pad"])
 			if pad_idx >= map.pad_occupancy.size():
 				continue
-			var existing: TowerUnit = map.pad_occupancy[pad_idx]
-			var avail_cash: int = int(GameState.mission.economy["money"]) - reserve_cash - (bank_float if bi >= 5 else 0)
-			if existing == null:
+			if map.pad_occupancy[pad_idx] == null:
 				var btype: String = str(slot["base"])
-				var bcost: int = int(Balance.TOWERS[btype]["cost"])
-				if avail_cash >= bcost:
+				var avail_cash: int = int(GameState.mission.economy["money"]) - reserve_cash - (bank_float if bi >= 5 else 0)
+				if avail_cash >= int(Balance.TOWERS[btype]["cost"]):
 					var nt: TowerUnit = map.build_tower_on_pad(pad_idx, btype)
 					if nt != null:
 						nt.set_target_mode(str(slot["target"]))
 						_distinct_towers_built[btype] = true
 						did_action = true
-			else:
-				if not Balance.is_combo_tower(existing.tower_type):
-					var partner_t: String = str(slot["partner"])
-					var total_r: int = int(existing.levels["damage"]) + int(existing.levels["range"]) + int(existing.levels["fire_rate"])
-					if total_r < Balance.COMBINE_MIN_TOTAL_RANKS:
-						var next_stat: String = ""
-						if int(existing.levels["range"]) < 2 and wave_num >= 10 and existing.can_start_upgrade("range"):
-							next_stat = "range"
-						elif int(existing.levels["damage"]) <= int(existing.levels["fire_rate"]) and existing.can_start_upgrade("damage"):
-							next_stat = "damage"
-						elif existing.can_start_upgrade("fire_rate"):
-							next_stat = "fire_rate"
-						elif existing.can_start_upgrade("damage"):
-							next_stat = "damage"
-						elif existing.can_start_upgrade("range"):
-							next_stat = "range"
-						if next_stat != "" and avail_cash >= existing.get_upgrade_cost_effective(next_stat):
-							if existing.start_upgrade(next_stat):
-								did_action = true
-					else:
-						var combo_key: String = Balance.get_combo_key(existing.tower_type, partner_t)
-						var c_cost: int = int(Balance.TOWERS.get(partner_t, {}).get("cost", 999999))
-						if combo_key != "" and avail_cash >= c_cost:
-							var fused: TowerUnit = map.combine_tower_with_shop(existing, partner_t)
-							if fused != null:
-								_fusions_built += 1
-								_distinct_towers_built[fused.tower_type] = true
-								did_action = true
-				else:
-					# Upgrade fused towers aggressively & unlock Tier-4 / Tier-5 Apex Overdrives!
-					var cap: int = 2 if wave_num < 12 else (3 if wave_num < 18 else (4 if wave_num < 26 else 5))
-					for sk in ["damage", "fire_rate", "range"]:
-						if int(existing.levels[sk]) < cap and existing.can_start_upgrade(sk) and avail_cash >= existing.get_upgrade_cost_effective(sk):
-							if existing.start_upgrade(sk):
-								avail_cash = int(GameState.mission.economy["money"]) - reserve_cash - (bank_float if bi >= 5 else 0)
-								did_action = true
-					if wave_num >= 16 and existing.can_evolve_apex():
-						var evo_cost: int = existing.get_apex_cost_effective()
-						if avail_cash >= evo_cost and existing.start_apex_evolution():
-							_apex_evolutions += 1
-							did_action = true
+		# 1b) Upgrade existing fusions up to Lv2 (and Relay to r2 for shared Cloak!) BEFORE fusing extra slots past 3
+		for bi in range(desired_slots):
+			var pad_idx_u: int = int(blueprint[bi]["pad"])
+			if pad_idx_u >= map.pad_occupancy.size():
+				continue
+			var tu: TowerUnit = map.pad_occupancy[pad_idx_u]
+			if tu == null or not Balance.is_combo_tower(tu.tower_type):
+				continue
+			var avail_u: int = int(GameState.mission.economy["money"]) - reserve_cash - (bank_float if bi >= 5 else 0)
+			var core_target: int = mini(cap, 2)
+			var stat_order: Array = ["range", "damage", "fire_rate"] if tu.is_pure_support_tower() else ["damage", "fire_rate", "range"]
+			for sk in stat_order:
+				var sk_target: int = mini(core_target, rng_cap) if sk == "range" else core_target
+				if int(tu.levels[sk]) < sk_target and tu.can_start_upgrade(sk) and avail_u >= tu.get_upgrade_cost_effective(sk):
+					if tu.start_upgrade(sk):
+						did_action = true
+						break
+		# 1c) Fuse ready base towers across active blueprint
+		for bi in range(desired_slots):
+			var slot_f: Dictionary = blueprint[bi]
+			var pad_idx_f: int = int(slot_f["pad"])
+			if pad_idx_f >= map.pad_occupancy.size():
+				continue
+			var existing: TowerUnit = map.pad_occupancy[pad_idx_f]
+			if existing == null or Balance.is_combo_tower(existing.tower_type):
+				continue
+			var avail_f: int = int(GameState.mission.economy["money"]) - reserve_cash - (bank_float if bi >= 5 else 0)
+			var partner_t: String = str(slot_f["partner"])
+			var combo_key: String = Balance.get_combo_key(existing.tower_type, partner_t)
+			var c_cost: int = int(Balance.TOWERS.get(partner_t, {}).get("cost", 999999)) + Balance.get_merge_surcharge(existing.tower_type, partner_t)
+			if combo_key != "" and avail_f >= c_cost:
+				var fused: TowerUnit = map.combine_tower_with_shop(existing, partner_t)
+				if fused != null:
+					_fusions_built += 1
+					_distinct_towers_built[fused.tower_type] = true
+					did_action = true
+		# 1d) Push fusions past Lv2 up to wave cap + unlock Tier-4/5 Apex once core fusions are online
+		for bi in range(desired_slots):
+			var pad_idx2: int = int(blueprint[bi]["pad"])
+			if pad_idx2 >= map.pad_occupancy.size():
+				continue
+			var t_u: TowerUnit = map.pad_occupancy[pad_idx2]
+			if t_u == null or not Balance.is_combo_tower(t_u.tower_type):
+				continue
+			var avail_cash2: int = int(GameState.mission.economy["money"]) - reserve_cash - (bank_float if bi >= 5 else 0)
+			for sk in ["damage", "fire_rate", "range"]:
+				var sk_cap: int = rng_cap if sk == "range" else cap
+				if int(t_u.levels[sk]) < sk_cap and t_u.can_start_upgrade(sk) and avail_cash2 >= t_u.get_upgrade_cost_effective(sk):
+					if t_u.start_upgrade(sk):
+						avail_cash2 = int(GameState.mission.economy["money"]) - reserve_cash - (bank_float if bi >= 5 else 0)
+						did_action = true
+						break
+			if wave_num >= 18 and _fusions_built >= 5 and t_u.can_evolve_apex():
+				var evo_cost: int = t_u.get_apex_cost_effective()
+				if avail_cash2 >= evo_cost and t_u.start_apex_evolution():
+					_apex_evolutions += 1
+					did_action = true
 		if not did_action:
 			break
 

@@ -22,6 +22,11 @@ var levels: Dictionary = {
 	"range": 0,
 	"fire_rate": 0,
 }
+var upgrade_credit: Dictionary = {
+	"damage": 0,
+	"range": 0,
+	"fire_rate": 0,
+}
 var apex_tier: int = 0 # 0 = Standard/Combo, 1 = Tier-4 Milestone Perk, 2 = Tier-5 APEX OVERDRIVE
 var placed_wave: int = 1
 var placed_during_build_phase: bool = false
@@ -287,13 +292,29 @@ func get_aura_buffs_summary() -> String:
 	return " · ".join(parts)
 
 
-func get_upgrade_cost_effective(stat_key: String) -> int:
+func get_upgrade_credit(stat_key: String) -> int:
+	if int(levels.get(stat_key, 0)) >= Balance.TOWER_UPGRADE_MAX_LEVEL:
+		return 0
+	return maxi(0, int(upgrade_credit.get(stat_key, 0)))
+
+
+func get_total_upgrade_credit() -> int:
+	return get_upgrade_credit("damage") + get_upgrade_credit("range") + get_upgrade_credit("fire_rate")
+
+
+func get_upgrade_full_cost_effective(stat_key: String) -> int:
 	var lvl: int = clampi(int(levels.get(stat_key, 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL - 1)
 	var base_cost: int = Balance.get_tower_upgrade_cost(stat_key, lvl, tower_type)
 	if aura_discount_pct > 0.001:
 		var discounted: float = float(base_cost) * (1.0 - clampf(aura_discount_pct, 0.0, 0.50))
 		return maxi(5, int(round(discounted / 5.0)) * 5)
 	return base_cost
+
+
+func get_upgrade_cost_effective(stat_key: String) -> int:
+	var full_cost: int = get_upgrade_full_cost_effective(stat_key)
+	var credit: int = get_upgrade_credit(stat_key)
+	return maxi(0, full_cost - credit)
 
 
 func get_apex_cost_effective() -> int:
@@ -465,6 +486,7 @@ func setup(p_id: int, p_type: String, p_pad_index: int, p_pos: Vector2, p_map: G
 	total_spent = int(cfg["cost"])
 	target_mode = str(cfg.get("targeting", "first"))
 	levels = {"damage": 0, "range": 0, "fire_rate": 0}
+	upgrade_credit = {"damage": 0, "range": 0, "fire_rate": 0}
 	apex_tier = 0
 	placed_wave = GameState.mission.wave_number
 	placed_during_build_phase = not GameState.is_wave_active
@@ -504,6 +526,12 @@ func restore_from_snapshot(p_id: int, td: Dictionary, p_map: GameMap) -> void:
 		"range": clampi(int(lv_in.get("range", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
 		"fire_rate": clampi(int(lv_in.get("fire_rate", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
 	}
+	var cr_in: Dictionary = td.get("upgrade_credit", {}) if td.get("upgrade_credit", {}) is Dictionary else {}
+	upgrade_credit = {
+		"damage": 0 if int(levels["damage"]) >= Balance.TOWER_UPGRADE_MAX_LEVEL else maxi(0, int(cr_in.get("damage", 0))),
+		"range": 0 if int(levels["range"]) >= Balance.TOWER_UPGRADE_MAX_LEVEL else maxi(0, int(cr_in.get("range", 0))),
+		"fire_rate": 0 if int(levels["fire_rate"]) >= Balance.TOWER_UPGRADE_MAX_LEVEL else maxi(0, int(cr_in.get("fire_rate", 0))),
+	}
 	apex_tier = clampi(int(td.get("apex_tier", 0)), 0, 2)
 	placed_wave = maxi(1, int(td.get("placed_wave", 1)))
 	placed_during_build_phase = false
@@ -530,7 +558,8 @@ func transform_to_combo(
 	added_spent: int,
 	merged_levels: Dictionary,
 	merge_build_time: float,
-	instant_complete: bool = false
+	instant_complete: bool = false,
+	merged_credits: Dictionary = {}
 ) -> void:
 	var cfg: Dictionary = Balance.TOWERS[combo_type]
 	tower_type = combo_type
@@ -539,6 +568,11 @@ func transform_to_combo(
 		"damage": clampi(int(merged_levels.get("damage", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
 		"range": clampi(int(merged_levels.get("range", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
 		"fire_rate": clampi(int(merged_levels.get("fire_rate", 0)), 0, Balance.TOWER_UPGRADE_MAX_LEVEL),
+	}
+	upgrade_credit = {
+		"damage": 0 if int(levels["damage"]) >= Balance.TOWER_UPGRADE_MAX_LEVEL else maxi(0, int(merged_credits.get("damage", 0))),
+		"range": 0 if int(levels["range"]) >= Balance.TOWER_UPGRADE_MAX_LEVEL else maxi(0, int(merged_credits.get("range", 0))),
+		"fire_rate": 0 if int(levels["fire_rate"]) >= Balance.TOWER_UPGRADE_MAX_LEVEL else maxi(0, int(merged_credits.get("fire_rate", 0))),
 	}
 	apex_tier = 0
 	placed_during_build_phase = false
@@ -708,11 +742,15 @@ func start_upgrade(stat_key: String) -> bool:
 	if not can_start_upgrade(stat_key):
 		return false
 	var lvl: int = int(levels[stat_key])
-	var cost: int = get_upgrade_cost_effective(stat_key)
+	var full_cost: int = get_upgrade_full_cost_effective(stat_key)
+	var credit_now: int = get_upgrade_credit(stat_key)
+	var cost: int = maxi(0, full_cost - credit_now)
 	var build_time: float = Balance.TOWER_UPGRADE_BUILD_TIMES[lvl]
 	if not GameState.spend_money(cost, true):
 		return false
 	total_spent += cost
+	var used_credit: int = mini(credit_now, full_cost)
+	upgrade_credit[stat_key] = 0 if (lvl + 1 >= Balance.TOWER_UPGRADE_MAX_LEVEL) else maxi(0, credit_now - used_credit)
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_upgrade(tower_type, stat_key, lvl + 1, cost)
 	if not GameState.uses_construction_timers():

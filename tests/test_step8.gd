@@ -1062,38 +1062,49 @@ func _test_g_combos_bubble_and_sandbox() -> void:
 	map.clear_all_enemies()
 	map.clear_all_projectiles()
 
-	# 3) Verify Earned Combine Gate (3+ upgrade ranks required outside Sandbox), Drag-to-Combine & Two-Tower Merge
+	# 3) Verify Open Cost-Based Fusion (no 3-rank gate), Higher Fusion Fee (1.40x), Drag-to-Combine & Dollar-Value Upgrade Credit Carryover
+	assert(Balance.COMBINE_MIN_TOTAL_RANKS == 0, "3-rank fusion gate must be removed (COMBINE_MIN_TOTAL_RANKS == 0)")
+	var exp_bl_fee: int = int(round(float(int(Balance.TOWERS["blaster+laser"]["merge_fee"])) * Balance.MERGE_FEE_MULTIPLIER / 5.0)) * 5
+	assert(Balance.get_merge_surcharge("blaster", "laser") == exp_bl_fee and exp_bl_fee == 200, "Blaster+Laser fusion fee must scale by 1.25x ($160 -> $200), got %d" % Balance.get_merge_surcharge("blaster", "laser"))
 	var b1: TowerUnit = map.build_tower_on_pad(4, "blaster") # P5 (380, 157)
 	b1.current_job = null
 	b1.is_built = true
 	var p5_screen: Vector2 = map.position + b1.position * map.scale
-	var blocked_eval: Dictionary = map.evaluate_drop_position(b1.position, "laser")
-	assert(not bool(blocked_eval["valid"]) and str(blocked_eval.get("reason", "")).contains("UPGRADE RANKS"), "Lv0 base tower MUST NOT combine outside Sandbox before 3+ upgrade ranks")
-	b1.levels["damage"] = 2
-	b1.levels["fire_rate"] = 1 # 3 total ranks -> earned combine unlocked!
 	var drop_eval: Dictionary = map.evaluate_drop_position(b1.position, "laser")
-	assert(bool(drop_eval["valid"]) and str(drop_eval.get("mode", "")) == "combine" and str(drop_eval.get("combo_type", "")) == "blaster+laser")
+	assert(bool(drop_eval["valid"]) and str(drop_eval.get("mode", "")) == "combine" and str(drop_eval.get("combo_type", "")) == "blaster+laser", "Lv0 base tower must be fusible immediately when player can afford the fusion fee")
 	var combined1: TowerUnit = hud.drag_and_drop_tower("laser", p5_screen)
-	assert(combined1 == b1 and combined1.tower_type == "blaster+laser", "Dropping shop Laser onto Lv3 Blaster must combine into blaster+laser")
+	assert(combined1 == b1 and combined1.tower_type == "blaster+laser", "Dropping shop Laser onto Lv0 Blaster must combine into blaster+laser")
 	combined1.current_job = null
 	combined1.is_built = true
 	assert(not combined1.can_combine(), "Already combined towers cannot merge a third time")
 
-	# Two-tower merge on map (mortar + annihilator -> mortar+annihilator) requiring 3+ combined ranks & keeping higher upgrade level
+	# Two-tower merge on map (mortar + annihilator -> mortar+annihilator) carrying over upgrade dollars as track levels + pre-paid credit
 	var m_t: TowerUnit = map.build_tower_on_pad(5, "mortar")
 	var a_t: TowerUnit = map.build_tower_on_pad(6, "annihilator")
 	m_t.current_job = null
 	m_t.is_built = true
 	a_t.current_job = null
 	a_t.is_built = true
-	a_t.levels["damage"] = 2 # Only 2 combined ranks -> blocked!
-	assert(map.combine_two_towers(m_t, a_t) == null, "Two-tower combine with only 2 combined ranks MUST be blocked outside Sandbox")
-	m_t.levels["range"] = 1 # Now 2 + 1 = 3 combined ranks!
+	a_t.levels["damage"] = 2
+	m_t.levels["range"] = 1
+	var exp_merge: Dictionary = Balance.compute_merged_upgrade_tracks("mortar", m_t.levels, m_t.upgrade_credit, "annihilator", a_t.levels, a_t.upgrade_credit, "mortar+annihilator")
 	var found_partner_off: TowerUnit = map._find_combinable_partner_at(a_t.position + Vector2(40.0, 0.0), m_t, 46.0)
 	assert(found_partner_off == a_t, "Generous 46px Combine hitbox must find built partner at +40px thumb offset")
 	var merged: TowerUnit = map.combine_two_towers(m_t, a_t)
-	assert(merged == m_t and merged.tower_type == "mortar+annihilator", "Two-tower combine must form mortar+annihilator")
-	assert(int(merged.levels["damage"]) == 2 and int(merged.levels["range"]) == 1, "Merged tower must inherit higher upgrade ranks")
+	assert(merged == m_t and merged.tower_type == "mortar+annihilator", "Two-tower combine must form mortar+annihilator without rank gate")
+	merged.current_job = null
+	merged.is_built = true
+	assert(int(merged.levels["damage"]) == int(exp_merge["levels"]["damage"]) and merged.get_upgrade_credit("damage") == int(exp_merge["credits"]["damage"]), "Merged tower must convert parent upgrade dollars into combo levels + pre-paid credit")
+	assert(int(merged.levels["range"]) == int(exp_merge["levels"]["range"]) and merged.get_upgrade_credit("range") == int(exp_merge["credits"]["range"]), "Merged tower range must carry over dollar credit")
+	var dmg_credit_before: int = merged.get_upgrade_credit("damage")
+	assert(dmg_credit_before > 0, "Mortar Lv0 + Annihilator Lv2 Damage must leave positive pre-paid Damage credit on mortar+annihilator")
+	var full_dmg_cost: int = merged.get_upgrade_full_cost_effective("damage")
+	var disc_dmg_cost: int = merged.get_upgrade_cost_effective("damage")
+	assert(disc_dmg_cost == full_dmg_cost - dmg_credit_before, "Effective upgrade cost must subtract pre-paid fusion credit")
+	var cash_before_upg: int = int(GameState.mission.economy["money"])
+	assert(merged.start_upgrade("damage"), "Upgrading with fusion credit must succeed")
+	assert(cash_before_upg - int(GameState.mission.economy["money"]) == disc_dmg_cost, "Buying discounted upgrade must charge only the remaining balance")
+	assert(merged.get_upgrade_credit("damage") == 0, "Pre-paid credit must clear after being spent on that tier")
 
 	# 4) Verify Sandbox Mode on any level (e.g. Level 4): infinite money, instant build, Wave 1..45 launch, individual enemy spawns, no game-over on leaks
 	hud._select_level(4)
@@ -1139,7 +1150,17 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	assert(mac_lv1 == 255, "$640 MAC Cannon Lv1 Damage must scale to $255, got %d" % mac_lv1)
 	assert(mac_lv1 > blaster_lv1 * 3, "Endgame combo upgrade cost must scale significantly above $90 Blaster")
 	var transfer_fee: int = Balance.get_merge_upgrade_transfer_fee("blaster", {"damage": 3, "range": 0, "fire_rate": 0}, "annihilator", {}, "blaster+annihilator")
-	assert(transfer_fee > 0, "Transferring cheap Blaster Lv3 upgrades onto expensive hybrid must charge a positive transfer fee, got %d" % transfer_fee)
+	assert(transfer_fee == 0, "Upgrade transfer fee must be $0 now that upgrade dollars convert into proportional track credit, got %d" % transfer_fee)
+	var br_t1_cost: int = Balance.get_tower_upgrade_cost("damage", 0, "blaster+railgun")
+	var br_t2_cost: int = Balance.get_tower_upgrade_cost("damage", 1, "blaster+railgun")
+	var blaster2_val: int = Balance.get_stat_upgrade_investment_value("blaster", "damage", 2)
+	var partial_only: Dictionary = Balance.compute_merged_upgrade_tracks("blaster", {"damage": 2}, {}, "railgun", {}, {}, "blaster+railgun")
+	assert(blaster2_val < br_t1_cost, "Blaster Lv2 Damage ($%d) must be less than blaster+railgun T1 ($%d)" % [blaster2_val, br_t1_cost])
+	assert(int(partial_only["levels"]["damage"]) == 0 and int(partial_only["credits"]["damage"]) == blaster2_val, "Blaster Lv2 + Railgun Lv0 must become Lv0 + $%d credit toward T1" % blaster2_val)
+	var blaster3_val: int = Balance.get_stat_upgrade_investment_value("blaster", "damage", 3)
+	var one_and_change: Dictionary = Balance.compute_merged_upgrade_tracks("blaster", {"damage": 3}, {}, "railgun", {}, {}, "blaster+railgun")
+	assert(blaster3_val > br_t1_cost and blaster3_val < br_t1_cost + br_t2_cost, "Blaster Lv3 Damage ($%d) must cover T1 ($%d) plus partial T2 ($%d)" % [blaster3_val, br_t1_cost, br_t2_cost])
+	assert(int(one_and_change["levels"]["damage"]) == 1 and int(one_and_change["credits"]["damage"]) == blaster3_val - br_t1_cost, "Blaster Lv3 + Railgun Lv0 ($%d) must auto-unlock T1 ($%d) and carry $%d credit into T2" % [blaster3_val, br_t1_cost, blaster3_val - br_t1_cost])
 
 	# 2) Wave 16+ Colossus Siege Boss & monotonic post-W10 threat curve
 	assert(Balance.ENEMIES.has("colossus"), "Wave 16+ Colossus enemy must exist in Balance.ENEMIES")

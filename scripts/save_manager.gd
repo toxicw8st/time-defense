@@ -82,6 +82,11 @@ static func capture_live_snapshot(map_ref: GameMap, time_powers_ref: TimePowersM
 					"range": int(t.levels.get("range", 0)),
 					"fire_rate": int(t.levels.get("fire_rate", 0)),
 				},
+				"upgrade_credit": {
+					"damage": t.get_upgrade_credit("damage"),
+					"range": t.get_upgrade_credit("range"),
+					"fire_rate": t.get_upgrade_credit("fire_rate"),
+				},
 				"apex_tier": int(t.apex_tier),
 				"placed_wave": int(t.placed_wave),
 				"total_damage_dealt": float(t.total_damage_dealt),

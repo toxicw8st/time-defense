@@ -788,7 +788,7 @@ func _build_start_menu() -> void:
 	rules_lbl.add_theme_font_size_override("font_size", 11)
 	rules_lbl.add_theme_color_override("font_color", Color(0.68, 0.84, 0.96))
 	rules_lbl.text = "\n".join([
-		"• 7 BASE TOWERS & 28 FUSIONS: Drag towers into glowing planet defense decks, link Command Relays for Aura buffs, and fuse 3+ rank towers up to Apex Tier-5!",
+		"• 7 BASE TOWERS & 28 FUSIONS: Drag towers onto defense decks, link Command Relays for Aura buffs, and fuse any two towers up to Apex Tier-5 (upgrade cash carries over)!",
 		"• PAID TIME ABILITIES: Cast Time Freeze ($75), Overclock ($60), and Temporal Rewind ($100) cleanly with zero penalties — upgrade them T1-T5 inside the Citadel!",
 		"• CAMPAIGN STARS & ENDLESS: Clear Wave 40 for 1-3 Campaign Stars (20/20 Lives or Hard+ = 3 Stars), awaken the 3-Stage Chrono-Citadel, and push Endless Freeplay!",
 	])
@@ -1414,7 +1414,7 @@ func _build_combine_and_sandbox_ui() -> void:
 	r_vbox.add_child(r_top)
 
 	var r_title := Label.new()
-	r_title.text = "TOWER COMBINATIONS (Fuse 2 Towers with 3+ Total Ranks)"
+	r_title.text = "TOWER COMBINATIONS (Fuse Any 2 Base Towers — Upgrade Cash Carries Over)"
 	r_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r_title.add_theme_font_size_override("font_size", 13)
@@ -5550,7 +5550,7 @@ func _refresh_selection_panel() -> void:
 					combine_button.text = ("Fuse ($%d+)" % min_cost) if compact_2col else ("Fuse (from $%d)..." % min_cost)
 					combine_button.modulate = Color(0.55, 1.0, 0.72)
 					combine_button.disabled = not _selected_tower.can_combine()
-					_set_button_description(combine_button, "Ready to fuse! Cheapest: %s ($%d). Tap to pick your partner tower." % [str(best_q["combo_name"]), min_cost])
+					_set_button_description(combine_button, "Ready to fuse! Cheapest: %s ($%d). Prior upgrade dollars carry over as track credit." % [str(best_q["combo_name"]), min_cost])
 				else:
 					if not best_q.is_empty() and bool(best_q.get("meets_ranks", false)):
 						var min_cost_hidden: int = int(best_q["total_cost"])
@@ -5887,6 +5887,8 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 		_set_button_description(btn, "%s MAX (%d/%d): %s." % [title, Balance.TOWER_UPGRADE_MAX_LEVEL, Balance.TOWER_UPGRADE_MAX_LEVEL, desc_detail])
 		return
 	var cost: int = tower.get_upgrade_cost_effective(key)
+	var credit: int = tower.get_upgrade_credit(key)
+	var full_cost: int = tower.get_upgrade_full_cost_effective(key)
 	var btime: int = int(Balance.TOWER_UPGRADE_BUILD_TIMES[lvl])
 	var can_buy: bool = tower.can_start_upgrade(key)
 	var cloak_suffix: String = ""
@@ -5908,21 +5910,30 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 			is_cloak_unlock_step = true
 		elif lvl == 0:
 			cloak_suffix = " • Cloak Lv 2"
-	btn.text = "%s %s ($%d)%s" % [title, pips, cost, cloak_suffix]
+	var price_tag: String = "$%d" % cost
+	if credit > 0:
+		if cost <= 0:
+			price_tag = "FREE" if compact_lbl else "FREE • $%d cr" % credit
+		else:
+			price_tag = ("$%d -$%d" % [cost, credit]) if compact_lbl else ("$%d • -$%d cr" % [cost, credit])
+	btn.text = "%s %s (%s)%s" % [title, pips, price_tag, cloak_suffix]
 	btn.disabled = not can_buy
+	var credit_note: String = (" ($%d fusion credit applied; base $%d)" % [credit, full_cost]) if credit > 0 else ""
 	if GameState.uses_construction_timers():
-		_set_button_description(btn, "Lvl %d/%d ($%d, %ds): %s. No fire while building." % [
+		_set_button_description(btn, "Lvl %d/%d ($%d, %ds%s): %s. No fire while building." % [
 			lvl + 1,
 			Balance.TOWER_UPGRADE_MAX_LEVEL,
 			cost,
 			btime,
+			credit_note,
 			desc_detail,
 		])
 	else:
-		_set_button_description(btn, "Lvl %d/%d ($%d): %s." % [
+		_set_button_description(btn, "Lvl %d/%d ($%d%s): %s." % [
 			lvl + 1,
 			Balance.TOWER_UPGRADE_MAX_LEVEL,
 			cost,
+			credit_note,
 			desc_detail,
 		])
 	if money < cost:
@@ -5931,6 +5942,8 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 		btn.modulate = Color(0.8, 0.8, 0.85)
 	elif is_cloak_unlock_step:
 		btn.modulate = Color(0.62, 1.0, 0.96)
+	elif credit > 0:
+		btn.modulate = Color(0.84, 1.0, 0.76)
 	else:
 		btn.modulate = Color.WHITE
 
@@ -6234,7 +6247,7 @@ func _refresh_combine_partner_list() -> void:
 			UIIcons.apply_right_button_theme(p_btn, Color(0.98, 0.42, 0.38), false)
 			p_btn.modulate = Color(1.0, 0.78, 0.75)
 		else:
-			p_btn.text = "%d/3 RANKS  ->  %s [%s] ($%d)" % [int(q["combined_ranks"]), combo_name, syn_tag, total_c]
+			p_btn.text = "%d/%d RANKS  ->  %s [%s] ($%d)" % [int(q["combined_ranks"]), Balance.COMBINE_MIN_TOTAL_RANKS, combo_name, syn_tag, total_c]
 			UIIcons.apply_right_button_theme(p_btn, Color(0.96, 0.76, 0.30), false)
 			p_btn.modulate = Color(1.0, 0.90, 0.66)
 		p_btn.pressed.connect(func() -> void:
@@ -6260,9 +6273,9 @@ func _on_combine_button_pressed() -> void:
 	if partner_count == 0:
 		var best_q: Dictionary = map_ref.get_best_combine_quote_for(_selected_tower)
 		var best_sum: int = int(best_q.get("combined_ranks", _selected_tower.get_total_upgrade_ranks()))
-		if not GameState.is_sandbox_mode and best_sum < Balance.COMBINE_MIN_TOTAL_RANKS:
-			map_ref.spawn_floater(_selected_tower.position + Vector2(-62.0, -32.0), "NEED 3+ COMBINED RANKS (%d/3)!" % best_sum, Color(1.0, 0.72, 0.32))
-			GameState.event_logged.emit("Upgrade base towers to 3+ combined ranks (%d/3) before fusing!" % best_sum)
+		if not GameState.is_sandbox_mode and Balance.COMBINE_MIN_TOTAL_RANKS > 0 and best_sum < Balance.COMBINE_MIN_TOTAL_RANKS:
+			map_ref.spawn_floater(_selected_tower.position + Vector2(-62.0, -32.0), "NEED %d+ COMBINED RANKS (%d/%d)!" % [Balance.COMBINE_MIN_TOTAL_RANKS, best_sum, Balance.COMBINE_MIN_TOTAL_RANKS], Color(1.0, 0.72, 0.32))
+			GameState.event_logged.emit("Upgrade base towers to %d+ combined ranks (%d/%d) before fusing!" % [Balance.COMBINE_MIN_TOTAL_RANKS, best_sum, Balance.COMBINE_MIN_TOTAL_RANKS])
 		else:
 			map_ref.spawn_floater(_selected_tower.position + Vector2(-66.0, -32.0), "BUILD ANOTHER BASE TOWER OR DRAG SHOP!", Color(1.0, 0.84, 0.42))
 			GameState.event_logged.emit("Drag any shop tower onto this tower OR build another base tower to combine!")
@@ -7162,7 +7175,7 @@ func _populate_how_time_works() -> void:
 		"1. TIME FREEZE ($75): Freezes every alien while your towers keep firing. Upgrades expose Cloaked aliens, add Brittle damage, and shatter weak enemies.",
 		"2. OVERCLOCK ($60): Speeds up tower fire and construction. Higher tiers add bonus damage and finish active builds right away.",
 		"3. TEMPORAL REWIND ($100): Yanks every active alien backward along the track. Upgrades strip shields and regen, deal Paradox damage, and stun.",
-		"4. COMMAND RELAYS & COMBINATIONS: Place Command Relays ($220) to boost nearby towers and share Cloak detection, or fuse any two towers with 3+ combined ranks.",
+		"4. COMMAND RELAYS & COMBINATIONS: Place Command Relays ($220) to boost nearby towers and share Cloak detection, or fuse any two base towers anytime — money already spent on upgrades carries straight into the combo's upgrade tracks.",
 		"5. DAMAGE & DEFENSE MATCHUPS: Tap any damage or defense icon to see what beats Standard, Armored, Reflective, Mutated, and Cloaked aliens.",
 		"6. CHRONO-CITADEL & ENDLESS: Click your Citadel to upgrade Time Abilities and awaken Stage 1-3 Citadel weapons. Clear Wave 40 to unlock Endless Freeplay.",
 	])
@@ -7272,7 +7285,7 @@ func _check_teaching_prompt() -> void:
 	elif w == 2 and st == WaveManager.State.BUILD:
 		beat_id = "w2_build"
 		title_txt = "EARL (3/8) - UPGRADE, FUSE & APEX!"
-		body_txt = "Nice! Upgrade two towers until they share 3+ total ranks, then tap FUSE to bolt them into one of 28 wild combos. Keep upgrading to unlock Tier-4 Perks and Tier-5 Apex Overdrive!"
+		body_txt = "Nice! You can fuse any two base towers once you have the fusion cash — every dollar you already put into their upgrades carries straight into the combo's tracks. Keep upgrading to unlock Tier-4 Perks and Tier-5 Apex Overdrive!"
 		mood = "excited"
 	elif w == 2 and st == WaveManager.State.SPAWNING:
 		beat_id = "w2_combat"

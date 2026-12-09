@@ -12,12 +12,12 @@ Resumable multi-part tracker for the BTD-inspired tower ability overhaul, Chrono
 - [x] Implement pooled expanding Time Wave sphere VFX + hit sweep in `scripts/projectile.gd` & `scripts/tower.gd`, plus clear HUD readout & `"360"` tower badge in `scripts/hud.gd` & `scripts/map.gd`.
 - [x] Visually verified radial Time Wave sphere in-game (`qa_time_wave_sphere.png`), passed `test_step8`, and committed Part 1.
 
-## Part 2 — Remove 3-Rank Fusion Gate, Higher Fusion Cost & Dollar-Value Upgrade Credit Carryover [PENDING]
-- [ ] Remove the 3-upgrade rank requirement (`COMBINE_MIN_TOTAL_RANKS = 0`) so players can fuse anytime they can afford the higher fusion surcharge.
-- [ ] Raise fusion surcharge (`MERGE_SURCHARGE_RATIO` / combo costs) so fusions feel weighty and earned without being cheap.
-- [ ] Track exact dollars spent per upgrade track (`upgrade_spent_by_stat` + partial pre-paid credit `upgrade_credit_by_stat`) on `TowerUnit` (persisted in saves too!).
-- [ ] On fusion (`combine_two_towers` & `combine_tower_with_shop`), pool the exact upgrade dollars spent in both parents into each track of the fused tower: auto-unlock any full tiers covered and apply leftover cash as a visible discount/progress bar toward the next tier (e.g., `$80 left (pre-paid $200)` — zero wasted money, zero cheap-tower exploit).
-- [ ] Update HUD fuse quotes, combine partner badges, and `test_step8` + `test_saves` assertions, verify, and commit.
+## Part 2 — Remove 3-Rank Fusion Gate, Higher Fusion Cost & Dollar-Value Upgrade Credit Carryover [DONE]
+- [x] Removed the 3-upgrade rank requirement (`COMBINE_MIN_TOTAL_RANKS = 0`) so players can fuse anytime they can afford the fusion fee.
+- [x] Raised fusion surcharge (`MERGE_FEE_MULTIPLIER = 1.25`, +25% across all 28 combos, e.g. Blaster+Laser `$160 -> $200`, Railgun+Annihilator `$450 -> $565`) alongside removing the old 65%-off upgrade rank-copy subsidy (`get_merge_upgrade_transfer_fee` -> `$0`).
+- [x] Added per-track pre-paid `upgrade_credit` on `TowerUnit` (persisted in `save_manager.gd` snapshots & verified by `test_saves.tscn`).
+- [x] On fusion (`combine_two_towers` & `combine_tower_with_shop`), pooled exact dollars spent on both parents' upgrade tracks via `Balance.compute_merged_upgrade_tracks(...)` to auto-unlock full combo tiers and store remaining cash as pre-paid credit toward the next tier (`($310 • -$75 cr)` in HUD).
+- [x] Updated HUD copy, verified all 12 CI suites (`ALL12_FAILED=0`), full 40-wave + Endless `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`, W10 20/20, W16 10/20, W20 2/20, W30 5/20, W40 5/20, 95–148 FPS), visually verified `qa_fusion_credit.png`, and committed Part 2.
 
 ## Part 3 — Bloons-Inspired Named Ability Upgrades for All 7 Base Towers [PENDING]
 - [ ] Replace generic `Damage / Range / Fire Rate` stat-sticks with 3 tower-specific named ability tracks per base tower where every tier adds a tangible mechanic (e.g., Hollow-Point / Twin-Link / Shredder / Ricochet / Shrapnel Frags / Recursive Cluster / Napalm Paste / Focused Lens / Split Prism / Perma-Lag / Brittle Time / Deep Stasis / Maim Shot / Shockwave Impact / Radar Scanner / Discount Depot / Salvage Bonus).

@@ -89,8 +89,9 @@ const TARGETING_SHORT_TAGS: Dictionary = {
 # --- Towers ($ costs, 7 Base Towers + 28 Combined Towers = 35 Total) ---
 const BASE_TOWER_KEYS: Array[String] = ["blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay"]
 const MERGE_SURCHARGE_RATIO: float = 0.35
+const MERGE_FEE_MULTIPLIER: float = 1.25 # Raised fusion surcharge (+25%) alongside honest 1:1 upgrade dollar carryover (no 3-rank gate)
 const MERGE_BUILD_TIME_RATIO: float = 0.65
-const COMBINE_MIN_TOTAL_RANKS: int = 3 # BTD5-style earned merge: requires 3+ total upgrade ranks across base towers (Sandbox exempt)
+const COMBINE_MIN_TOTAL_RANKS: int = 0 # No rank gate: fuse whenever you can afford the fusion fee; prior upgrade dollars carry over as credit
 
 const TOWERS: Dictionary = {
 	"blaster": {
@@ -2478,33 +2479,87 @@ static func get_tower_upgrade_cost(stat_key: String, current_level: int, tower_t
 	return int(round(scaled / 5.0)) * 5
 
 
-static func get_upgrade_investment_value(tower_type: String, lvls: Dictionary) -> int:
-	var total: int = 0
-	for k in ["damage", "range", "fire_rate"]:
-		var lv: int = clampi(int(lvls.get(k, 0)), 0, TOWER_UPGRADE_MAX_LEVEL)
-		for i in range(lv):
-			total += get_tower_upgrade_cost(k, i, tower_type)
+static func get_stat_upgrade_investment_value(
+	tower_type: String,
+	stat_key: String,
+	lvl: int,
+	extra_credit: int = 0
+) -> int:
+	var clamped_lvl: int = clampi(lvl, 0, TOWER_UPGRADE_MAX_LEVEL)
+	var total: int = maxi(0, extra_credit)
+	for i in range(clamped_lvl):
+		total += get_tower_upgrade_cost(stat_key, i, tower_type)
 	return total
 
 
-const MERGE_UPGRADE_SYNC_RATIO: float = 0.35
+static func get_upgrade_investment_value(tower_type: String, lvls: Dictionary, credits: Dictionary = {}) -> int:
+	var total: int = 0
+	for k in ["damage", "range", "fire_rate"]:
+		total += get_stat_upgrade_investment_value(
+			tower_type,
+			k,
+			int(lvls.get(k, 0)),
+			int(credits.get(k, 0))
+		)
+	return total
 
-static func get_merge_upgrade_transfer_fee(
+
+static func convert_upgrade_dollars_to_track(
+	combo_type: String,
+	stat_key: String,
+	dollar_budget: int
+) -> Dictionary:
+	var remaining: int = maxi(0, dollar_budget)
+	var unlocked: int = 0
+	while unlocked < TOWER_UPGRADE_MAX_LEVEL:
+		var step_cost: int = get_tower_upgrade_cost(stat_key, unlocked, combo_type)
+		if step_cost <= 0 or remaining < step_cost:
+			break
+		remaining -= step_cost
+		unlocked += 1
+	if unlocked >= TOWER_UPGRADE_MAX_LEVEL:
+		remaining = 0
+	return {"level": unlocked, "credit": remaining}
+
+
+static func compute_merged_upgrade_tracks(
 	type_a: String,
 	levels_a: Dictionary,
+	credit_a: Dictionary,
 	type_b: String,
 	levels_b: Dictionary,
+	credit_b: Dictionary,
 	combo_type: String
-) -> int:
-	var merged := {
-		"damage": maxi(int(levels_a.get("damage", 0)), int(levels_b.get("damage", 0))),
-		"range": maxi(int(levels_a.get("range", 0)), int(levels_b.get("range", 0))),
-		"fire_rate": maxi(int(levels_a.get("fire_rate", 0)), int(levels_b.get("fire_rate", 0))),
+) -> Dictionary:
+	var out_levels: Dictionary = {"damage": 0, "range": 0, "fire_rate": 0}
+	var out_credits: Dictionary = {"damage": 0, "range": 0, "fire_rate": 0}
+	var total_dollars: int = 0
+	for k in ["damage", "range", "fire_rate"]:
+		var budget: int = get_stat_upgrade_investment_value(type_a, k, int(levels_a.get(k, 0)), int(credit_a.get(k, 0)))
+		budget += get_stat_upgrade_investment_value(type_b, k, int(levels_b.get(k, 0)), int(credit_b.get(k, 0)))
+		total_dollars += budget
+		var conv: Dictionary = convert_upgrade_dollars_to_track(combo_type, k, budget)
+		out_levels[k] = int(conv["level"])
+		out_credits[k] = int(conv["credit"])
+	return {
+		"levels": out_levels,
+		"credits": out_credits,
+		"total_dollar_credit": total_dollars,
 	}
-	var target_val: int = get_upgrade_investment_value(combo_type, merged)
-	var paid_val: int = get_upgrade_investment_value(type_a, levels_a) + get_upgrade_investment_value(type_b, levels_b)
-	var diff: float = maxf(0.0, float(target_val - paid_val)) * MERGE_UPGRADE_SYNC_RATIO
-	return maxi(0, int(round(diff / 5.0)) * 5)
+
+
+const MERGE_UPGRADE_SYNC_RATIO: float = 0.0
+
+static func get_merge_upgrade_transfer_fee(
+	_type_a: String,
+	_levels_a: Dictionary,
+	_type_b: String,
+	_levels_b: Dictionary,
+	_combo_type: String
+) -> int:
+	# Dollars spent on parent upgrades now carry over 1:1 into the fused tower's upgrade tracks,
+	# so there is no separate upgrade-sync tax.
+	return 0
 
 
 static func get_damage_multiplier(damage_type: String, armour_tags: Array) -> float:
@@ -2537,8 +2592,9 @@ static func get_combo_key(type_a: String, type_b: String) -> String:
 static func get_merge_surcharge(type_a: String, type_b: String) -> int:
 	var ck: String = get_combo_key(type_a, type_b)
 	if ck != "" and TOWERS[ck].has("merge_fee"):
-		return int(TOWERS[ck]["merge_fee"])
-	var raw: float = float(int(TOWERS[type_a]["cost"]) + int(TOWERS[type_b]["cost"])) * MERGE_SURCHARGE_RATIO
+		var scaled_fee: float = float(int(TOWERS[ck]["merge_fee"])) * MERGE_FEE_MULTIPLIER
+		return int(round(scaled_fee / 5.0)) * 5
+	var raw: float = float(int(TOWERS[type_a]["cost"]) + int(TOWERS[type_b]["cost"])) * MERGE_SURCHARGE_RATIO * MERGE_FEE_MULTIPLIER
 	return int(round(raw / 5.0)) * 5
 
 
