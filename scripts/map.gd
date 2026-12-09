@@ -63,7 +63,7 @@ const PAD_SIZE: float = 36.0
 const PAD_TOUCH_RADIUS: float = 34.0
 const PAD_DRAG_SNAP_RADIUS: float = 56.0
 const ZONE_SNAP_MARGIN: float = 20.0
-const MIN_TOWER_SPACING: float = 33.0
+const MIN_TOWER_SPACING: float = 30.0
 const MIN_PATH_CLEARANCE: float = 36.5
 
 @onready var map_click_area: Control = $MapClickArea
@@ -515,46 +515,59 @@ func evaluate_drop_position(local_pos: Vector2, incoming_tower_type: String = ""
 					"reason": rsn,
 				}
 
-	var z_idx: int = find_zone_for_point(local_pos, ZONE_SNAP_MARGIN)
-	if z_idx < 0:
+	# Freeform placement: anywhere on the asteroid surface outside the track, Refinery, Rift, Citadel, and other towers!
+	var candidate_pos: Vector2 = local_pos
+	if candidate_pos.x < 24.0 or candidate_pos.x > MAP_WIDTH - 24.0 or candidate_pos.y < 24.0 or candidate_pos.y > MAP_HEIGHT - 24.0:
 		return {
 			"valid": false,
 			"mode": "build",
-			"pos": local_pos,
+			"pos": Vector2(clampf(candidate_pos.x, 24.0, MAP_WIDTH - 24.0), clampf(candidate_pos.y, 24.0, MAP_HEIGHT - 24.0)),
 			"zone_idx": -1,
 			"pad_idx": -1,
-			"zone_label": "",
+			"zone_label": "OPEN DECK",
 			"merge_target": null,
 			"combo_type": "",
-			"reason": "DROP IN A TOWER ZONE",
+			"reason": "OUT OF BOUNDS",
 		}
-	var z_label: String = str(active_placement_zones[z_idx]["label"])
-	var candidate_pos: Vector2 = clamp_point_to_zone(local_pos, z_idx)
-	var snap_pad: int = -1
-	var best_pad_d2: float = 14.0 * 14.0
-	for i in range(active_pad_positions.size()):
-		if pad_occupancy[i] != null:
-			continue
-		var d2: float = candidate_pos.distance_squared_to(active_pad_positions[i])
-		if d2 <= best_pad_d2:
-			best_pad_d2 = d2
-			snap_pad = i
-	if snap_pad >= 0:
-		candidate_pos = active_pad_positions[snap_pad]
 
-	for t in get_all_towers():
-		if candidate_pos.distance_to(t.position) < MIN_TOWER_SPACING:
-			return {
-				"valid": false,
-				"mode": "build",
-				"pos": candidate_pos,
-				"zone_idx": z_idx,
-				"pad_idx": -1,
-				"zone_label": z_label,
-				"merge_target": null,
-				"combo_type": "",
-				"reason": "TOO CLOSE TO TOWER",
-			}
+	if REFINERY_ANNEX_RECT.grow(14.0).has_point(candidate_pos):
+		return {
+			"valid": false,
+			"mode": "build",
+			"pos": candidate_pos,
+			"zone_idx": -1,
+			"pad_idx": -1,
+			"zone_label": "OPEN DECK",
+			"merge_target": null,
+			"combo_type": "",
+			"reason": "BLOCKED BY REFINERY",
+		}
+
+	if candidate_pos.distance_to(active_enemy_base_pos) < 46.0:
+		return {
+			"valid": false,
+			"mode": "build",
+			"pos": candidate_pos,
+			"zone_idx": -1,
+			"pad_idx": -1,
+			"zone_label": "OPEN DECK",
+			"merge_target": null,
+			"combo_type": "",
+			"reason": "TOO CLOSE TO RIFT",
+		}
+
+	if candidate_pos.distance_to(active_player_base_pos) < 52.0:
+		return {
+			"valid": false,
+			"mode": "build",
+			"pos": candidate_pos,
+			"zone_idx": -1,
+			"pad_idx": -1,
+			"zone_label": "OPEN DECK",
+			"merge_target": null,
+			"combo_type": "",
+			"reason": "TOO CLOSE TO CITADEL",
+		}
 
 	if enemy_path != null and enemy_path.curve != null and enemy_path.curve.point_count >= 2:
 		var on_path: Vector2 = enemy_path.curve.get_closest_point(candidate_pos)
@@ -563,24 +576,48 @@ func evaluate_drop_position(local_pos: Vector2, incoming_tower_type: String = ""
 				"valid": false,
 				"mode": "build",
 				"pos": candidate_pos,
-				"zone_idx": z_idx,
+				"zone_idx": -1,
 				"pad_idx": -1,
-				"zone_label": z_label,
+				"zone_label": "OPEN DECK",
 				"merge_target": null,
 				"combo_type": "",
-				"reason": "TOO CLOSE TO PATH",
+				"reason": "CANNOT PLACE ON TRACK",
 			}
+
+	for t in get_all_towers():
+		if candidate_pos.distance_to(t.position) < MIN_TOWER_SPACING:
+			return {
+				"valid": false,
+				"mode": "build",
+				"pos": candidate_pos,
+				"zone_idx": -1,
+				"pad_idx": -1,
+				"zone_label": "OPEN DECK",
+				"merge_target": null,
+				"combo_type": "",
+				"reason": "TOO CLOSE TO TOWER",
+			}
+
+	var snap_pad: int = -1
+	var best_pad_d2: float = 10.0 * 10.0
+	for i in range(active_pad_positions.size()):
+		if pad_occupancy[i] != null:
+			continue
+		var d2: float = candidate_pos.distance_squared_to(active_pad_positions[i])
+		if d2 <= best_pad_d2:
+			best_pad_d2 = d2
+			snap_pad = i
 
 	return {
 		"valid": true,
 		"mode": "build",
 		"pos": candidate_pos,
-		"zone_idx": z_idx,
+		"zone_idx": 0,
 		"pad_idx": snap_pad,
-		"zone_label": z_label,
+		"zone_label": "OPEN DECK",
 		"merge_target": null,
 		"combo_type": "",
-		"reason": "DROP -> %s" % z_label,
+		"reason": "READY TO PLACE",
 	}
 
 
@@ -656,6 +693,10 @@ func cancel_drag_placement() -> void:
 
 
 func has_staged_placement() -> bool:
+	return staged_tower_type != ""
+
+
+func is_staged_placement_valid() -> bool:
 	return staged_tower_type != "" and staged_valid
 
 
@@ -682,7 +723,6 @@ func get_staged_placement_cost() -> int:
 func stage_drag_placement(tower_type: String, global_screen_pos: Vector2) -> bool:
 	var eff_scale: Vector2 = Vector2(maxf(0.01, scale.x), maxf(0.01, scale.y))
 	var local_pos: Vector2 = (global_screen_pos - position) / eff_scale
-	var eval: Dictionary = evaluate_drop_position(local_pos, tower_type)
 	drag_tower_type = ""
 	drag_snap_pad_index = -1
 	drag_zone_index = -1
@@ -690,28 +730,25 @@ func stage_drag_placement(tower_type: String, global_screen_pos: Vector2) -> boo
 	drag_merge_target = null
 	drag_merge_combo_type = ""
 	hovered_pad_index = -1
-	if bool(eval["valid"]):
-		staged_tower_type = tower_type
-		staged_drop_pos = eval["pos"]
-		staged_zone_index = int(eval["zone_idx"])
-		staged_snap_pad_index = int(eval["pad_idx"])
-		staged_merge_target = eval.get("merge_target", null)
-		staged_merge_combo_type = str(eval.get("combo_type", ""))
-		staged_merge_cost = int(eval.get("merge_cost", 0))
-		staged_valid = true
-		staged_status_reason = str(eval["reason"])
-		pending_build_type = ""
-		staged_placement_changed.emit(true)
-		queue_redraw()
-		return true
-	if str(eval.get("mode", "")) == "combine":
-		var fail_t: TowerUnit = eval.get("merge_target", null)
-		var fail_pos: Vector2 = fail_t.position if fail_t != null else local_pos
-		var rsn_txt: String = str(eval.get("reason", "CANNOT COMBINE"))
-		spawn_floater(fail_pos + Vector2(-62.0, -32.0), rsn_txt + "!", Color(1.0, 0.45, 0.38))
-		GameState.event_logged.emit(rsn_txt)
-	cancel_staged_placement()
-	return false
+	# Dropped well outside the battlefield (e.g. back onto shop panel) cancels staging cleanly.
+	if local_pos.x < -36.0 or local_pos.x > MAP_WIDTH + 36.0 or local_pos.y < -36.0 or local_pos.y > MAP_HEIGHT + 36.0:
+		cancel_staged_placement()
+		return false
+	var clamped_local := Vector2(clampf(local_pos.x, 24.0, MAP_WIDTH - 24.0), clampf(local_pos.y, 24.0, MAP_HEIGHT - 24.0))
+	var eval: Dictionary = evaluate_drop_position(clamped_local, tower_type)
+	staged_tower_type = tower_type
+	staged_drop_pos = eval["pos"]
+	staged_zone_index = int(eval["zone_idx"])
+	staged_snap_pad_index = int(eval["pad_idx"])
+	staged_merge_target = eval.get("merge_target", null)
+	staged_merge_combo_type = str(eval.get("combo_type", ""))
+	staged_merge_cost = int(eval.get("merge_cost", 0))
+	staged_valid = bool(eval["valid"])
+	staged_status_reason = str(eval["reason"])
+	pending_build_type = ""
+	staged_placement_changed.emit(true)
+	queue_redraw()
+	return true
 
 
 func update_staged_placement(global_screen_pos: Vector2) -> bool:
@@ -726,7 +763,8 @@ func finish_staged_reposition(global_screen_pos: Vector2) -> bool:
 		return false
 	var eff_scale: Vector2 = Vector2(maxf(0.01, scale.x), maxf(0.01, scale.y))
 	var local_pos: Vector2 = (global_screen_pos - position) / eff_scale
-	var eval: Dictionary = evaluate_drop_position(local_pos, staged_tower_type)
+	var clamped_local := Vector2(clampf(local_pos.x, 24.0, MAP_WIDTH - 24.0), clampf(local_pos.y, 24.0, MAP_HEIGHT - 24.0))
+	var eval: Dictionary = evaluate_drop_position(clamped_local, staged_tower_type)
 	drag_tower_type = ""
 	drag_snap_pad_index = -1
 	drag_zone_index = -1
@@ -734,27 +772,21 @@ func finish_staged_reposition(global_screen_pos: Vector2) -> bool:
 	drag_merge_target = null
 	drag_merge_combo_type = ""
 	hovered_pad_index = -1
-	if bool(eval["valid"]):
-		staged_drop_pos = eval["pos"]
-		staged_zone_index = int(eval["zone_idx"])
-		staged_snap_pad_index = int(eval["pad_idx"])
-		staged_merge_target = eval.get("merge_target", null)
-		staged_merge_combo_type = str(eval.get("combo_type", ""))
-		staged_merge_cost = int(eval.get("merge_cost", 0))
-		staged_valid = true
-		staged_status_reason = str(eval["reason"])
-		staged_placement_changed.emit(true)
-		queue_redraw()
-		return true
-	# Keep previously valid staged ghost safely parked if finger slipped off a zone!
-	spawn_floater(staged_drop_pos + Vector2(-56.0, -32.0), "Invalid spot — kept previous spot", Color(1.0, 0.80, 0.40))
+	staged_drop_pos = eval["pos"]
+	staged_zone_index = int(eval["zone_idx"])
+	staged_snap_pad_index = int(eval["pad_idx"])
+	staged_merge_target = eval.get("merge_target", null)
+	staged_merge_combo_type = str(eval.get("combo_type", ""))
+	staged_merge_cost = int(eval.get("merge_cost", 0))
+	staged_valid = bool(eval["valid"])
+	staged_status_reason = str(eval["reason"])
 	staged_placement_changed.emit(true)
 	queue_redraw()
-	return false
+	return staged_valid
 
 
 func confirm_staged_placement() -> TowerUnit:
-	if not has_staged_placement():
+	if not is_staged_placement_valid():
 		return null
 	var t_type: String = staged_tower_type
 	var pos: Vector2 = staged_drop_pos
@@ -1334,23 +1366,22 @@ func _on_map_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if not in_map:
 			return
-		# -1) While a placement ghost is staged, tapping any valid zone spot smoothly moves the ghost there!
+		# -1) While a placement ghost is staged, tapping anywhere on the map moves the ghost there (even red/invalid spots stay staged!).
 		if has_staged_placement():
-			var eval_mv: Dictionary = evaluate_drop_position(local_pos, staged_tower_type)
-			if bool(eval_mv["valid"]):
-				staged_drop_pos = eval_mv["pos"]
-				staged_zone_index = int(eval_mv["zone_idx"])
-				staged_snap_pad_index = int(eval_mv["pad_idx"])
-				staged_merge_target = eval_mv.get("merge_target", null)
-				staged_merge_combo_type = str(eval_mv.get("combo_type", ""))
-				staged_merge_cost = int(eval_mv.get("merge_cost", 0))
-				staged_status_reason = str(eval_mv["reason"])
-				staged_placement_changed.emit(true)
-				queue_redraw()
-				map_click_area.accept_event()
-				return
-			# Tapping outside valid zones cancels staged ghost only if user clicks an existing tower/citadel below
-			cancel_staged_placement()
+			var clamped_tap := Vector2(clampf(local_pos.x, 24.0, MAP_WIDTH - 24.0), clampf(local_pos.y, 24.0, MAP_HEIGHT - 24.0))
+			var eval_mv: Dictionary = evaluate_drop_position(clamped_tap, staged_tower_type)
+			staged_drop_pos = eval_mv["pos"]
+			staged_zone_index = int(eval_mv["zone_idx"])
+			staged_snap_pad_index = int(eval_mv["pad_idx"])
+			staged_merge_target = eval_mv.get("merge_target", null)
+			staged_merge_combo_type = str(eval_mv.get("combo_type", ""))
+			staged_merge_cost = int(eval_mv.get("merge_cost", 0))
+			staged_valid = bool(eval_mv["valid"])
+			staged_status_reason = str(eval_mv["reason"])
+			staged_placement_changed.emit(true)
+			queue_redraw()
+			map_click_area.accept_event()
+			return
 		# 0) If combining two placed towers, use a generous 46px partner search so slight thumb misses don't cancel Combine!
 		if combine_source_tower != null and is_instance_valid(combine_source_tower):
 			var partner: TowerUnit = _find_combinable_partner_at(local_pos, combine_source_tower, 46.0)
@@ -2717,31 +2748,7 @@ func _draw_static_layer() -> void:
 		sl.draw_polyline(_cached_path_pts, road_bed, 26.0)
 		sl.draw_polyline(_cached_path_pts, road_center, 18.0)
 
-	# Static Fortified Deployment Zone Decks (blueprint grid, rivets & labels cached off the per-frame draw path!)
-	var zone_base_fill: Color = lvl_cfg.get("zone_fill", Color(0.08, 0.15, 0.24, 0.68))
-	var zone_border := Color(lvl_accent.r, lvl_accent.g, lvl_accent.b, 0.78)
-	var rv_col := Color(zone_border.r, zone_border.g, zone_border.b, 0.65)
-	for zdef in active_placement_zones:
-		var zrect: Rect2 = zdef["rect"]
-		sl.draw_rect(Rect2(zrect.position + Vector2(2, 3), zrect.size), Color(0.0, 0.0, 0.0, 0.52))
-		sl.draw_rect(zrect, zone_base_fill)
-		var stripe_x: float = zrect.position.x + 20.0
-		while stripe_x < zrect.end.x - 8.0:
-			sl.draw_line(Vector2(stripe_x, zrect.position.y + 3.0), Vector2(stripe_x, zrect.end.y - 3.0), Color(zone_border.r, zone_border.g, zone_border.b, 0.18), 1.0)
-			stripe_x += 24.0
-		if zrect.size.y > 44.0:
-			var stripe_y: float = zrect.position.y + 20.0
-			while stripe_y < zrect.end.y - 8.0:
-				sl.draw_line(Vector2(zrect.position.x + 3.0, stripe_y), Vector2(zrect.end.x - 3.0, stripe_y), Color(zone_border.r, zone_border.g, zone_border.b, 0.18), 1.0)
-				stripe_y += 24.0
-		sl.draw_rect(zrect, zone_border, false, 1.6)
-		for rp in [
-			zrect.position + Vector2(4.0, 4.0),
-			Vector2(zrect.end.x - 4.0, zrect.position.y + 4.0),
-			Vector2(zrect.position.x + 4.0, zrect.end.y - 4.0),
-			zrect.end - Vector2(4.0, 4.0),
-		]:
-			sl.draw_circle(rp, 1.5, rv_col)
+	# Freeform off-track placement: rectangular placement rows removed so the entire off-track asteroid surface is buildable.
 
 
 func _draw_tower_badges_layer() -> void:
@@ -3101,41 +3108,12 @@ func _draw() -> void:
 					draw_circle(bp, 7.0, Color(0.35, 0.92, 1.0, 0.28))
 					draw_circle(bp, 3.2, Color(0.75, 0.98, 1.0, 0.85))
 
-	# 4) Dynamic Placement Zone Highlights ONLY when dragging/staging/placing/selecting (static decks live on _static_layer!)
+	# 4) Freeform Placement Guide: when dragging/staging a tower, softly highlight the no-build track lane so players see off-track freedom clearly!
 	var active_preview_type: String = drag_tower_type if drag_tower_type != "" else (staged_tower_type if staged_tower_type != "" else (pending_build_type if pending_build_type != "" else preview_tower_type))
 	var is_placing_any: bool = (drag_tower_type != "" or staged_tower_type != "" or pending_build_type != "")
-	if is_placing_any or selected_zone_index >= 0:
-		var pulse_zone: float = 0.65 + 0.35 * sin(visual_time * 5.5)
-		for z_i in range(active_placement_zones.size()):
-			var is_active_drag_zone: bool = (drag_tower_type != "" and z_i == drag_zone_index and drag_valid_drop) or (drag_tower_type == "" and staged_tower_type != "" and z_i == staged_zone_index and staged_valid)
-			var is_sel_zone: bool = (z_i == selected_zone_index)
-			if not is_placing_any and not is_sel_zone:
-				continue
-			var zrect: Rect2 = active_placement_zones[z_i]["rect"]
-			if is_active_drag_zone:
-				draw_rect(zrect, Color(0.14, 0.42, 0.34, 0.34))
-				draw_rect(zrect, Color(0.42, 1.0, 0.76, 0.98), false, 2.4)
-			elif is_placing_any:
-				draw_rect(zrect, Color(0.10, 0.28, 0.42, 0.22))
-				draw_rect(zrect, Color(0.42, 0.92, 1.0, 0.58 + 0.36 * pulse_zone), false, 2.2)
-			elif is_sel_zone:
-				draw_rect(zrect, Color(1.0, 0.86, 0.38, 0.92), false, 2.0)
-
-	# Subtle anchor sockets inside zones (only draw bright highlight or lightweight dots)
-	for i in range(active_pad_positions.size()):
-		var is_open: bool = (i < pad_occupancy.size() and pad_occupancy[i] == null)
-		if is_open:
-			var p: Vector2 = active_pad_positions[i]
-			var is_sel: bool = (i == selected_pad_index)
-			var is_hov: bool = (i == hovered_pad_index or i == drag_snap_pad_index)
-			var sock_col := Color(0.32, 0.54, 0.76, 0.42)
-			if is_sel:
-				sock_col = Color(1.0, 0.88, 0.36, 0.95)
-			elif is_hov:
-				sock_col = Color(0.48, 1.0, 0.78, 0.90)
-			if is_sel or is_hov or is_placing_any or not GameState.is_wave_active:
-				draw_arc(p, 11.0, 0.0, TAU, 12, sock_col, 1.6 if (is_sel or is_hov) else 1.0)
-			draw_circle(p, 2.2, sock_col)
+	if is_placing_any and _cached_path_pts.size() >= 2:
+		var track_pulse: float = 0.16 + 0.08 * sin(visual_time * 5.0)
+		draw_polyline(_cached_path_pts, Color(1.0, 0.30, 0.26, track_pulse), MIN_PATH_CLEARANCE * 1.45)
 
 	# 5) Range Ring & Drag-and-Drop Ghost Preview
 	if active_preview_type != "":
@@ -3149,11 +3127,14 @@ func _draw() -> void:
 			center = drag_drop_pos if drag_valid_drop else drag_local_pos
 			valid_drop = drag_valid_drop
 			status_txt = drag_status_reason
-		elif staged_tower_type != "" and staged_valid:
+		elif staged_tower_type != "":
 			show_preview = true
 			center = staged_drop_pos
-			valid_drop = true
-			status_txt = staged_status_reason if staged_merge_target != null else "DRAG TO MOVE • TAP PLACE"
+			valid_drop = staged_valid
+			if not staged_valid:
+				status_txt = "%s • DRAG ANYWHERE TO MOVE" % staged_status_reason
+			else:
+				status_txt = staged_status_reason if staged_merge_target != null else "DRAG ANYWHERE TO MOVE • TAP PLACE"
 		elif pending_build_type != "" and hovered_pad_index >= 0 and hovered_pad_index < active_pad_positions.size() and pad_occupancy[hovered_pad_index] == null:
 			show_preview = true
 			center = active_pad_positions[hovered_pad_index]
@@ -3166,7 +3147,7 @@ func _draw() -> void:
 			center = active_pad_positions[selected_pad_index]
 
 		if show_preview:
-			var is_ghost_active: bool = (drag_tower_type != "" or (staged_tower_type != "" and staged_valid))
+			var is_ghost_active: bool = (drag_tower_type != "" or staged_tower_type != "")
 			var active_merge_target: TowerUnit = drag_merge_target if drag_tower_type != "" else staged_merge_target
 			var active_merge_combo: String = drag_merge_combo_type if drag_tower_type != "" else staged_merge_combo_type
 			var preview_key: String = active_merge_combo if (active_merge_combo != "" and Balance.TOWERS.has(active_merge_combo)) else active_preview_type

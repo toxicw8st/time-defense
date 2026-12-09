@@ -299,6 +299,7 @@ var placement_confirm_btn: Button = null
 var placement_cancel_btn: Button = null
 var _repositioning_staged: bool = false
 var _staged_drag_start_pos: Vector2 = Vector2.ZERO
+var _staged_ghost_origin_screen: Vector2 = Vector2.ZERO
 var _staged_drag_moved: bool = false
 var start_level_grid: GridContainer = null
 var start_action_grid: GridContainer = null
@@ -4740,14 +4741,21 @@ func _refresh_placement_confirm_ui() -> void:
 	var btn_h: float = 56.0 if is_port else (42.0 if is_wide else 34.0)
 	var btn_fs: int = 20 if is_port else (13 if is_wide else 12)
 	var cost: int = map_ref.get_staged_placement_cost()
+	var is_valid_now: bool = map_ref.is_staged_placement_valid()
 	var is_merge: bool = (map_ref.staged_merge_target != null and is_instance_valid(map_ref.staged_merge_target))
-	placement_confirm_btn.text = ("Fuse $%d" % cost) if is_merge else ("Place $%d" % cost)
+	if is_valid_now:
+		placement_confirm_btn.text = ("Fuse $%d" % cost) if is_merge else ("Place $%d" % cost)
+		placement_confirm_btn.disabled = false
+		UIIcons.apply_right_button_theme(placement_confirm_btn, Color(1.0, 0.84, 0.30) if is_merge else Color(0.28, 0.92, 0.62), true)
+	else:
+		placement_confirm_btn.text = "Can't Place"
+		placement_confirm_btn.disabled = true
+		UIIcons.apply_right_button_theme(placement_confirm_btn, Color(0.95, 0.34, 0.32), false)
 	placement_confirm_btn.custom_minimum_size = Vector2(150.0 if is_port else (116.0 if is_wide else 102.0), btn_h)
 	placement_confirm_btn.add_theme_font_size_override("font_size", btn_fs)
 	placement_cancel_btn.text = "Cancel"
 	placement_cancel_btn.custom_minimum_size = Vector2(104.0 if is_port else (78.0 if is_wide else 68.0), btn_h)
 	placement_cancel_btn.add_theme_font_size_override("font_size", btn_fs)
-	UIIcons.apply_right_button_theme(placement_confirm_btn, Color(1.0, 0.84, 0.30) if is_merge else Color(0.28, 0.92, 0.62), true)
 
 	var bar_w: float = 280.0 if is_port else (216.0 if is_wide else 192.0)
 	var bar_h: float = btn_h + 12.0
@@ -4772,10 +4780,11 @@ func drag_and_drop_tower(tower_type: String, target_screen_pos: Vector2) -> Towe
 	if map_ref == null:
 		return null
 	map_ref.update_drag_placement(tower_type, target_screen_pos)
-	if map_ref.stage_drag_placement(tower_type, target_screen_pos):
+	if map_ref.stage_drag_placement(tower_type, target_screen_pos) and map_ref.is_staged_placement_valid():
 		var built: TowerUnit = map_ref.confirm_staged_placement()
 		_refresh_all()
 		return built
+	map_ref.cancel_staged_placement()
 	_refresh_all()
 	return null
 
@@ -4813,7 +4822,7 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 		return
 
-	# Staged Tower Repositioning: after dropping a tower, grab & slide it again with finger/mouse to inspect & fine-tune!
+	# Staged Tower Repositioning: press & drag ANYWHERE on the battlefield to slide the staged tower (even when red/invalid on the track!) without covering it with your thumb!
 	if map_ref != null and map_ref.has_staged_placement() and _drag_candidate_type == "" and not _is_dragging_tower and not _is_any_blocking_overlay_visible():
 		var is_emulated_mouse: bool = (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)
 		if not is_emulated_mouse:
@@ -4822,16 +4831,17 @@ func _input(event: InputEvent) -> void:
 				if _is_point_in_battlefield_open(ppos):
 					_repositioning_staged = true
 					_staged_drag_start_pos = ppos
+					_staged_ghost_origin_screen = map_ref.get_staged_screen_pos()
 					_staged_drag_moved = false
-					map_ref.update_staged_placement(ppos)
 					_refresh_placement_confirm_ui()
 					get_viewport().set_input_as_handled()
 					return
 			elif _repositioning_staged and (event is InputEventScreenDrag or event is InputEventMouseMotion):
 				var mpos: Vector2 = event.position
-				if mpos.distance_to(_staged_drag_start_pos) >= 6.0:
+				var delta_drag: Vector2 = mpos - _staged_drag_start_pos
+				if delta_drag.length() >= 4.0:
 					_staged_drag_moved = true
-				map_ref.update_staged_placement(mpos)
+				map_ref.update_staged_placement(_staged_ghost_origin_screen + delta_drag)
 				get_viewport().set_input_as_handled()
 				return
 			elif _repositioning_staged and ((event is InputEventScreenTouch and not event.pressed) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed)):
@@ -4839,7 +4849,9 @@ func _input(event: InputEvent) -> void:
 				_repositioning_staged = false
 				var was_moved: bool = _staged_drag_moved
 				_staged_drag_moved = false
-				if was_moved or not map_ref.is_screen_pos_near_staged(rpos, 32.0):
+				if was_moved:
+					map_ref.finish_staged_reposition(_staged_ghost_origin_screen + (rpos - _staged_drag_start_pos))
+				elif not map_ref.is_screen_pos_near_staged(rpos, 34.0):
 					map_ref.finish_staged_reposition(rpos)
 				else:
 					map_ref.cancel_drag_placement()
@@ -5639,13 +5651,13 @@ func _refresh_selection_panel() -> void:
 		var cur_lvl: int = map_ref.current_level_id if map_ref != null else GameState.selected_map_level
 		var z_rule: String = str(Balance.LEVELS.get(cur_lvl, Balance.LEVELS[1])["zone_type"]).to_upper()
 		if _is_dragging_tower and _drag_candidate_type != "":
-			build_pad_label.text = "DROP %s IN ANY %s" % [Balance.TOWERS[_drag_candidate_type]["name"].to_upper(), z_rule]
+			build_pad_label.text = "DROP %s ANYWHERE OFF TRACK" % Balance.TOWERS[_drag_candidate_type]["name"].to_upper()
 		elif map_ref != null and map_ref.has_staged_placement():
-			build_pad_label.text = "SLIDE GHOST TO ADJUST • TAP PLACE"
+			build_pad_label.text = "DRAG ANYWHERE TO MOVE • TAP PLACE" if map_ref.is_staged_placement_valid() else "ON TRACK — DRAG ANYWHERE TO MOVE"
 		elif pending != "":
-			build_pad_label.text = "TAP OR DROP IN %s TO PLACE %s" % [z_rule, Balance.TOWERS[pending]["name"].to_upper()]
+			build_pad_label.text = "TAP OR DROP OFF TRACK TO PLACE %s" % Balance.TOWERS[pending]["name"].to_upper()
 		else:
-			build_pad_label.text = "DRAG TOWER TO %s" % z_rule
+			build_pad_label.text = "DRAG TOWER ANYWHERE OFF TRACK"
 		_style_build_button(build_blaster_button, "blaster", money, pending == "blaster")
 		_style_build_button(build_mortar_button, "mortar", money, pending == "mortar")
 		_style_build_button(build_laser_button, "laser", money, pending == "laser")
@@ -5910,12 +5922,7 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 			is_cloak_unlock_step = true
 		elif lvl == 0:
 			cloak_suffix = " • Cloak Lv 2"
-	var price_tag: String = "$%d" % cost
-	if credit > 0:
-		if cost <= 0:
-			price_tag = "FREE" if compact_lbl else "FREE • $%d cr" % credit
-		else:
-			price_tag = ("$%d -$%d" % [cost, credit]) if compact_lbl else ("$%d • -$%d cr" % [cost, credit])
+	var price_tag: String = "FREE" if cost <= 0 else ("$%d" % cost)
 	btn.text = "%s %s (%s)%s" % [title, pips, price_tag, cloak_suffix]
 	btn.disabled = not can_buy
 	var credit_note: String = (" ($%d fusion credit applied; base $%d)" % [credit, full_cost]) if credit > 0 else ""

@@ -100,7 +100,7 @@ const TOWERS: Dictionary = {
 		"cost": 90, # $90 (2 Blasters = $180 = 90% of $200 W1 spend)
 		"build_time": 4.0,
 		"damage": 11.5,
-		"fire_rate": 1.2, # 13.8 base DPS (~0.153 DPS/$); 150% vs Armored, 120% vs Reflective, 180% vs Juggernaut
+		"fire_rate": 0.90, # Deliberate Lv 0 starter cadence (10.35 base DPS); Fire Rate abilities ramp it fast
 		"range": 108.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
@@ -135,7 +135,7 @@ const TOWERS: Dictionary = {
 		"cost": 100, # $100
 		"build_time": 5.0,
 		"damage": 6.2,
-		"fire_rate": 2.5, # 15.5 base DPS (23.25 DPS vs Standard at 150%; 10% vs Reflective)
+		"fire_rate": 1.85, # Deliberate Lv 0 mining beam cadence (11.5 base DPS / 17.2 vs Standard); upgrades ramp fast
 		"range": 112.0,
 		"min_range": 0.0,
 		"splash_radius": 0.0,
@@ -1472,8 +1472,8 @@ const ENEMIES: Dictionary = {
 		"spawn_cost_s": 1, # s$1
 		"bounty_b": 2,     # b$2 ($1 on kill + $1 in wave clear award)
 		"base_hp": 6.0,    # Weak swarm pest: 1 base Blaster hit (8.625 Piercing vs Std) is clean overkill
-		"speed_mult": 0.75, # Slow tight-pack skitterer (9.0 px/s sim / 27 px/s at default 3x)
-		"speed": BASE_UNIT_SPEED_PX * 0.75,
+		"speed_mult": 0.90, # Brisk tight-pack skitterer (10.8 px/s sim / 32.4 px/s at default 3x)
+		"speed": BASE_UNIT_SPEED_PX * 0.90,
 		"armour_label": "Standard",
 		"armour_tags": ["Standard"],
 		"money_on_kill": 2, # b$2
