@@ -59,6 +59,30 @@ func _init() -> void:
 	var qa_imgs: Dictionary = {}
 	for ps in part_specs:
 		var pk: String = str(ps["key"])
+		if pk == "wing_fr":
+			# Mirror the clean top front-left wing vertically for crisp front-wing symmetry!
+			var fl_info: Dictionary = meta["parts"]["wing_fl"]
+			var fr_img: Image = (qa_imgs["wing_fl"] as Image).duplicate()
+			fr_img.flip_y()
+			# Subtle lower-side directional shading so top-left lighting stays natural
+			for fy in range(fr_img.get_height()):
+				for fx in range(fr_img.get_width()):
+					var fc: Color = fr_img.get_pixel(fx, fy)
+					if fc.a < 0.05: continue
+					if fc.b < 0.65: # keep cyan energy veins equally bright
+						fc = Color(fc.r * 0.94, fc.g * 0.94, fc.b * 0.95, fc.a)
+						fr_img.set_pixel(fx, fy, fc)
+			fr_img.save_png(abs_out + "/wing_fr.png")
+			meta["parts"]["wing_fr"] = {
+				"w": int(fl_info["w"]),
+				"h": int(fl_info["h"]),
+				"pivot_x": float(fl_info["pivot_x"]),
+				"pivot_y": float(fl_info["h"]) - 1.0 - float(fl_info["pivot_y"]),
+				"offset_x": float(fl_info["offset_x"]),
+				"offset_y": -float(fl_info["offset_y"]),
+			}
+			qa_imgs["wing_fr"] = fr_img
+			continue
 		var full_part := Image.create(w, h, false, Image.FORMAT_RGBA8)
 		for y in range(h):
 			for x in range(w):
@@ -72,6 +96,16 @@ func _init() -> void:
 		var info: Dictionary = _crop_and_save(full_part, abs_out + "/" + pk + ".png", ps["pivot"], cx, cy)
 		meta["parts"][pk] = info
 		qa_imgs[pk] = Image.load_from_file(abs_out + "/" + pk + ".png")
+
+	# Composite symmetrical full-wing Codex/Inspector portrait onto megala_moth.png!
+	var portrait := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for pk_p in ["wing_bl", "wing_br", "wing_fl", "wing_fr", "antenna_l", "antenna_r", "mandible_l", "mandible_r", "torso"]:
+		var pi: Dictionary = meta["parts"][pk_p]
+		var pim: Image = qa_imgs[pk_p]
+		var dx_p: int = int(round(cx + float(pi["offset_x"]) - float(pi["pivot_x"])))
+		var dy_p: int = int(round(cy + float(pi["offset_y"]) - float(pi["pivot_y"])))
+		portrait.blend_rect(pim, Rect2i(0, 0, pim.get_width(), pim.get_height()), Vector2i(dx_p, dy_p))
+	portrait.save_png(ProjectSettings.globalize_path(PORTRAIT_OUT))
 
 	# Procedural <50% HP cracked Chrono-Lunchbox torso (3-pass: char -> cyan/amber glow -> white-hot core!)
 	var torso_img := Image.load_from_file(abs_out + "/torso.png")
