@@ -1299,6 +1299,19 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	jugg_s.hp = jugg_s.max_hp
 	jugg_s._sync_body_sprite(0.05)
 	assert(jugg_s._rig.severed_parts.is_empty() and jugg_s._rig._joints["leg_fl"].visible and jugg_s._rig._joints["mandible_l"].visible and jugg_s._rig._joints["leg_mr"].visible, "Restoring >90% HP must cleanly restore all severed limbs and mandibles")
+	# Verify Megala-Moth Method-3 unified winged rig + live 5-hit-zone wing severing!
+	var moth_t: EnemyUnit = map.spawn_enemy("megala_moth", 40)
+	assert(moth_t._rig != null and moth_t._rig.archetype == "winged_moth" and moth_t._rig._joints.size() == 8 and moth_t.boss_wings.size() == 4, "Megala-Moth must attach Method-3 winged rig (4 wings + 2 antennae + 2 jaws) with 4 live wing hit-zones")
+	assert(not moth_t.boss_wings[0]._body_sprite.visible, "Megala-Moth wing hit-zones must defer visuals to parent Method-3 rig (no duplicate wing sprites)")
+	moth_t._sync_body_sprite(0.05)
+	assert(moth_t._rig.walk_phase > 0.0 and moth_t._rig.severed_parts.is_empty(), "Intact Megala-Moth must flap all 4 wings")
+	moth_t.boss_wings[0].take_damage(500.0, "Normal")
+	assert(moth_t._rig._part_hit_timers.has("wing_fl"), "Damaging wing hit-zone 0 must rattle & spark wing_fl on parent Method-3 rig")
+	moth_t.boss_wings[0].take_damage(999999.0, "Normal")
+	assert(moth_t._rig.severed_parts.has("wing_fl") and not moth_t._rig._joints["wing_fl"].visible and moth_t.get_intact_wing_count() == 3, "Destroying wing hit-zone 0 must sever wing_fl on parent Method-3 rig")
+	moth_t.hp = moth_t.max_hp * 0.40
+	moth_t._sync_body_sprite(0.05)
+	assert(moth_t._rig._is_half_hp and moth_t._rig._torso_sprite.texture == moth_t._rig._tex_torso_damaged, "Below 50% HP Megala-Moth must swap to cracked lunchbox core torso_damaged")
 
 	# 4e) Enemy Inspector Card & RecipesOverlay responsive layout across all 3 viewports
 	map.inspect_enemy(jugg_s)

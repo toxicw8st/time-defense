@@ -271,15 +271,20 @@ func _setup_body_sprite() -> void:
 		var new_rig: Node2D = EnemyRigScript.new()
 		new_rig.name = "ArticulatedRig"
 		if new_rig.setup(enemy_type, _body_target_max):
+			if enemy_type == "megala_moth":
+				new_rig.set_external_dismember(true)
 			add_child(new_rig)
 			_rig = new_rig
 			_body_sprite.texture = null
 			_body_sprite.visible = false
 			return
 		new_rig.queue_free()
+	if enemy_type == "megala_moth_wing" and EnemyRigScript.has_rig_for("megala_moth"):
+		# Wing hit-zones are invisible targetable proxies; parent Megala-Moth's Method-3 rig renders & severs all 4 wings!
+		_body_sprite.texture = null
+		_body_sprite.visible = false
+		return
 	var tex: Texture2D = SpriteLibrary.get_enemy_texture(enemy_type)
-	if enemy_type == "megala_moth_wing" and wing_slot >= 0:
-		tex = SpriteLibrary.get_enemy_texture("megala_moth_wing_%d" % wing_slot)
 	_body_sprite.texture = tex
 	if tex != null:
 		var sw: float = maxf(1.0, float(tex.get_width()))
@@ -486,6 +491,19 @@ func sync_boss_wings() -> void:
 		w.last_tangent = fwd
 		w.distance_along_path = distance_along_path + w.wing_path_offset
 		w.position = position + fwd * w.wing_path_offset + side * w.wing_lateral_offset
+
+
+func _notify_parent_moth_wing(severed: bool, heavy: bool = false) -> void:
+	if enemy_type != "megala_moth_wing" or wing_slot < 0 or wing_slot > 3 or boss_parent_ref == null:
+		return
+	var bp = boss_parent_ref.get_ref()
+	if bp == null or not is_instance_valid(bp) or bp._rig == null or not is_instance_valid(bp._rig):
+		return
+	var wk: String = EnemyRigScript.MOTH_WING_SLOTS[wing_slot]
+	if severed:
+		bp._rig.sever_part(wk)
+	else:
+		bp._rig.trigger_part_hit(wk, heavy)
 
 
 func destroy_all_boss_wings(spawn_fx: bool = true) -> void:
@@ -751,6 +769,8 @@ func apply_time_decay_tick(raw_flat_dmg: float) -> float:
 			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth") else "kill")
 		if enemy_type == "megala_moth":
 			destroy_all_boss_wings(true)
+		elif enemy_type == "megala_moth_wing":
+			_notify_parent_moth_wing(true, true)
 		died.emit(self)
 		queue_free()
 	else:
@@ -979,6 +999,8 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 	_hit_squish_timer = 0.12
 	if _rig != null and is_instance_valid(_rig):
 		_rig.trigger_hit(dmg >= 120.0)
+	elif enemy_type == "megala_moth_wing":
+		_notify_parent_moth_wing(false, dmg >= 120.0)
 	# Time/Laser/Reveal impacts strip Phase Stalker cloak
 	if is_cloaked_type and (damage_type == "Time" or damage_type == "Laser" or (source_tower != null and source_tower.has_method("has_apex_mod") and source_tower.has_apex_mod("reveals_cloaked"))):
 		reveal_cloak(4.0)
@@ -1014,6 +1036,8 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier" or enemy_type == "megala_moth" or enemy_type == "megala_moth_wing" or enemy_type == "scrap_barge_queen") else "kill")
 		if enemy_type == "megala_moth":
 			destroy_all_boss_wings(true)
+		elif enemy_type == "megala_moth_wing":
+			_notify_parent_moth_wing(true, true)
 		died.emit(self)
 		queue_free()
 	else:
@@ -1056,6 +1080,8 @@ func _draw_poly_oriented(local_pts: Array, ang: float, col: Color) -> void:
 
 
 func _draw() -> void:
+	if enemy_type == "megala_moth_wing" and EnemyRigScript.has_rig_for("megala_moth"):
+		return
 	if _body_sprite != null and _body_sprite.visible and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
 		return
 	var radius: float = 9.5

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://db587lro8c1nn"
-path="res://.godot/imported/megala_moth_wing_0.png-353666d94cb58d3e2dea9dc41b4268f0.ctex"
+uid="uid://c2e1xi6n5kr25"
+path="res://.godot/imported/mandible_r.png-bbfb6c7878b5914edc331f05b07851ef.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemies/megala_moth_wing_0.png"
-dest_files=["res://.godot/imported/megala_moth_wing_0.png-353666d94cb58d3e2dea9dc41b4268f0.ctex"]
+source_file="res://assets/sprites/enemies/megala_moth_rig/mandible_r.png"
+dest_files=["res://.godot/imported/mandible_r.png-bbfb6c7878b5914edc331f05b07851ef.ctex"]
 
 [params]
 

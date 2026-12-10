@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b12kduexfk1xe"
-path="res://.godot/imported/megala_moth_wing_1.png-8965ea2c76fd6544b82ed3d4fed4bce8.ctex"
+uid="uid://vu53dk5etawt"
+path="res://.godot/imported/wing_br.png-c06c8e9bceac75117161a7020aaca31a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemies/megala_moth_wing_1.png"
-dest_files=["res://.godot/imported/megala_moth_wing_1.png-8965ea2c76fd6544b82ed3d4fed4bce8.ctex"]
+source_file="res://assets/sprites/enemies/megala_moth_rig/wing_br.png"
+dest_files=["res://.godot/imported/wing_br.png-c06c8e9bceac75117161a7020aaca31a.ctex"]
 
 [params]
 

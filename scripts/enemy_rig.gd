@@ -8,12 +8,17 @@ extends Node2D
 ##  3) Half-Health (<50% HP: cracked molten carapace swap, asymmetric damaged limp, frantic jaws, smoke & embers)
 
 const LEG_KEYS: Array[String] = ["leg_bl", "leg_ml", "leg_fl", "leg_br", "leg_mr", "leg_fr"]
+const WING_KEYS: Array[String] = ["wing_bl", "wing_br", "wing_fl", "wing_fr"]
+const ANT_KEYS: Array[String] = ["antenna_l", "antenna_r"]
+const MOTH_WING_SLOTS: Array[String] = ["wing_fl", "wing_fr", "wing_bl", "wing_br"]
 const TRIPOD_A: Array[String] = ["leg_fl", "leg_mr", "leg_bl"]
-const LEFT_LEGS: Array[String] = ["leg_bl", "leg_ml", "leg_fl"]
+const LEFT_LEGS: Array[String] = ["leg_bl", "leg_ml", "leg_fl", "wing_fl", "wing_bl", "antenna_l", "mandible_l"]
 
 static var _rig_cache: Dictionary = {}
 
 var rig_type: String = ""
+var archetype: String = "heavy_beetle"
+var external_dismember: bool = false
 var source_size: Vector2 = Vector2(208.0, 174.0)
 var base_scale: float = 1.0
 
@@ -28,6 +33,7 @@ var _joint_base_pos: Dictionary = {}
 var _part_textures: Dictionary = {}
 var _part_meta: Dictionary = {}
 var severed_parts: Dictionary = {}
+var _part_hit_timers: Dictionary = {}
 var _flying_debris: Array[Dictionary] = []
 
 const DISMEMBER_THRESHOLDS: Array[Dictionary] = [
@@ -35,6 +41,25 @@ const DISMEMBER_THRESHOLDS: Array[Dictionary] = [
 	{"hp": 0.50, "part": "mandible_l", "dir": Vector2(1.15, -0.85)},
 	{"hp": 0.30, "part": "leg_mr", "dir": Vector2(-0.10, 1.0)},
 ]
+
+const MOTH_STANDALONE_DISMEMBER: Array[Dictionary] = [
+	{"hp": 0.65, "part": "wing_fl", "dir": Vector2(0.25, -1.0)},
+	{"hp": 0.50, "part": "wing_fr", "dir": Vector2(0.25, 1.0)},
+	{"hp": 0.30, "part": "wing_bl", "dir": Vector2(-0.55, -1.0)},
+]
+
+const PART_LAUNCH_DIRS: Dictionary = {
+	"wing_fl": Vector2(0.25, -1.0),
+	"wing_fr": Vector2(0.25, 1.0),
+	"wing_bl": Vector2(-0.55, -1.0),
+	"wing_br": Vector2(-0.55, 1.0),
+	"antenna_l": Vector2(0.95, -0.85),
+	"antenna_r": Vector2(0.95, 0.85),
+	"mandible_l": Vector2(1.15, -0.85),
+	"mandible_r": Vector2(1.15, 0.85),
+	"leg_fl": Vector2(0.90, -1.0),
+	"leg_mr": Vector2(-0.10, 1.0),
+}
 
 const LEG_BIOMECH: Dictionary = {
 	"leg_fl": {"amp": 0.36, "bias": 0.08, "ripple": 0.06},
@@ -58,7 +83,7 @@ var _smoke_puffs: Array[Dictionary] = []
 
 
 static func has_rig_for(enemy_type: String) -> bool:
-	return enemy_type == "juggernaut"
+	return enemy_type == "juggernaut" or enemy_type == "megala_moth"
 
 
 static func _load_rig_bundle(enemy_type: String) -> Dictionary:
@@ -107,8 +132,9 @@ func setup(enemy_type: String, target_draw_w: float) -> bool:
 	var meta: Dictionary = bundle["meta"]
 	var textures: Dictionary = bundle["textures"]
 	var parts: Dictionary = meta.get("parts", {})
+	archetype = str(meta.get("archetype", "heavy_beetle"))
 	source_size = Vector2(float(meta.get("source_w", 208.0)), float(meta.get("source_h", 174.0)))
-	base_scale = target_draw_w / maxf(1.0, source_size.x)
+	base_scale = target_draw_w / maxf(1.0, maxf(source_size.x, source_size.y))
 	scale = Vector2(base_scale, base_scale)
 
 	_limbs_root = Node2D.new()
@@ -127,7 +153,7 @@ func setup(enemy_type: String, target_draw_w: float) -> bool:
 	_tex_torso_clean = textures.get("torso", null)
 	_tex_torso_damaged = textures.get("torso_damaged", _tex_torso_clean)
 
-	for pk in LEG_KEYS + ["mandible_l", "mandible_r"]:
+	for pk in LEG_KEYS + WING_KEYS + ANT_KEYS + ["mandible_l", "mandible_r"]:
 		if not parts.has(pk) or not textures.has(pk):
 			continue
 		var pinfo: Dictionary = parts[pk]
@@ -212,6 +238,38 @@ func _spawn_smoke_puff(origin: Vector2, scale_m: float = 1.0) -> void:
 	})
 
 
+func set_external_dismember(enabled: bool) -> void:
+	external_dismember = enabled
+
+
+func sever_part(part_key: String) -> void:
+	var dir: Vector2 = PART_LAUNCH_DIRS.get(part_key, Vector2(0.5, -1.0))
+	_sever_part(part_key, dir)
+
+
+func trigger_part_hit(part_key: String, heavy: bool = false) -> void:
+	if not _joints.has(part_key) or severed_parts.has(part_key):
+		return
+	_part_hit_timers[part_key] = 0.22 if heavy else 0.14
+	var orig: Vector2 = _joint_base_pos.get(part_key, Vector2.ZERO)
+	var cnt: int = 7 if heavy else 4
+	var is_front_w: bool = part_key in ["wing_fl", "wing_fr"]
+	for i in range(cnt):
+		if _sparks.size() >= 24:
+			break
+		var a: float = randf_range(0.0, TAU)
+		var spd: float = randf_range(60.0, 145.0)
+		var sc: Color = Color(0.32, 0.96, 1.0) if (is_front_w and i % 2 == 0) else Color(1.0, 0.80, 0.30)
+		_sparks.append({
+			"pos": orig + Vector2(randf_range(-16.0, 16.0), randf_range(-16.0, 16.0)),
+			"vel": Vector2(cos(a) * spd, sin(a) * spd),
+			"t": 0.0,
+			"max_t": randf_range(0.16, 0.30),
+			"size": randf_range(2.2, 4.0),
+			"col": sc,
+		})
+
+
 func _sever_part(part_key: String, launch_dir: Vector2) -> void:
 	if severed_parts.has(part_key) or not _joints.has(part_key):
 		return
@@ -224,40 +282,60 @@ func _sever_part(part_key: String, launch_dir: Vector2) -> void:
 	var pinfo: Dictionary = _part_meta.get(part_key, {})
 	if tex != null:
 		var dir_n: Vector2 = launch_dir.normalized()
-		var spd: float = randf_range(135.0, 180.0)
+		var is_wing_part: bool = part_key.begins_with("wing_")
+		var spd: float = randf_range(220.0, 270.0) if is_wing_part else randf_range(135.0, 180.0)
+		var spin_s: float = (1.0 if dir_n.y < 0.0 else -1.0) if is_wing_part else (-1.0 if dir_n.y < 0.0 else 1.0)
+		var spin_mag: float = randf_range(2.6, 4.2) if is_wing_part else randf_range(5.5, 9.5)
 		_flying_debris.append({
 			"tex": tex,
 			"piv": Vector2(float(pinfo.get("pivot_x", 0.0)), float(pinfo.get("pivot_y", 0.0))),
-			"pos": cur_pos,
-			"vel": dir_n * spd + Vector2(randf_range(-22.0, 22.0), randf_range(-22.0, 22.0)),
+			"pos": cur_pos + (dir_n * 14.0 if is_wing_part else Vector2.ZERO),
+			"vel": dir_n * spd + Vector2(randf_range(-20.0, 20.0), randf_range(-20.0, 20.0)),
 			"rot": cur_rot,
-			"spin": (randf_range(5.5, 9.5)) * (-1.0 if dir_n.y < 0.0 else 1.0),
+			"spin": spin_mag * spin_s,
 			"t": 0.0,
 			"max_t": 0.85,
 		})
 	# Burst of sparks + dark oil/ichor spray from the snapped socket!
+	var is_moth_w: bool = (archetype == "winged_moth")
+	var is_front_w: bool = part_key in ["wing_fl", "wing_fr"]
 	for i in range(9):
 		if _sparks.size() >= 24:
 			break
 		var a: float = launch_dir.angle() + randf_range(-0.95, 0.95)
 		var sp_spd: float = randf_range(55.0, 155.0)
+		var sp_col: Color = (Color(0.30, 0.96, 1.0) if is_front_w else Color(1.0, 0.78, 0.24)) if is_moth_w else (Color(1.0, 0.86, 0.34) if (i % 2 == 0) else Color(1.0, 0.36, 0.08))
 		_sparks.append({
 			"pos": cur_pos,
 			"vel": Vector2(cos(a) * sp_spd, sin(a) * sp_spd),
 			"t": 0.0,
 			"max_t": randf_range(0.22, 0.44),
 			"size": randf_range(2.4, 4.4),
-			"col": Color(1.0, 0.86, 0.34) if (i % 2 == 0) else Color(1.0, 0.36, 0.08),
+			"col": sp_col,
 		})
 	_spawn_smoke_puff(cur_pos, 1.15)
 
 
 func _restore_all_parts() -> void:
 	severed_parts.clear()
+	_part_hit_timers.clear()
 	_flying_debris.clear()
 	_half_hp_burst_done = false
 	for pk in _joints.keys():
 		(_joints[pk] as Node2D).visible = true
+
+
+static func _eval_moth_wingbeat(phase_01: float) -> Vector2:
+	# Returns Vector2(sweep [-1..+1], span_scale [0.74..1.05]):
+	# Asymmetric hawk-moth stroke: snappy power downstroke (0..0.42) + broader recovery upstroke (0.42..1.0)
+	var p: float = fposmod(phase_01, 1.0)
+	if p < 0.42:
+		var u_d: float = p / 0.42
+		var e_d: float = u_d * u_d * (3.0 - 2.0 * u_d)
+		return Vector2(1.0 - 2.0 * e_d, lerpf(1.04, 0.74, sin(u_d * PI)))
+	var u_u: float = (p - 0.42) / 0.58
+	var e_u: float = u_u * u_u * (3.0 - 2.0 * u_u)
+	return Vector2(-1.0 + 2.0 * e_u, lerpf(0.84, 1.05, e_u))
 
 
 static func _eval_beetle_stride(phase_01: float, duty: float = 0.58) -> Vector2:
@@ -283,11 +361,16 @@ func update_rig(
 ) -> void:
 	if _torso_sprite == null:
 		return
-	if hp_ratio > 0.90 and not severed_parts.is_empty():
-		_restore_all_parts()
-	for d_rule in DISMEMBER_THRESHOLDS:
-		if hp_ratio <= float(d_rule["hp"]):
-			_sever_part(str(d_rule["part"]), d_rule["dir"])
+	if not external_dismember:
+		if hp_ratio > 0.90 and not severed_parts.is_empty():
+			_restore_all_parts()
+		var rules: Array[Dictionary] = MOTH_STANDALONE_DISMEMBER if archetype == "winged_moth" else DISMEMBER_THRESHOLDS
+		for d_rule in rules:
+			if hp_ratio <= float(d_rule["hp"]):
+				_sever_part(str(d_rule["part"]), d_rule["dir"])
+	elif archetype == "winged_moth" and hp_ratio <= 0.35 and not severed_parts.has("mandible_l"):
+		# Even when wings are driven by live boss hit-zones, snap top mandible on critical body damage!
+		sever_part("mandible_l")
 
 	var now_half: bool = (hp_ratio <= 0.50)
 	if now_half != _is_half_hp:
@@ -297,6 +380,20 @@ func update_rig(
 			_trigger_half_hp_crack()
 
 	var missing_legs: int = (1 if severed_parts.has("leg_fl") else 0) + (1 if severed_parts.has("leg_mr") else 0)
+	var missing_wings: int = 0
+	var wing_balance: float = 0.0
+	for wk_c in WING_KEYS:
+		if _joints.has(wk_c):
+			if severed_parts.has(wk_c):
+				missing_wings += 1
+			else:
+				wing_balance += (-1.0 if LEFT_LEGS.has(wk_c) else 1.0)
+	for pk_h in _part_hit_timers.keys():
+		var nv: float = float(_part_hit_timers[pk_h]) - delta
+		if nv <= 0.0:
+			_part_hit_timers.erase(pk_h)
+		else:
+			_part_hit_timers[pk_h] = nv
 
 	if not is_frozen:
 		_fx_time += delta
@@ -347,6 +444,33 @@ func update_rig(
 		var base_p: Vector2 = _joint_base_pos[lk]
 		jnt.position = base_p + Vector2(fwd_pos * 3.4 - hit_k * 5.0, outward_sign * lift * 4.2)
 
+	# 1b) Coupled 4-wing hawk-moth flight kinematics (forewings lead hindwings by 0.07 cycle ~25 deg!)
+	for wk in WING_KEYS:
+		if not _joints.has(wk) or severed_parts.has(wk):
+			continue
+		var wj: Node2D = _joints[wk]
+		var is_left_w: bool = LEFT_LEGS.has(wk)
+		var is_rear_w: bool = (wk == "wing_bl" or wk == "wing_br")
+		var w_phase: float = walk_phase * 1.45 - (0.07 if is_rear_w else 0.0)
+		var wb: Vector2 = _eval_moth_wingbeat(w_phase)
+		var fwd_s: float = 1.0 if is_left_w else -1.0
+		var ph_hit: float = clampf(float(_part_hit_timers.get(wk, 0.0)) / 0.18, 0.0, 1.0)
+		var sweep_amp: float = (0.20 if is_rear_w else 0.16) * (1.0 + float(missing_wings) * 0.10)
+		wj.rotation = (wb.x * sweep_amp) * fwd_s - fwd_s * (hit_k * 0.18 + ph_hit * 0.24)
+		wj.scale = Vector2(1.0 - (1.0 - wb.y) * 0.22, wb.y)
+		wj.position = _joint_base_pos[wk] + Vector2(-hit_k * 5.0 - ph_hit * 4.0, 0.0)
+		wj.modulate = Color(1.0 + ph_hit * 1.15, 1.0 + ph_hit * 0.85, 1.0 + ph_hit * 0.65, 1.0)
+
+	# 1c) Feathered moth antennae (brisk sensory vibration; frantic below 50% HP)
+	for ak in ANT_KEYS:
+		if not _joints.has(ak) or severed_parts.has(ak):
+			continue
+		var aj: Node2D = _joints[ak]
+		var is_left_a: bool = LEFT_LEGS.has(ak)
+		var ant_w: float = sin(_fx_time * (16.0 if _is_half_hp else 9.0) + (0.0 if is_left_a else 1.1))
+		aj.rotation = ant_w * (0.19 if _is_half_hp else 0.10) + ((-1.0 if is_left_a else 1.0) * hit_k * 0.28)
+		aj.position = _joint_base_pos[ak] + Vector2(-hit_k * 6.5, 0.0)
+
 	# 2) Mandibles: rhythmic chomp on walk, frantic single-jaw snap when top mandible is blown off!
 	var jaw_rad: float = walk_phase * TAU
 	var jaw_freq: float = 1.6 if _is_half_hp else 0.85
@@ -359,12 +483,13 @@ func update_rig(
 		_joints["mandible_r"].rotation = jaw_open
 		_joints["mandible_r"].position = _joint_base_pos["mandible_r"] + Vector2(-hit_k * 7.5, 0.0)
 
-	# 3) Realistic beetle body yaw (sways slightly toward pushing mid-leg; stronger asymmetric limp when missing legs!)
-	var yaw_wave: float = (ml_push - mr_push) * 0.032
+	# 3) Body sway/limp (beetle yaw on pushing mid-leg; moth hover surge + asymmetric banking when wings clipped!)
+	var miss_eff: int = missing_legs + missing_wings
+	var yaw_wave: float = (ml_push - mr_push) * 0.032 if archetype != "winged_moth" else (wing_balance * -0.048)
 	var limp_bias: float = (-0.055 if missing_legs == 1 else (0.045 * sin(walk_phase * TAU) if missing_legs >= 2 else 0.0))
-	var limp_lurch: float = yaw_wave + limp_bias + (sin(walk_phase * TAU) * (0.055 if missing_legs >= 2 else 0.025))
-	var heave_x: float = cos(walk_phase * TAU * 2.0) * (2.4 if missing_legs > 0 else 1.2) - hit_k * 10.5
-	var heave_y: float = sin(walk_phase * TAU) * (3.6 if missing_legs >= 2 else (2.0 if missing_legs == 1 else 0.9))
+	var limp_lurch: float = yaw_wave + limp_bias + (sin(walk_phase * TAU * (1.45 if archetype == "winged_moth" else 1.0)) * (0.055 if miss_eff >= 2 else 0.025))
+	var heave_x: float = cos(walk_phase * TAU * (1.45 if archetype == "winged_moth" else 2.0)) * (3.2 if archetype == "winged_moth" else (2.4 if miss_eff > 0 else 1.2)) - hit_k * 10.5
+	var heave_y: float = sin(walk_phase * TAU) * (3.8 if miss_eff >= 2 else (2.2 if miss_eff == 1 else 0.9))
 	var breath: float = sin(_fx_time * (7.5 if _is_half_hp else 3.8)) * (0.032 if _is_half_hp else 0.014)
 	_torso_pivot.position = Vector2(heave_x, heave_y)
 	_torso_pivot.rotation = limp_lurch + hit_k * 0.07 * sin(_fx_time * 45.0)
@@ -455,11 +580,15 @@ func _draw_fx_layer() -> void:
 		_fx_layer.draw_set_transform(pos_d, rot_d, Vector2.ONE * (1.0 - u_d * 0.15))
 		_fx_layer.draw_texture(tex_d, -piv_d, Color(0.85, 0.80, 0.78, alpha_d))
 	_fx_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# Soft pulsing molten crack aura when <50% HP
+	# Soft pulsing crack aura when <50% HP (chrono-cyan for Megala-Moth, molten furnace for Bore-Major)
 	if _is_half_hp:
 		var glow_a: float = 0.16 + 0.12 * (0.5 + 0.5 * sin(_fx_time * 8.5))
-		_fx_layer.draw_circle(Vector2(-12.0, -4.0), 22.0, Color(1.0, 0.42, 0.08, glow_a))
-		_fx_layer.draw_circle(Vector2(20.0, -10.0), 18.0, Color(1.0, 0.52, 0.12, glow_a * 0.9))
+		if archetype == "winged_moth":
+			_fx_layer.draw_circle(Vector2(8.0, 0.0), 26.0, Color(0.20, 0.92, 1.0, glow_a))
+			_fx_layer.draw_circle(Vector2(8.0, 0.0), 13.0, Color(1.0, 0.88, 0.36, glow_a * 0.85))
+		else:
+			_fx_layer.draw_circle(Vector2(-12.0, -4.0), 22.0, Color(1.0, 0.42, 0.08, glow_a))
+			_fx_layer.draw_circle(Vector2(20.0, -10.0), 18.0, Color(1.0, 0.52, 0.12, glow_a * 0.9))
 	# Rising dark soot smoke puffs
 	for sm in _smoke_puffs:
 		var u: float = clampf(float(sm["t"]) / maxf(0.05, float(sm["max_t"])), 0.0, 1.0)

@@ -1,0 +1,82 @@
+{
+  "archetype": "winged_moth",
+  "center_x": 128.0,
+  "center_y": 128.0,
+  "parts": {
+    "antenna_l": {
+      "h": 31,
+      "offset_x": 78.0,
+      "offset_y": -14.0,
+      "pivot_x": 3.0,
+      "pivot_y": 30.0,
+      "w": 33
+    },
+    "antenna_r": {
+      "h": 29,
+      "offset_x": 78.0,
+      "offset_y": 14.0,
+      "pivot_x": 1.0,
+      "pivot_y": 0.0,
+      "w": 31
+    },
+    "mandible_l": {
+      "h": 21,
+      "offset_x": 83.0,
+      "offset_y": -8.0,
+      "pivot_x": 5.0,
+      "pivot_y": 10.0,
+      "w": 33
+    },
+    "mandible_r": {
+      "h": 21,
+      "offset_x": 83.0,
+      "offset_y": 8.0,
+      "pivot_x": 2.0,
+      "pivot_y": 9.0,
+      "w": 30
+    },
+    "torso": {
+      "h": 75,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": 79.0,
+      "pivot_y": 37.0,
+      "w": 167
+    },
+    "wing_bl": {
+      "h": 81,
+      "offset_x": -10.0,
+      "offset_y": -24.0,
+      "pivot_x": 96.0,
+      "pivot_y": 81.0,
+      "w": 103
+    },
+    "wing_br": {
+      "h": 80,
+      "offset_x": -10.0,
+      "offset_y": 24.0,
+      "pivot_x": 102.0,
+      "pivot_y": 0.0,
+      "w": 109
+    },
+    "wing_fl": {
+      "h": 100,
+      "offset_x": 40.0,
+      "offset_y": -28.0,
+      "pivot_x": 62.0,
+      "pivot_y": 98.0,
+      "w": 123
+    },
+    "wing_fr": {
+      "h": 98,
+      "offset_x": 40.0,
+      "offset_y": 28.0,
+      "pivot_x": 74.0,
+      "pivot_y": 0.0,
+      "w": 145
+    }
+  },
+  "source": "megala_moth.png",
+  "source_h": 256,
+  "source_w": 256
+}
