@@ -825,6 +825,16 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 	assert(map.stage_drag_placement("mortar", track_bad_spot) and not map.is_staged_placement_valid())
 	map.cancel_staged_placement()
 	assert(not map.has_staged_placement() and GameState.mission.economy["money"] == money_before_zero_cancel, "Cancelling red staged ghost must spend $0")
+	# Verify mobile background lifecycle mutes Master audio on pause and restores cleanly on resume!
+	var m_bus: int = AudioServer.get_bus_index("Master")
+	if m_bus >= 0:
+		var was_muted: bool = AudioServer.is_bus_mute(m_bus)
+		AudioServer.set_bus_mute(m_bus, false)
+		hud_ref._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		assert(AudioServer.is_bus_mute(m_bus), "Backgrounding phone app must mute Master audio bus")
+		hud_ref._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		assert(not AudioServer.is_bus_mute(m_bus), "Returning to phone app must unmute Master audio bus")
+		AudioServer.set_bus_mute(m_bus, was_muted)
 
 	# 4d) Verify Start Menu, all 5 Levels (Levels 1..5), their placement zones, and Hive Destroyer blasts (Level 1 = 3 blasts = 167 dmg)
 	var ba_ref: BaseAttackManager = inst.get_node("BaseAttackManager")

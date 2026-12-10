@@ -305,6 +305,8 @@ var _repositioning_staged: bool = false
 var _staged_drag_start_pos: Vector2 = Vector2.ZERO
 var _staged_ghost_origin_screen: Vector2 = Vector2.ZERO
 var _staged_drag_moved: bool = false
+var _bg_audio_muted: bool = false
+var _pre_bg_master_muted: bool = false
 var start_level_grid: GridContainer = null
 var start_action_grid: GridContainer = null
 var start_subtitle_label: Label = null
@@ -574,8 +576,27 @@ func handle_back_request() -> bool:
 	return false
 
 
+func _set_background_audio_muted(muted: bool) -> void:
+	var m_idx: int = AudioServer.get_bus_index("Master")
+	if m_idx < 0:
+		return
+	if muted:
+		if not _bg_audio_muted:
+			_bg_audio_muted = true
+			_pre_bg_master_muted = AudioServer.is_bus_mute(m_idx)
+			AudioServer.set_bus_mute(m_idx, true)
+	else:
+		if _bg_audio_muted:
+			_bg_audio_muted = false
+			AudioServer.set_bus_mute(m_idx, _pre_bg_master_muted)
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and (_seen_touch_input or DisplayServer.is_touchscreen_available())):
+	var is_mobile_or_web: bool = (OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web") or _seen_touch_input or DisplayServer.is_touchscreen_available())
+	if what == NOTIFICATION_APPLICATION_PAUSED or ((what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT) and is_mobile_or_web):
+		_set_background_audio_muted(true)
+		_active_touches.clear()
+		_repositioning_staged = false
 		if GameState.mission != null and not GameState.mission.is_over and GameState.is_wave_active and not GameState.is_speed_paused:
 			GameState.is_speed_paused = true
 			GameState.speed_changed.emit(GameState.game_speed, true)
@@ -584,6 +605,8 @@ func _notification(what: int) -> void:
 			GameState.save_meta_progress()
 			if AnalyticsManager != null:
 				AnalyticsManager.save_analytics()
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_set_background_audio_muted(false)
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if DisplayServer.get_name() != "headless":
 			GameState.save_meta_progress()
