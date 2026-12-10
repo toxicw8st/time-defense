@@ -23,11 +23,16 @@ var source_size: Vector2 = Vector2(208.0, 174.0)
 var base_scale: float = 1.0
 
 var _limbs_root: Node2D = null
+var _abdomen_pivot: Node2D = null
+var _abdomen_sprite: Sprite2D = null
 var _torso_pivot: Node2D = null
 var _torso_sprite: Sprite2D = null
 var _fx_layer: Node2D = null
 var _tex_torso_clean: Texture2D = null
 var _tex_torso_damaged: Texture2D = null
+var _tex_abdomen_clean: Texture2D = null
+var _tex_abdomen_damaged: Texture2D = null
+var _abdomen_base_pos: Vector2 = Vector2.ZERO
 var _joints: Dictionary = {}
 var _joint_base_pos: Dictionary = {}
 var _part_textures: Dictionary = {}
@@ -39,6 +44,12 @@ var _flying_debris: Array[Dictionary] = []
 const DISMEMBER_THRESHOLDS: Array[Dictionary] = [
 	{"hp": 0.65, "part": "leg_fl", "dir": Vector2(0.90, -1.0)},
 	{"hp": 0.50, "part": "mandible_l", "dir": Vector2(1.15, -0.85)},
+	{"hp": 0.30, "part": "leg_mr", "dir": Vector2(-0.10, 1.0)},
+]
+
+const CARRIER_DISMEMBER: Array[Dictionary] = [
+	{"hp": 0.65, "part": "leg_fl", "dir": Vector2(0.85, -1.0)},
+	{"hp": 0.50, "part": "antenna_l", "dir": Vector2(1.10, -0.90)},
 	{"hp": 0.30, "part": "leg_mr", "dir": Vector2(-0.10, 1.0)},
 ]
 
@@ -83,7 +94,11 @@ var _smoke_puffs: Array[Dictionary] = []
 
 
 static func has_rig_for(enemy_type: String) -> bool:
-	return enemy_type == "juggernaut" or enemy_type == "megala_moth" or enemy_type == "brute"
+	return enemy_type in [
+		"juggernaut", "megala_moth", "brute",
+		"colossus", "freezer_moth", "rewind_beetle",
+		"scrap_barge_queen", "carrier", "thermos_hauler",
+	]
 
 
 static func _load_rig_bundle(enemy_type: String) -> Dictionary:
@@ -119,6 +134,15 @@ static func _load_rig_bundle(enemy_type: String) -> Dictionary:
 		if dimg != null and not dimg.is_empty():
 			dmg_tex = ImageTexture.create_from_image(dimg)
 	textures["torso_damaged"] = dmg_tex if dmg_tex != null else textures.get("torso", null)
+	var admg_path: String = "%s/abdomen_damaged.png" % dir_path
+	if FileAccess.file_exists(admg_path):
+		var admg_tex: Texture2D = load(admg_path) as Texture2D
+		if admg_tex == null:
+			var adimg := Image.load_from_file(ProjectSettings.globalize_path(admg_path))
+			if adimg != null and not adimg.is_empty():
+				admg_tex = ImageTexture.create_from_image(adimg)
+		if admg_tex != null:
+			textures["abdomen_damaged"] = admg_tex
 	var bundle: Dictionary = {"meta": meta, "textures": textures}
 	_rig_cache[enemy_type] = bundle
 	return bundle
@@ -152,6 +176,25 @@ func setup(enemy_type: String, target_draw_w: float) -> bool:
 
 	_tex_torso_clean = textures.get("torso", null)
 	_tex_torso_damaged = textures.get("torso_damaged", _tex_torso_clean)
+	_tex_abdomen_clean = textures.get("abdomen", null)
+	_tex_abdomen_damaged = textures.get("abdomen_damaged", _tex_abdomen_clean)
+	if parts.has("abdomen") and _tex_abdomen_clean != null:
+		var ainfo: Dictionary = parts["abdomen"]
+		_abdomen_pivot = Node2D.new()
+		_abdomen_pivot.name = "AbdomenPivot"
+		_abdomen_base_pos = Vector2(float(ainfo["offset_x"]), float(ainfo["offset_y"]))
+		_abdomen_pivot.position = _abdomen_base_pos
+		add_child(_abdomen_pivot)
+		move_child(_abdomen_pivot, _torso_pivot.get_index())
+		_abdomen_sprite = Sprite2D.new()
+		_abdomen_sprite.name = "AbdomenSprite"
+		_abdomen_sprite.texture = _tex_abdomen_clean
+		_abdomen_sprite.centered = true
+		_abdomen_sprite.position = Vector2(
+			float(ainfo["w"]) * 0.5 - float(ainfo["pivot_x"]),
+			float(ainfo["h"]) * 0.5 - float(ainfo["pivot_y"])
+		)
+		_abdomen_pivot.add_child(_abdomen_sprite)
 
 	for pk in LEG_KEYS + WING_KEYS + ANT_KEYS + ["mandible_l", "mandible_r"]:
 		if not parts.has(pk) or not textures.has(pk):
@@ -361,10 +404,11 @@ func update_rig(
 ) -> void:
 	if _torso_sprite == null:
 		return
+	var is_winged_arch: bool = (archetype == "winged_moth" or archetype == "cryo_moth")
 	if not external_dismember:
 		if hp_ratio > 0.90 and not severed_parts.is_empty():
 			_restore_all_parts()
-		var rules: Array[Dictionary] = MOTH_STANDALONE_DISMEMBER if archetype == "winged_moth" else DISMEMBER_THRESHOLDS
+		var rules: Array[Dictionary] = MOTH_STANDALONE_DISMEMBER if is_winged_arch else (CARRIER_DISMEMBER if _abdomen_pivot != null else DISMEMBER_THRESHOLDS)
 		for d_rule in rules:
 			if hp_ratio <= float(d_rule["hp"]):
 				_sever_part(str(d_rule["part"]), d_rule["dir"])
@@ -376,6 +420,8 @@ func update_rig(
 	if now_half != _is_half_hp:
 		_is_half_hp = now_half
 		_torso_sprite.texture = _tex_torso_damaged if _is_half_hp else _tex_torso_clean
+		if _abdomen_sprite != null:
+			_abdomen_sprite.texture = _tex_abdomen_damaged if _is_half_hp else _tex_abdomen_clean
 		if _is_half_hp and not _half_hp_burst_done:
 			_trigger_half_hp_crack()
 
@@ -398,9 +444,16 @@ func update_rig(
 	if not is_frozen:
 		_fx_time += delta
 		var dir_sign: float = -1.0 if is_rewinding else 1.0
-		# Walk phase in cycles/sec (~1.02 Hz heavy beetle, ~0.90 Hz front-heavy plug-head bulldozer stomp)
-		var base_hz: float = 0.90 if archetype == "plug_head_tank" else 1.02
-		var dmg_hz: float = 1.06 if archetype == "plug_head_tank" else 1.18
+		# Archetype-matched stride/wingbeat frequency (cycles/sec)
+		var base_hz: float = 1.02
+		var dmg_hz: float = 1.18
+		match archetype:
+			"colossus_titan": base_hz = 0.76; dmg_hz = 0.92
+			"plug_head_tank": base_hz = 0.90; dmg_hz = 1.06
+			"chrono_scarab": base_hz = 0.96; dmg_hz = 1.12
+			"weaver_ant": base_hz = 1.08; dmg_hz = 1.24
+			"bloated_carrier", "honeypot_replete": base_hz = 0.92; dmg_hz = 1.10
+			"cryo_moth": base_hz = 1.22; dmg_hz = 1.42
 		var cycles_per_sec: float = (dmg_hz if _is_half_hp else base_hz) * clampf(move_speed_ratio, 0.12, 2.6)
 		walk_phase += delta * cycles_per_sec * dir_sign
 
@@ -425,7 +478,12 @@ func update_rig(
 		var is_left: bool = LEFT_LEGS.has(lk)
 		var bm: Dictionary = LEG_BIOMECH.get(lk, {"amp": 0.32, "bias": 0.0, "ripple": 0.0})
 		var cycle_p: float = walk_phase + (0.0 if in_group_a else 0.5) + float(bm["ripple"])
-		var duty_v: float = 0.62 if archetype == "plug_head_tank" else 0.58
+		var duty_v: float = 0.58
+		match archetype:
+			"colossus_titan", "bloated_carrier", "honeypot_replete": duty_v = 0.64
+			"plug_head_tank": duty_v = 0.62
+			"chrono_scarab": duty_v = 0.60
+			"weaver_ant": duty_v = 0.54
 		var st: Vector2 = _eval_beetle_stride(cycle_p, duty_v)
 		var fwd_pos: float = st.x # +1 = anterior reach, -1 = posterior push end
 		var lift: float = st.y    # 0 = planted on ground, 1 = peak swing lift
@@ -497,6 +555,13 @@ func update_rig(
 	_torso_pivot.position = Vector2(heave_x, heave_y)
 	_torso_pivot.rotation = limp_lurch + hit_k * 0.07 * sin(_fx_time * 45.0)
 	_torso_pivot.scale = Vector2(1.0 + breath - hit_k * 0.11, 1.0 - breath * 0.6 + hit_k * 0.11)
+	# 3b) Hinged trailing abdomen (Grub-Sack egg sac pulsing & Thermos-Pot sloshing flask!)
+	if _abdomen_pivot != null:
+		var lag_sway: float = sin(walk_phase * TAU - 0.95) * (0.105 if missing_legs > 0 else 0.058)
+		var sac_pulse: float = sin(_fx_time * (6.2 if _is_half_hp else 3.6)) * (0.055 if archetype == "bloated_carrier" else 0.024)
+		_abdomen_pivot.position = _abdomen_base_pos + Vector2(heave_x * 0.85 - hit_k * 3.5, heave_y * 0.75)
+		_abdomen_pivot.rotation = lag_sway + limp_lurch * 0.45 - hit_k * 0.12 * sin(_fx_time * 38.0)
+		_abdomen_pivot.scale = Vector2(1.0 + sac_pulse - hit_k * 0.08, 1.0 - sac_pulse * 0.55 + hit_k * 0.10)
 
 	# 4) Status tint + crisp white-hot hit flash + warm enraged molten shimmer below 50% HP
 	var final_mod: Color = status_tint
@@ -558,7 +623,7 @@ func update_rig(
 		else:
 			sm["pos"] = (sm["pos"] as Vector2) + (sm["vel"] as Vector2) * delta
 
-	if _fx_layer != null and (_is_half_hp or not severed_parts.is_empty() or not _sparks.is_empty() or not _smoke_puffs.is_empty() or not _flying_debris.is_empty() or hit_k > 0.01):
+	if _fx_layer != null and (_is_half_hp or archetype == "chrono_scarab" or not severed_parts.is_empty() or not _sparks.is_empty() or not _smoke_puffs.is_empty() or not _flying_debris.is_empty() or hit_k > 0.01):
 		_fx_layer.queue_redraw()
 
 
@@ -583,15 +648,27 @@ func _draw_fx_layer() -> void:
 		_fx_layer.draw_set_transform(pos_d, rot_d, Vector2.ONE * (1.0 - u_d * 0.15))
 		_fx_layer.draw_texture(tex_d, -piv_d, Color(0.85, 0.80, 0.78, alpha_d))
 	_fx_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# Soft pulsing crack aura when <50% HP (chrono-cyan for Megala-Moth, molten furnace for Bore-Major)
+	# Soft pulsing crack aura when <50% HP (themed per alien energy palette)
 	if _is_half_hp:
 		var glow_a: float = 0.16 + 0.12 * (0.5 + 0.5 * sin(_fx_time * 8.5))
-		if archetype == "winged_moth":
-			_fx_layer.draw_circle(Vector2(8.0, 0.0), 26.0, Color(0.20, 0.92, 1.0, glow_a))
-			_fx_layer.draw_circle(Vector2(8.0, 0.0), 13.0, Color(1.0, 0.88, 0.36, glow_a * 0.85))
+		if archetype == "winged_moth" or archetype == "cryo_moth" or archetype == "honeypot_replete":
+			var gx: float = -24.0 if archetype == "honeypot_replete" else 8.0
+			_fx_layer.draw_circle(Vector2(gx, 0.0), 26.0, Color(0.20, 0.92, 1.0, glow_a))
+			_fx_layer.draw_circle(Vector2(gx, 0.0), 13.0, Color(1.0, 0.88, 0.36, glow_a * 0.85))
+		elif archetype == "colossus_titan":
+			_fx_layer.draw_circle(Vector2(-10.0, 0.0), 28.0, Color(0.88, 0.22, 0.96, glow_a))
+			_fx_layer.draw_circle(Vector2(18.0, -4.0), 18.0, Color(1.0, 0.55, 0.16, glow_a * 0.9))
+		elif archetype == "chrono_scarab":
+			_fx_layer.draw_circle(Vector2(-25.0, 0.0), 26.0, Color(0.24, 0.92, 1.0, glow_a))
 		else:
 			_fx_layer.draw_circle(Vector2(-12.0, -4.0), 22.0, Color(1.0, 0.42, 0.08, glow_a))
 			_fx_layer.draw_circle(Vector2(20.0, -10.0), 18.0, Color(1.0, 0.52, 0.12, glow_a * 0.9))
+	# Rewind-Beetle live ticking/rewinding crimson clock second-hand!
+	if archetype == "chrono_scarab":
+		var clk_c := Vector2(-25.0, 0.0) + _torso_pivot.position
+		var clk_ang: float = walk_phase * TAU * 0.65
+		_fx_layer.draw_line(clk_c, clk_c + Vector2(cos(clk_ang), sin(clk_ang)) * 34.0, Color(1.0, 0.24, 0.18, 0.92), 2.4)
+		_fx_layer.draw_circle(clk_c, 3.6, Color(0.95, 0.78, 0.34, 1.0))
 	# Rising dark soot smoke puffs
 	for sm in _smoke_puffs:
 		var u: float = clampf(float(sm["t"]) / maxf(0.05, float(sm["max_t"])), 0.0, 1.0)

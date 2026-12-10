@@ -1318,6 +1318,22 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	brute_t.hp = brute_t.max_hp * 0.25
 	brute_t._sync_body_sprite(0.05)
 	assert(brute_t._rig._is_half_hp and brute_t._rig.severed_parts.size() == 3, "Critical Plug-Head must crack armor and sever 2 legs + 1 mandible")
+	# Verify Batch-6 Method-3 cutout rigs (colossus, freezer_moth, rewind_beetle, scrap_barge_queen, carrier, thermos_hauler)
+	for rig_chk in [
+		{"id": "colossus", "min_j": 8, "abd": false},
+		{"id": "freezer_moth", "min_j": 6, "abd": false},
+		{"id": "rewind_beetle", "min_j": 8, "abd": false},
+		{"id": "scrap_barge_queen", "min_j": 10, "abd": false},
+		{"id": "carrier", "min_j": 8, "abd": true},
+		{"id": "thermos_hauler", "min_j": 8, "abd": true},
+	]:
+		var re_u: EnemyUnit = map.spawn_enemy(str(rig_chk["id"]), 25)
+		assert(re_u._rig != null and re_u._rig._joints.size() >= int(rig_chk["min_j"]), "Method-3 rig missing/under-jointed for %s" % str(rig_chk["id"]))
+		if bool(rig_chk["abd"]):
+			assert(re_u._rig._abdomen_pivot != null and re_u._rig._abdomen_sprite != null, "Hinged abdomen missing for %s" % str(rig_chk["id"]))
+		re_u.hp = re_u.max_hp * 0.25
+		re_u._sync_body_sprite(0.05)
+		assert(re_u._rig._is_half_hp and re_u._rig.severed_parts.size() == 3, "Critical %s must swap damaged textures and sever 3 parts" % str(rig_chk["id"]))
 
 	# 4e) Enemy Inspector Card & RecipesOverlay responsive layout across all 3 viewports
 	map.inspect_enemy(jugg_s)

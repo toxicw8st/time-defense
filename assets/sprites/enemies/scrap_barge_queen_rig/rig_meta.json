@@ -1,0 +1,98 @@
+{
+  "archetype": "weaver_ant",
+  "center_x": 108.0,
+  "center_y": 98.5,
+  "parts": {
+    "antenna_l": {
+      "h": 34,
+      "offset_x": 70.0,
+      "offset_y": -14.5,
+      "pivot_x": 1.0,
+      "pivot_y": 31.0,
+      "w": 39
+    },
+    "antenna_r": {
+      "h": 38,
+      "offset_x": 70.0,
+      "offset_y": 15.5,
+      "pivot_x": 1.0,
+      "pivot_y": 2.0,
+      "w": 39
+    },
+    "leg_bl": {
+      "h": 50,
+      "offset_x": -38.0,
+      "offset_y": -36.5,
+      "pivot_x": 60.0,
+      "pivot_y": 43.0,
+      "w": 71
+    },
+    "leg_br": {
+      "h": 48,
+      "offset_x": -38.0,
+      "offset_y": 37.5,
+      "pivot_x": 61.0,
+      "pivot_y": 6.0,
+      "w": 72
+    },
+    "leg_fl": {
+      "h": 49,
+      "offset_x": 26.0,
+      "offset_y": -26.5,
+      "pivot_x": 10.0,
+      "pivot_y": 43.0,
+      "w": 68
+    },
+    "leg_fr": {
+      "h": 54,
+      "offset_x": 26.0,
+      "offset_y": 27.5,
+      "pivot_x": 10.0,
+      "pivot_y": 5.0,
+      "w": 68
+    },
+    "leg_ml": {
+      "h": 59,
+      "offset_x": 8.0,
+      "offset_y": -46.5,
+      "pivot_x": 23.0,
+      "pivot_y": 52.0,
+      "w": 33
+    },
+    "leg_mr": {
+      "h": 57,
+      "offset_x": 8.0,
+      "offset_y": 47.5,
+      "pivot_x": 23.0,
+      "pivot_y": 6.0,
+      "w": 33
+    },
+    "mandible_l": {
+      "h": 20,
+      "offset_x": 72.0,
+      "offset_y": -8.5,
+      "pivot_x": 2.0,
+      "pivot_y": 9.0,
+      "w": 26
+    },
+    "mandible_r": {
+      "h": 20,
+      "offset_x": 72.0,
+      "offset_y": 9.5,
+      "pivot_x": 2.0,
+      "pivot_y": 11.0,
+      "w": 26
+    },
+    "torso": {
+      "h": 103,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": 108.0,
+      "pivot_y": 50.5,
+      "w": 185
+    }
+  },
+  "source": "scrap_barge_queen.png",
+  "source_h": 197,
+  "source_w": 216
+}

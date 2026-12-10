@@ -1,0 +1,82 @@
+{
+  "archetype": "colossus_titan",
+  "center_x": 114.0,
+  "center_y": 108.0,
+  "parts": {
+    "leg_bl": {
+      "h": 39,
+      "offset_x": -46.0,
+      "offset_y": -48.0,
+      "pivot_x": 68.0,
+      "pivot_y": 35.0,
+      "w": 81
+    },
+    "leg_br": {
+      "h": 45,
+      "offset_x": -42.0,
+      "offset_y": 42.0,
+      "pivot_x": 70.0,
+      "pivot_y": 4.0,
+      "w": 88
+    },
+    "leg_fl": {
+      "h": 56,
+      "offset_x": 18.0,
+      "offset_y": -40.0,
+      "pivot_x": 12.0,
+      "pivot_y": 52.0,
+      "w": 62
+    },
+    "leg_fr": {
+      "h": 68,
+      "offset_x": 18.0,
+      "offset_y": 38.0,
+      "pivot_x": 14.0,
+      "pivot_y": 4.0,
+      "w": 65
+    },
+    "leg_ml": {
+      "h": 64,
+      "offset_x": -8.0,
+      "offset_y": -48.0,
+      "pivot_x": 19.0,
+      "pivot_y": 60.0,
+      "w": 32
+    },
+    "leg_mr": {
+      "h": 68,
+      "offset_x": -10.0,
+      "offset_y": 44.0,
+      "pivot_x": 18.0,
+      "pivot_y": 4.0,
+      "w": 31
+    },
+    "mandible_l": {
+      "h": 39,
+      "offset_x": 60.0,
+      "offset_y": -22.0,
+      "pivot_x": 8.0,
+      "pivot_y": 19.0,
+      "w": 62
+    },
+    "mandible_r": {
+      "h": 39,
+      "offset_x": 60.0,
+      "offset_y": 22.0,
+      "pivot_x": 10.0,
+      "pivot_y": 13.0,
+      "w": 64
+    },
+    "torso": {
+      "h": 112,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": 109.0,
+      "pivot_y": 64.0,
+      "w": 197
+    }
+  },
+  "source": "colossus.png",
+  "source_h": 216,
+  "source_w": 228
+}

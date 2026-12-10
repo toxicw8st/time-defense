@@ -1,0 +1,82 @@
+{
+  "archetype": "chrono_scarab",
+  "center_x": 110.0,
+  "center_y": 94.5,
+  "parts": {
+    "leg_bl": {
+      "h": 29,
+      "offset_x": -46.0,
+      "offset_y": -70.5,
+      "pivot_x": 39.0,
+      "pivot_y": 20.0,
+      "w": 55
+    },
+    "leg_br": {
+      "h": 30,
+      "offset_x": -46.0,
+      "offset_y": 70.5,
+      "pivot_x": 41.0,
+      "pivot_y": 10.0,
+      "w": 57
+    },
+    "leg_fl": {
+      "h": 35,
+      "offset_x": 44.0,
+      "offset_y": -60.5,
+      "pivot_x": 12.0,
+      "pivot_y": 15.0,
+      "w": 55
+    },
+    "leg_fr": {
+      "h": 34,
+      "offset_x": 44.0,
+      "offset_y": 60.5,
+      "pivot_x": 12.0,
+      "pivot_y": 20.0,
+      "w": 51
+    },
+    "leg_ml": {
+      "h": 33,
+      "offset_x": 6.0,
+      "offset_y": -72.5,
+      "pivot_x": 40.0,
+      "pivot_y": 22.0,
+      "w": 62
+    },
+    "leg_mr": {
+      "h": 28,
+      "offset_x": 6.0,
+      "offset_y": 72.5,
+      "pivot_x": 33.0,
+      "pivot_y": 6.0,
+      "w": 46
+    },
+    "mandible_l": {
+      "h": 32,
+      "offset_x": 78.0,
+      "offset_y": -18.5,
+      "pivot_x": 6.0,
+      "pivot_y": 12.0,
+      "w": 38
+    },
+    "mandible_r": {
+      "h": 29,
+      "offset_x": 78.0,
+      "offset_y": 18.5,
+      "pivot_x": 5.0,
+      "pivot_y": 19.0,
+      "w": 37
+    },
+    "torso": {
+      "h": 152,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": 109.0,
+      "pivot_y": 75.5,
+      "w": 192
+    }
+  },
+  "source": "rewind_beetle.png",
+  "source_h": 189,
+  "source_w": 220
+}

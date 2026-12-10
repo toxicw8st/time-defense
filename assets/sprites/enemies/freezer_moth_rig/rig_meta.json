@@ -1,0 +1,66 @@
+{
+  "archetype": "cryo_moth",
+  "center_x": 83.0,
+  "center_y": 96.0,
+  "parts": {
+    "antenna_l": {
+      "h": 35,
+      "offset_x": 61.0,
+      "offset_y": -10.0,
+      "pivot_x": -2.0,
+      "pivot_y": 29.0,
+      "w": 20
+    },
+    "antenna_r": {
+      "h": 36,
+      "offset_x": 61.0,
+      "offset_y": 10.0,
+      "pivot_x": -2.0,
+      "pivot_y": 5.0,
+      "w": 20
+    },
+    "torso": {
+      "h": 57,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": 82.0,
+      "pivot_y": 28.0,
+      "w": 155
+    },
+    "wing_bl": {
+      "h": 41,
+      "offset_x": -5.0,
+      "offset_y": -20.0,
+      "pivot_x": 34.0,
+      "pivot_y": 37.0,
+      "w": 47
+    },
+    "wing_br": {
+      "h": 38,
+      "offset_x": -5.0,
+      "offset_y": 20.0,
+      "pivot_x": 34.0,
+      "pivot_y": 3.0,
+      "w": 47
+    },
+    "wing_fl": {
+      "h": 77,
+      "offset_x": 23.0,
+      "offset_y": -22.0,
+      "pivot_x": 35.0,
+      "pivot_y": 74.0,
+      "w": 48
+    },
+    "wing_fr": {
+      "h": 76,
+      "offset_x": 23.0,
+      "offset_y": 22.0,
+      "pivot_x": 38.0,
+      "pivot_y": 2.0,
+      "w": 51
+    }
+  },
+  "source": "freezer_moth.png",
+  "source_h": 192,
+  "source_w": 166
+}

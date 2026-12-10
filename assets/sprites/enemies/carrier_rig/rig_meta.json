@@ -1,0 +1,90 @@
+{
+  "archetype": "bloated_carrier",
+  "center_x": 100.0,
+  "center_y": 50.5,
+  "parts": {
+    "abdomen": {
+      "h": 101,
+      "offset_x": 36.0,
+      "offset_y": 0.5,
+      "pivot_x": 136.0,
+      "pivot_y": 51.0,
+      "w": 140
+    },
+    "antenna_l": {
+      "h": 13,
+      "offset_x": 78.0,
+      "offset_y": -7.5,
+      "pivot_x": -1.0,
+      "pivot_y": 12.0,
+      "w": 21
+    },
+    "antenna_r": {
+      "h": 13,
+      "offset_x": 78.0,
+      "offset_y": 7.5,
+      "pivot_x": -2.0,
+      "pivot_y": 0.0,
+      "w": 20
+    },
+    "leg_bl": {
+      "h": 17,
+      "offset_x": 40.0,
+      "offset_y": -9.5,
+      "pivot_x": 22.0,
+      "pivot_y": 32.0,
+      "w": 22
+    },
+    "leg_br": {
+      "h": 38,
+      "offset_x": 40.0,
+      "offset_y": 9.5,
+      "pivot_x": 21.0,
+      "pivot_y": 1.0,
+      "w": 29
+    },
+    "leg_fl": {
+      "h": 24,
+      "offset_x": 61.0,
+      "offset_y": -8.5,
+      "pivot_x": 5.0,
+      "pivot_y": 24.0,
+      "w": 29
+    },
+    "leg_fr": {
+      "h": 28,
+      "offset_x": 61.0,
+      "offset_y": 8.5,
+      "pivot_x": 5.0,
+      "pivot_y": -1.0,
+      "w": 30
+    },
+    "leg_ml": {
+      "h": 32,
+      "offset_x": 51.0,
+      "offset_y": -9.5,
+      "pivot_x": 8.0,
+      "pivot_y": 31.0,
+      "w": 16
+    },
+    "leg_mr": {
+      "h": 37,
+      "offset_x": 51.0,
+      "offset_y": 9.5,
+      "pivot_x": 8.0,
+      "pivot_y": 0.0,
+      "w": 16
+    },
+    "torso": {
+      "h": 29,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": -31.0,
+      "pivot_y": 14.5,
+      "w": 59
+    }
+  },
+  "source": "carrier.png",
+  "source_h": 101,
+  "source_w": 200
+}

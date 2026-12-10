@@ -1,0 +1,90 @@
+{
+  "archetype": "honeypot_replete",
+  "center_x": 102.0,
+  "center_y": 56.5,
+  "parts": {
+    "abdomen": {
+      "h": 110,
+      "offset_x": 28.0,
+      "offset_y": -0.5,
+      "pivot_x": 130.0,
+      "pivot_y": 56.0,
+      "w": 133
+    },
+    "antenna_l": {
+      "h": 21,
+      "offset_x": 78.0,
+      "offset_y": -7.5,
+      "pivot_x": 3.0,
+      "pivot_y": 22.0,
+      "w": 27
+    },
+    "antenna_r": {
+      "h": 19,
+      "offset_x": 78.0,
+      "offset_y": 7.5,
+      "pivot_x": 1.0,
+      "pivot_y": 1.0,
+      "w": 25
+    },
+    "leg_bl": {
+      "h": 52,
+      "offset_x": 34.0,
+      "offset_y": -7.5,
+      "pivot_x": 29.0,
+      "pivot_y": 49.0,
+      "w": 35
+    },
+    "leg_br": {
+      "h": 51,
+      "offset_x": 34.0,
+      "offset_y": 7.5,
+      "pivot_x": 30.0,
+      "pivot_y": 2.0,
+      "w": 33
+    },
+    "leg_fl": {
+      "h": 34,
+      "offset_x": 55.0,
+      "offset_y": -6.5,
+      "pivot_x": 5.0,
+      "pivot_y": 34.0,
+      "w": 34
+    },
+    "leg_fr": {
+      "h": 33,
+      "offset_x": 55.0,
+      "offset_y": 6.5,
+      "pivot_x": 5.0,
+      "pivot_y": -1.0,
+      "w": 34
+    },
+    "leg_ml": {
+      "h": 49,
+      "offset_x": 45.0,
+      "offset_y": -7.5,
+      "pivot_x": 7.0,
+      "pivot_y": 48.0,
+      "w": 13
+    },
+    "leg_mr": {
+      "h": 48,
+      "offset_x": 45.0,
+      "offset_y": 7.5,
+      "pivot_x": 7.0,
+      "pivot_y": 0.0,
+      "w": 13
+    },
+    "torso": {
+      "h": 27,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": -24.0,
+      "pivot_y": 14.5,
+      "w": 65
+    }
+  },
+  "source": "thermos_hauler.png",
+  "source_h": 113,
+  "source_w": 204
+}
