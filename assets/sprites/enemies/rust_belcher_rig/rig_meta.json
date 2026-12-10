@@ -1,0 +1,90 @@
+{
+  "archetype": "rust_bomber",
+  "center_x": 88.0,
+  "center_y": 63.5,
+  "parts": {
+    "abdomen": {
+      "h": 76,
+      "offset_x": 3.0,
+      "offset_y": -0.5,
+      "pivot_x": 91.0,
+      "pivot_y": 41.0,
+      "w": 92
+    },
+    "antenna_l": {
+      "h": 19,
+      "offset_x": 60.0,
+      "offset_y": -10.5,
+      "pivot_x": 6.0,
+      "pivot_y": 17.0,
+      "w": 34
+    },
+    "antenna_r": {
+      "h": 19,
+      "offset_x": 60.0,
+      "offset_y": 10.5,
+      "pivot_x": 0.0,
+      "pivot_y": 3.0,
+      "w": 28
+    },
+    "leg_bl": {
+      "h": 20,
+      "offset_x": 6.0,
+      "offset_y": -9.5,
+      "pivot_x": 50.0,
+      "pivot_y": 49.0,
+      "w": 28
+    },
+    "leg_br": {
+      "h": 18,
+      "offset_x": 6.0,
+      "offset_y": 9.5,
+      "pivot_x": 50.0,
+      "pivot_y": -29.0,
+      "w": 22
+    },
+    "leg_fl": {
+      "h": 35,
+      "offset_x": 28.0,
+      "offset_y": -11.5,
+      "pivot_x": 5.0,
+      "pivot_y": 33.0,
+      "w": 42
+    },
+    "leg_fr": {
+      "h": 36,
+      "offset_x": 28.0,
+      "offset_y": 11.5,
+      "pivot_x": 5.0,
+      "pivot_y": 1.0,
+      "w": 42
+    },
+    "leg_ml": {
+      "h": 56,
+      "offset_x": 16.0,
+      "offset_y": -11.5,
+      "pivot_x": 8.0,
+      "pivot_y": 52.0,
+      "w": 16
+    },
+    "leg_mr": {
+      "h": 55,
+      "offset_x": 16.0,
+      "offset_y": 11.5,
+      "pivot_x": 8.0,
+      "pivot_y": 3.0,
+      "w": 16
+    },
+    "torso": {
+      "h": 32,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": 0.0,
+      "pivot_y": 16.5,
+      "w": 71
+    }
+  },
+  "source": "rust_belcher.png",
+  "source_h": 127,
+  "source_w": 176
+}

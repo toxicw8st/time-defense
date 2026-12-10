@@ -308,8 +308,17 @@ func _sync_body_sprite(dt: float = 0.016) -> void:
 		var r_mod := Color(1.16, 0.84, 1.18, 1.0) if rift_mutation_tier > 0 else Color.WHITE
 		if GameState.is_enemies_frozen:
 			r_mod = Color(0.58, 0.92, 1.0, 1.0)
+		elif enemy_type == "mender" and (regen_suppressed_timer > 0.0 or decay_ticks_remaining > 0 or armor_shred_stacks > 0):
+			r_mod = Color(0.78, 0.72, 0.62, 1.0)
+		if enemy_type == "stalker" and is_effectively_cloaked():
+			r_mod.a = 0.34 + 0.14 * sin(anim_time * 9.0)
+		if enemy_type == "thermos_hauler" and is_time_echo:
+			r_mod = Color(0.55, 0.94, 1.0, 0.62)
 		var is_stopped_r: bool = GameState.is_enemies_frozen or stun_remaining > 0.0
 		var spd_ratio: float = clampf(get_current_move_speed() / maxf(1.0, base_speed), 0.12, 2.5)
+		if enemy_type == "crawler":
+			var side_r := Vector2(-last_tangent.y, last_tangent.x)
+			_rig.position = side_r * (float((enemy_id % 5) - 2) * 3.4)
 		_rig.rotation = last_tangent.angle()
 		_rig.update_rig(dt, spd_ratio, hp / maxf(1.0, max_hp), r_mod, is_stopped_r, false)
 		return

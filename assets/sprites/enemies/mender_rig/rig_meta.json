@@ -1,0 +1,82 @@
+{
+  "archetype": "mold_nurse",
+  "center_x": 84.0,
+  "center_y": 71.0,
+  "parts": {
+    "antenna_l": {
+      "h": 20,
+      "offset_x": 60.0,
+      "offset_y": -13.0,
+      "pivot_x": 6.0,
+      "pivot_y": 12.0,
+      "w": 30
+    },
+    "antenna_r": {
+      "h": 18,
+      "offset_x": 60.0,
+      "offset_y": 13.0,
+      "pivot_x": 6.0,
+      "pivot_y": 7.0,
+      "w": 30
+    },
+    "leg_bl": {
+      "h": 20,
+      "offset_x": -24.0,
+      "offset_y": -39.0,
+      "pivot_x": 51.0,
+      "pivot_y": 15.0,
+      "w": 63
+    },
+    "leg_br": {
+      "h": 18,
+      "offset_x": -24.0,
+      "offset_y": 39.0,
+      "pivot_x": 51.0,
+      "pivot_y": 2.0,
+      "w": 63
+    },
+    "leg_fl": {
+      "h": 26,
+      "offset_x": 32.0,
+      "offset_y": -27.0,
+      "pivot_x": 10.0,
+      "pivot_y": 22.0,
+      "w": 50
+    },
+    "leg_fr": {
+      "h": 25,
+      "offset_x": 32.0,
+      "offset_y": 27.0,
+      "pivot_x": 6.0,
+      "pivot_y": 4.0,
+      "w": 46
+    },
+    "leg_ml": {
+      "h": 38,
+      "offset_x": 10.0,
+      "offset_y": -37.0,
+      "pivot_x": 26.0,
+      "pivot_y": 34.0,
+      "w": 42
+    },
+    "leg_mr": {
+      "h": 38,
+      "offset_x": 10.0,
+      "offset_y": 37.0,
+      "pivot_x": 26.0,
+      "pivot_y": 4.0,
+      "w": 37
+    },
+    "torso": {
+      "h": 85,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "pivot_x": 84.0,
+      "pivot_y": 42.0,
+      "w": 154
+    }
+  },
+  "source": "mender.png",
+  "source_h": 142,
+  "source_w": 168
+}

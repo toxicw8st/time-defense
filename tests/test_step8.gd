@@ -1318,7 +1318,7 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	brute_t.hp = brute_t.max_hp * 0.25
 	brute_t._sync_body_sprite(0.05)
 	assert(brute_t._rig._is_half_hp and brute_t._rig.severed_parts.size() == 3, "Critical Plug-Head must crack armor and sever 2 legs + 1 mandible")
-	# Verify Batch-6 Method-3 cutout rigs (colossus, freezer_moth, rewind_beetle, scrap_barge_queen, carrier, thermos_hauler)
+	# Verify all remaining 14 Method-3 cutout rigs (17 / 17 complete Rock-42 roster!)
 	for rig_chk in [
 		{"id": "colossus", "min_j": 8, "abd": false},
 		{"id": "freezer_moth", "min_j": 6, "abd": false},
@@ -1326,6 +1326,14 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 		{"id": "scrap_barge_queen", "min_j": 10, "abd": false},
 		{"id": "carrier", "min_j": 8, "abd": true},
 		{"id": "thermos_hauler", "min_j": 8, "abd": true},
+		{"id": "crawler", "min_j": 10, "abd": false},
+		{"id": "rusher", "min_j": 6, "abd": false},
+		{"id": "blitzer", "min_j": 10, "abd": false},
+		{"id": "stutter_hopper", "min_j": 10, "abd": false},
+		{"id": "stalker", "min_j": 8, "abd": false},
+		{"id": "rust_belcher", "min_j": 8, "abd": true},
+		{"id": "mender", "min_j": 8, "abd": false},
+		{"id": "conduit", "min_j": 10, "abd": false},
 	]:
 		var re_u: EnemyUnit = map.spawn_enemy(str(rig_chk["id"]), 25)
 		assert(re_u._rig != null and re_u._rig._joints.size() >= int(rig_chk["min_j"]), "Method-3 rig missing/under-jointed for %s" % str(rig_chk["id"]))

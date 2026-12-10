@@ -53,6 +53,12 @@ const CARRIER_DISMEMBER: Array[Dictionary] = [
 	{"hp": 0.30, "part": "leg_mr", "dir": Vector2(-0.10, 1.0)},
 ]
 
+const ALATE_DISMEMBER: Array[Dictionary] = [
+	{"hp": 0.65, "part": "wing_fl", "dir": Vector2(-0.35, -1.0)},
+	{"hp": 0.45, "part": "antenna_l", "dir": Vector2(1.10, -0.80)},
+	{"hp": 0.30, "part": "wing_fr", "dir": Vector2(-0.35, 1.0)},
+]
+
 const MOTH_STANDALONE_DISMEMBER: Array[Dictionary] = [
 	{"hp": 0.65, "part": "wing_fl", "dir": Vector2(0.25, -1.0)},
 	{"hp": 0.50, "part": "wing_fr", "dir": Vector2(0.25, 1.0)},
@@ -98,6 +104,8 @@ static func has_rig_for(enemy_type: String) -> bool:
 		"juggernaut", "megala_moth", "brute",
 		"colossus", "freezer_moth", "rewind_beetle",
 		"scrap_barge_queen", "carrier", "thermos_hauler",
+		"crawler", "rusher", "blitzer", "stutter_hopper",
+		"stalker", "rust_belcher", "mender", "conduit",
 	]
 
 
@@ -408,7 +416,7 @@ func update_rig(
 	if not external_dismember:
 		if hp_ratio > 0.90 and not severed_parts.is_empty():
 			_restore_all_parts()
-		var rules: Array[Dictionary] = MOTH_STANDALONE_DISMEMBER if is_winged_arch else (CARRIER_DISMEMBER if _abdomen_pivot != null else DISMEMBER_THRESHOLDS)
+		var rules: Array[Dictionary] = MOTH_STANDALONE_DISMEMBER if is_winged_arch else (ALATE_DISMEMBER if archetype == "alate_flier" else (CARRIER_DISMEMBER if (_abdomen_pivot != null or not _joints.has("mandible_l")) else DISMEMBER_THRESHOLDS))
 		for d_rule in rules:
 			if hp_ratio <= float(d_rule["hp"]):
 				_sever_part(str(d_rule["part"]), d_rule["dir"])
@@ -451,9 +459,14 @@ func update_rig(
 			"colossus_titan": base_hz = 0.76; dmg_hz = 0.92
 			"plug_head_tank": base_hz = 0.90; dmg_hz = 1.06
 			"chrono_scarab": base_hz = 0.96; dmg_hz = 1.12
-			"weaver_ant": base_hz = 1.08; dmg_hz = 1.24
-			"bloated_carrier", "honeypot_replete": base_hz = 0.92; dmg_hz = 1.10
+			"weaver_ant", "dish_drummer": base_hz = 1.08; dmg_hz = 1.24
+			"bloated_carrier", "honeypot_replete", "mold_nurse": base_hz = 0.94; dmg_hz = 1.12
+			"rust_bomber": base_hz = 1.05; dmg_hz = 1.28
 			"cryo_moth": base_hz = 1.22; dmg_hz = 1.42
+			"alate_flier": base_hz = 1.45; dmg_hz = 1.72
+			"worker_termite": base_hz = 1.55; dmg_hz = 1.80
+			"ghost_ambusher", "trap_jaw_ant": base_hz = 1.60; dmg_hz = 1.85
+			"silver_sprinter": base_hz = 2.05; dmg_hz = 2.35
 		var cycles_per_sec: float = (dmg_hz if _is_half_hp else base_hz) * clampf(move_speed_ratio, 0.12, 2.6)
 		walk_phase += delta * cycles_per_sec * dir_sign
 
@@ -482,8 +495,13 @@ func update_rig(
 		match archetype:
 			"colossus_titan", "bloated_carrier", "honeypot_replete": duty_v = 0.64
 			"plug_head_tank": duty_v = 0.62
-			"chrono_scarab": duty_v = 0.60
+			"chrono_scarab", "mold_nurse": duty_v = 0.60
+			"rust_bomber": duty_v = 0.58
+			"dish_drummer": duty_v = 0.56
 			"weaver_ant": duty_v = 0.54
+			"worker_termite", "trap_jaw_ant": duty_v = 0.50
+			"ghost_ambusher": duty_v = 0.48
+			"silver_sprinter": duty_v = 0.44
 		var st: Vector2 = _eval_beetle_stride(cycle_p, duty_v)
 		var fwd_pos: float = st.x # +1 = anterior reach, -1 = posterior push end
 		var lift: float = st.y    # 0 = planted on ground, 1 = peak swing lift
@@ -512,7 +530,8 @@ func update_rig(
 		var wj: Node2D = _joints[wk]
 		var is_left_w: bool = LEFT_LEGS.has(wk)
 		var is_rear_w: bool = (wk == "wing_bl" or wk == "wing_br")
-		var w_phase: float = walk_phase * 1.45 - (0.07 if is_rear_w else 0.0)
+		var w_mult: float = 2.15 if archetype == "alate_flier" else 1.45
+		var w_phase: float = walk_phase * w_mult - (0.07 if is_rear_w else 0.0)
 		var wb: Vector2 = _eval_moth_wingbeat(w_phase)
 		var fwd_s: float = 1.0 if is_left_w else -1.0
 		var ph_hit: float = clampf(float(_part_hit_timers.get(wk, 0.0)) / 0.18, 0.0, 1.0)
@@ -532,11 +551,15 @@ func update_rig(
 		aj.rotation = ant_w * (0.19 if _is_half_hp else 0.10) + ((-1.0 if is_left_a else 1.0) * hit_k * 0.28)
 		aj.position = _joint_base_pos[ak] + Vector2(-hit_k * 6.5, 0.0)
 
-	# 2) Mandibles: rhythmic chomp on walk, frantic single-jaw snap when top mandible is blown off!
+	# 2) Mandibles: rhythmic chomp on walk; spring-loaded violent snap on Trap-Skipper (Odontomachus)!
 	var jaw_rad: float = walk_phase * TAU
 	var jaw_freq: float = 1.6 if _is_half_hp else 0.85
 	var jaw_wave: float = 0.5 + 0.5 * sin(jaw_rad * jaw_freq)
 	var jaw_open: float = (0.10 + 0.24 * jaw_wave if _is_half_hp else 0.04 + 0.14 * jaw_wave) + hit_k * 0.32
+	if archetype == "trap_jaw_ant":
+		var snap_p: float = fposmod(walk_phase * 0.65, 1.0)
+		var snap_close: float = sin(clampf((snap_p - 0.82) / 0.14, 0.0, 1.0) * PI) if snap_p >= 0.82 else 0.0
+		jaw_open = 0.06 - (snap_close * 0.68 + hit_k * 0.45)
 	if _joints.has("mandible_l") and not severed_parts.has("mandible_l"):
 		_joints["mandible_l"].rotation = -jaw_open
 		_joints["mandible_l"].position = _joint_base_pos["mandible_l"] + Vector2(-hit_k * 7.5, 0.0)
@@ -651,10 +674,12 @@ func _draw_fx_layer() -> void:
 	# Soft pulsing crack aura when <50% HP (themed per alien energy palette)
 	if _is_half_hp:
 		var glow_a: float = 0.16 + 0.12 * (0.5 + 0.5 * sin(_fx_time * 8.5))
-		if archetype == "winged_moth" or archetype == "cryo_moth" or archetype == "honeypot_replete":
+		if archetype in ["winged_moth", "cryo_moth", "honeypot_replete", "ghost_ambusher", "dish_drummer", "silver_sprinter", "trap_jaw_ant"]:
 			var gx: float = -24.0 if archetype == "honeypot_replete" else 8.0
-			_fx_layer.draw_circle(Vector2(gx, 0.0), 26.0, Color(0.20, 0.92, 1.0, glow_a))
-			_fx_layer.draw_circle(Vector2(gx, 0.0), 13.0, Color(1.0, 0.88, 0.36, glow_a * 0.85))
+			_fx_layer.draw_circle(Vector2(gx, 0.0), 22.0, Color(0.20, 0.92, 1.0, glow_a))
+			_fx_layer.draw_circle(Vector2(gx, 0.0), 11.0, Color(1.0, 0.88, 0.36, glow_a * 0.85))
+		elif archetype == "mold_nurse":
+			_fx_layer.draw_circle(Vector2(-4.0, 0.0), 26.0, Color(0.22, 1.0, 0.44, glow_a))
 		elif archetype == "colossus_titan":
 			_fx_layer.draw_circle(Vector2(-10.0, 0.0), 28.0, Color(0.88, 0.22, 0.96, glow_a))
 			_fx_layer.draw_circle(Vector2(18.0, -4.0), 18.0, Color(1.0, 0.55, 0.16, glow_a * 0.9))
