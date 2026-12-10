@@ -776,24 +776,24 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 	var stage_spot_b: Vector2 = Vector2(540.0, 32.0) * map.scale + map.position
 	assert(map.stage_drag_placement("laser", track_bad_spot), "Dropping on the track must keep ghost staged in RED so player can drag it off")
 	assert(map.has_staged_placement() and not map.is_staged_placement_valid(), "Track drop must be staged as RED / invalid")
-	assert(hud_ref.placement_confirm_bar != null and hud_ref.placement_confirm_bar.visible and hud_ref.placement_confirm_btn.disabled, "Red staged ghost must show disabled Can't Place button + Cancel")
-	assert(GameState.mission.economy["money"] == money_before_stage, "Staging must NOT deduct cash before confirming")
-	# Drag red staged ghost off the track to valid spot B
+	assert(hud_ref.placement_confirm_bar == null or not hud_ref.placement_confirm_bar.visible, "No floating Place / Can't Place / red Cancel bar may appear")
+	assert(GameState.mission.economy["money"] == money_before_stage, "Staging must NOT deduct cash before placing")
+	# Drag red staged ghost off the track to valid spot B -> turns green and builds immediately on confirm/release!
 	assert(map.update_staged_placement(stage_spot_b), "Sliding red staged ghost to valid spot B must turn preview green")
 	assert(map.finish_staged_reposition(stage_spot_b), "Releasing staged ghost at spot B must turn it valid")
-	assert(map.is_staged_placement_valid() and not hud_ref.placement_confirm_btn.disabled, "Moved ghost must now be green and confirmable")
-	assert(is_equal_approx(map.staged_drop_pos.x, 540.0) and GameState.mission.economy["money"] == money_before_stage, "Repositioning must move ghost without spending cash")
-	# Confirm via floating Place button
-	hud_ref.placement_confirm_btn.pressed.emit()
-	assert(not map.has_staged_placement() and not hud_ref.placement_confirm_bar.visible, "Confirming must build tower and clear staged bar")
-	assert(GameState.mission.economy["money"] == money_before_stage - int(Balance.TOWERS["laser"]["cost"]), "Confirming staged laser must spend exact cost once")
+	assert(map.is_staged_placement_valid() and (hud_ref.placement_confirm_bar == null or not hud_ref.placement_confirm_bar.visible), "Moved ghost must now be green with no floating confirm popup")
+	assert(is_equal_approx(map.staged_drop_pos.x, 540.0) and GameState.mission.economy["money"] == money_before_stage, "Repositioning must move ghost without spending cash until placed")
+	# Release on valid spot builds tower immediately
+	map.confirm_staged_placement()
+	assert(not map.has_staged_placement() and (hud_ref.placement_confirm_bar == null or not hud_ref.placement_confirm_bar.visible), "Releasing on valid spot must build tower with zero floating bar")
+	assert(GameState.mission.economy["money"] == money_before_stage - int(Balance.TOWERS["laser"]["cost"]), "Placing staged laser must spend exact cost once")
 	var built_repositioned: TowerUnit = map._find_tower_at(Vector2(540.0, 32.0), 18.0)
 	assert(built_repositioned != null and built_repositioned.tower_type == "laser", "Repositioned tower must be built at spot B (540, 32)")
-	# Stage another off-row and Cancel -> spends $0
+	# Stage red ghost and cancel cleanly -> spends $0
 	var money_before_cancel: int = GameState.mission.economy["money"]
-	assert(map.stage_drag_placement("mortar", open_off_row_spot) and map.is_staged_placement_valid())
-	hud_ref.placement_cancel_btn.pressed.emit()
-	assert(not map.has_staged_placement() and GameState.mission.economy["money"] == money_before_cancel, "Cancelling staged placement must spend $0")
+	assert(map.stage_drag_placement("mortar", track_bad_spot) and not map.is_staged_placement_valid())
+	map.cancel_staged_placement()
+	assert(not map.has_staged_placement() and GameState.mission.economy["money"] == money_before_cancel, "Cancelling red staged ghost must spend $0")
 
 	# 4d) Verify Start Menu, all 5 Levels (Levels 1..5), their placement zones, and Hive Destroyer blasts (Level 1 = 3 blasts = 167 dmg)
 	var ba_ref: BaseAttackManager = inst.get_node("BaseAttackManager")

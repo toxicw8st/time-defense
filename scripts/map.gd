@@ -1378,7 +1378,10 @@ func _on_map_gui_input(event: InputEvent) -> void:
 			staged_merge_cost = int(eval_mv.get("merge_cost", 0))
 			staged_valid = bool(eval_mv["valid"])
 			staged_status_reason = str(eval_mv["reason"])
-			staged_placement_changed.emit(true)
+			if staged_valid:
+				confirm_staged_placement()
+			else:
+				staged_placement_changed.emit(true)
 			queue_redraw()
 			map_click_area.accept_event()
 			return
@@ -3134,7 +3137,7 @@ func _draw() -> void:
 			if not staged_valid:
 				status_txt = "%s • DRAG ANYWHERE TO MOVE" % staged_status_reason
 			else:
-				status_txt = staged_status_reason if staged_merge_target != null else "DRAG ANYWHERE TO MOVE • TAP PLACE"
+				status_txt = staged_status_reason if staged_merge_target != null else "RELEASE TO PLACE"
 		elif pending_build_type != "" and hovered_pad_index >= 0 and hovered_pad_index < active_pad_positions.size() and pad_occupancy[hovered_pad_index] == null:
 			show_preview = true
 			center = active_pad_positions[hovered_pad_index]

@@ -4944,49 +4944,11 @@ func _on_placement_cancel_pressed() -> void:
 
 
 func _refresh_placement_confirm_ui() -> void:
-	if placement_confirm_bar == null:
-		return
-	if map_ref == null or not map_ref.has_staged_placement() or _repositioning_staged or _is_any_blocking_overlay_visible():
+	# Floating Place / Can't Place / Cancel confirmation bar removed per player preference:
+	# valid drops place/fuse immediately on release; invalid drops stay parked in red to slide off-track!
+	if placement_confirm_bar != null:
 		placement_confirm_bar.visible = false
-		return
-	var is_port: bool = (_current_layout_mode == "portrait")
-	var is_wide: bool = (_current_layout_mode == "landscape_wide")
-	var btn_h: float = 56.0 if is_port else (42.0 if is_wide else 34.0)
-	var btn_fs: int = 20 if is_port else (13 if is_wide else 12)
-	var cost: int = map_ref.get_staged_placement_cost()
-	var is_valid_now: bool = map_ref.is_staged_placement_valid()
-	var is_merge: bool = (map_ref.staged_merge_target != null and is_instance_valid(map_ref.staged_merge_target))
-	if is_valid_now:
-		placement_confirm_btn.text = ("Fuse $%d" % cost) if is_merge else ("Place $%d" % cost)
-		placement_confirm_btn.disabled = false
-		UIIcons.apply_right_button_theme(placement_confirm_btn, Color(1.0, 0.84, 0.30) if is_merge else Color(0.28, 0.92, 0.62), true)
-	else:
-		placement_confirm_btn.text = "Can't Place"
-		placement_confirm_btn.disabled = true
-		UIIcons.apply_right_button_theme(placement_confirm_btn, Color(0.95, 0.34, 0.32), false)
-	placement_confirm_btn.custom_minimum_size = Vector2(150.0 if is_port else (116.0 if is_wide else 102.0), btn_h)
-	placement_confirm_btn.add_theme_font_size_override("font_size", btn_fs)
-	placement_cancel_btn.text = "Cancel"
-	placement_cancel_btn.custom_minimum_size = Vector2(104.0 if is_port else (78.0 if is_wide else 68.0), btn_h)
-	placement_cancel_btn.add_theme_font_size_override("font_size", btn_fs)
-
-	var bar_w: float = 280.0 if is_port else (216.0 if is_wide else 192.0)
-	var bar_h: float = btn_h + 12.0
-	var map_rect: Rect2 = map_ref.get_viewport_rect_screen()
-	var ghost_sp: Vector2 = map_ref.get_staged_screen_pos()
-	var min_x: float = map_rect.position.x + 8.0
-	var max_x: float = maxf(min_x, map_rect.end.x - bar_w - 8.0)
-	var min_y: float = (top_bar.position.y + top_bar.size.y + 6.0) if top_bar != null else (map_rect.position.y + 8.0)
-	var max_y: float = ((bottom_bar.position.y - bar_h - 6.0) if bottom_bar != null else (map_rect.end.y - bar_h - 8.0))
-	max_y = maxf(min_y, max_y)
-	var bx: float = clampf(ghost_sp.x - bar_w * 0.5, min_x, max_x)
-	var by: float = ghost_sp.y + (48.0 if is_port else 36.0)
-	if by > max_y:
-		by = clampf(ghost_sp.y - bar_h - (48.0 if is_port else 38.0), min_y, max_y)
-	placement_confirm_bar.custom_minimum_size = Vector2(bar_w, bar_h)
-	placement_confirm_bar.size = Vector2(bar_w, bar_h)
-	placement_confirm_bar.position = Vector2(bx, by)
-	placement_confirm_bar.visible = true
+	return
 
 
 func drag_and_drop_tower(tower_type: String, target_screen_pos: Vector2) -> TowerUnit:
@@ -5062,13 +5024,21 @@ func _input(event: InputEvent) -> void:
 				_repositioning_staged = false
 				var was_moved: bool = _staged_drag_moved
 				_staged_drag_moved = false
-				if was_moved:
+				var in_shop_tray: bool = (right_panel != null and right_panel.visible and right_panel.get_global_rect().has_point(rpos))
+				if in_shop_tray:
+					map_ref.cancel_staged_placement()
+				elif was_moved:
 					map_ref.finish_staged_reposition(_staged_ghost_origin_screen + (rpos - _staged_drag_start_pos))
+					if map_ref.is_staged_placement_valid():
+						map_ref.confirm_staged_placement()
 				elif not map_ref.is_screen_pos_near_staged(rpos, 34.0):
 					map_ref.finish_staged_reposition(rpos)
+					if map_ref.is_staged_placement_valid():
+						map_ref.confirm_staged_placement()
 				else:
-					map_ref.cancel_drag_placement()
-				_refresh_placement_confirm_ui()
+					# Quick tap directly on the red parked ghost dismisses it cleanly ($0 spent)
+					map_ref.cancel_staged_placement()
+				_refresh_all()
 				get_viewport().set_input_as_handled()
 				return
 
@@ -5178,8 +5148,15 @@ func _input(event: InputEvent) -> void:
 				_refresh_selection_panel()
 		elif (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) or (event is InputEventScreenTouch and not event.pressed):
 			if _is_dragging_tower and map_ref != null:
-				# Drop & Stage: park the ghost so player can lift their finger, see under it, slide it again, then tap Place!
-				map_ref.stage_drag_placement(_drag_candidate_type, event.position)
+				var dropped_in_shop: bool = (right_panel != null and right_panel.visible and right_panel.get_global_rect().has_point(event.position))
+				if dropped_in_shop:
+					map_ref.cancel_drag_placement()
+					map_ref.cancel_staged_placement()
+				else:
+					# Instant drop-to-place when valid; invalid/track drops stay parked in RED (no popup buttons!) so player can drag anywhere to slide off-track!
+					map_ref.stage_drag_placement(_drag_candidate_type, event.position)
+					if map_ref.is_staged_placement_valid():
+						map_ref.confirm_staged_placement()
 				_refresh_placement_confirm_ui()
 				_refresh_all()
 			_drag_candidate_type = ""
@@ -5866,7 +5843,7 @@ func _refresh_selection_panel() -> void:
 		if _is_dragging_tower and _drag_candidate_type != "":
 			build_pad_label.text = "DROP %s ANYWHERE OFF TRACK" % Balance.TOWERS[_drag_candidate_type]["name"].to_upper()
 		elif map_ref != null and map_ref.has_staged_placement():
-			build_pad_label.text = "DRAG ANYWHERE TO MOVE • TAP PLACE" if map_ref.is_staged_placement_valid() else "ON TRACK — DRAG ANYWHERE TO MOVE"
+			build_pad_label.text = "ON TRACK — DRAG ANYWHERE TO MOVE"
 		elif pending != "":
 			build_pad_label.text = "TAP OR DROP OFF TRACK TO PLACE %s" % Balance.TOWERS[pending]["name"].to_upper()
 		else:
