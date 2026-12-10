@@ -4872,7 +4872,7 @@ func _connect_tower_drag(btn: Button, tower_type: String) -> void:
 		var cost: int = int(Balance.TOWERS[tower_type]["cost"])
 		if not GameState.is_sandbox_mode and GameState.mission.economy["money"] < cost:
 			return
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+		if ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
 			_drag_candidate_type = tower_type
 			_drag_start_screen_pos = ev.global_position
 			_drag_started_in_right_panel = right_panel.get_global_rect().has_point(ev.global_position)
@@ -4997,10 +4997,16 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 		return
 
-	# Staged Tower Repositioning: press & drag ANYWHERE on the battlefield to slide the staged tower (even when red/invalid on the track!) without covering it with your thumb!
+	# Staged Tower Repositioning: press & drag ANYWHERE on the battlefield to slide the parked red tower
+	# strictly RELATIVE to its original dropped location (zero teleporting under your finger!).
 	if map_ref != null and map_ref.has_staged_placement() and _drag_candidate_type == "" and not _is_dragging_tower and not _is_any_blocking_overlay_visible():
 		var is_emulated_mouse: bool = (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)
-		if not is_emulated_mouse:
+		if is_emulated_mouse:
+			# Swallow touch-emulated mouse clicks/drags on the battlefield so they NEVER leak into map_click_area and teleport the tower!
+			if _repositioning_staged or _is_point_in_battlefield_open(event.position):
+				get_viewport().set_input_as_handled()
+				return
+		else:
 			if (event is InputEventScreenTouch and event.pressed and _active_touches.is_empty()) or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
 				var ppos: Vector2 = event.position
 				if _is_point_in_battlefield_open(ppos):
@@ -5024,20 +5030,20 @@ func _input(event: InputEvent) -> void:
 				_repositioning_staged = false
 				var was_moved: bool = _staged_drag_moved
 				_staged_drag_moved = false
-				var in_shop_tray: bool = (right_panel != null and right_panel.visible and right_panel.get_global_rect().has_point(rpos))
+				var final_ghost_pos: Vector2 = _staged_ghost_origin_screen + (rpos - _staged_drag_start_pos)
+				var in_shop_tray: bool = (right_panel != null and right_panel.visible and (right_panel.get_global_rect().has_point(rpos) or right_panel.get_global_rect().has_point(final_ghost_pos)))
 				if in_shop_tray:
 					map_ref.cancel_staged_placement()
 				elif was_moved:
-					map_ref.finish_staged_reposition(_staged_ghost_origin_screen + (rpos - _staged_drag_start_pos))
+					map_ref.finish_staged_reposition(final_ghost_pos)
 					if map_ref.is_staged_placement_valid():
 						map_ref.confirm_staged_placement()
-				elif not map_ref.is_screen_pos_near_staged(rpos, 34.0):
-					map_ref.finish_staged_reposition(rpos)
-					if map_ref.is_staged_placement_valid():
-						map_ref.confirm_staged_placement()
-				else:
+				elif map_ref.is_screen_pos_near_staged(rpos, 34.0):
 					# Quick tap directly on the red parked ghost dismisses it cleanly ($0 spent)
 					map_ref.cancel_staged_placement()
+				else:
+					# Brief tap elsewhere without dragging leaves the red ghost right where it was (never teleports!)
+					map_ref.cancel_drag_placement()
 				_refresh_all()
 				get_viewport().set_input_as_handled()
 				return

@@ -789,11 +789,42 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 	assert(GameState.mission.economy["money"] == money_before_stage - int(Balance.TOWERS["laser"]["cost"]), "Placing staged laser must spend exact cost once")
 	var built_repositioned: TowerUnit = map._find_tower_at(Vector2(540.0, 32.0), 18.0)
 	assert(built_repositioned != null and built_repositioned.tower_type == "laser", "Repositioned tower must be built at spot B (540, 32)")
-	# Stage red ghost and cancel cleanly -> spends $0
+	# Stage red ghost at (350, 75), then simulate PHONE TOUCH + emulated mouse press at a DIFFERENT spot (500, 320) -> MUST NOT TELEPORT!
 	var money_before_cancel: int = GameState.mission.economy["money"]
 	assert(map.stage_drag_placement("mortar", track_bad_spot) and not map.is_staged_placement_valid())
+	var touch_elsewhere: Vector2 = Vector2(500.0, 320.0) * map.scale + map.position
+	var ev_tp := InputEventScreenTouch.new()
+	ev_tp.index = 0
+	ev_tp.pressed = true
+	ev_tp.position = touch_elsewhere
+	hud_ref._input(ev_tp)
+	var ev_emu := InputEventMouseButton.new()
+	ev_emu.device = InputEvent.DEVICE_ID_EMULATION
+	ev_emu.button_index = MOUSE_BUTTON_LEFT
+	ev_emu.pressed = true
+	ev_emu.position = touch_elsewhere
+	hud_ref._input(ev_emu)
+	assert(map.has_staged_placement() and absf(map.staged_drop_pos.x - 350.0) < 2.0 and absf(map.staged_drop_pos.y - 75.0) < 2.0, "Touching elsewhere on phone must NOT teleport parked red ghost (got %s)" % str(map.staged_drop_pos))
+	# Drag finger +90px X, -43px Y from (500, 320) -> ghost must glide RELATIVELY from (350, 75) to open spot (440, 32) and place there on release!
+	var drag_delta_scr: Vector2 = Vector2(90.0, -43.0) * map.scale
+	var ev_td := InputEventScreenDrag.new()
+	ev_td.index = 0
+	ev_td.position = touch_elsewhere + drag_delta_scr
+	hud_ref._input(ev_td)
+	var ev_tr := InputEventScreenTouch.new()
+	ev_tr.index = 0
+	ev_tr.pressed = false
+	ev_tr.position = touch_elsewhere + drag_delta_scr
+	hud_ref._input(ev_tr)
+	assert(not map.has_staged_placement(), "Releasing relative phone drag onto off-track spot must build tower immediately")
+	var built_rel: TowerUnit = map._find_tower_at(Vector2(440.0, 32.0), 18.0)
+	assert(built_rel != null and built_rel.tower_type == "mortar", "Relative phone drag must place tower at original (350,75)+delta = (440,32), NOT at finger position!")
+	# Sell test mortar so downstream cash assertions match cleanly, and verify cancel spends $0
+	map.sell_tower(built_rel)
+	var money_before_zero_cancel: int = GameState.mission.economy["money"]
+	assert(map.stage_drag_placement("mortar", track_bad_spot) and not map.is_staged_placement_valid())
 	map.cancel_staged_placement()
-	assert(not map.has_staged_placement() and GameState.mission.economy["money"] == money_before_cancel, "Cancelling red staged ghost must spend $0")
+	assert(not map.has_staged_placement() and GameState.mission.economy["money"] == money_before_zero_cancel, "Cancelling red staged ghost must spend $0")
 
 	# 4d) Verify Start Menu, all 5 Levels (Levels 1..5), their placement zones, and Hive Destroyer blasts (Level 1 = 3 blasts = 167 dmg)
 	var ba_ref: BaseAttackManager = inst.get_node("BaseAttackManager")

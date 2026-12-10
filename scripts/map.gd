@@ -1366,23 +1366,8 @@ func _on_map_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if not in_map:
 			return
-		# -1) While a placement ghost is staged, tapping anywhere on the map moves the ghost there (even red/invalid spots stay staged!).
+		# -1) While a red placement ghost is parked, NEVER teleport it on stray clicks; HUD handles relative drag smoothly!
 		if has_staged_placement():
-			var clamped_tap := Vector2(clampf(local_pos.x, 24.0, MAP_WIDTH - 24.0), clampf(local_pos.y, 24.0, MAP_HEIGHT - 24.0))
-			var eval_mv: Dictionary = evaluate_drop_position(clamped_tap, staged_tower_type)
-			staged_drop_pos = eval_mv["pos"]
-			staged_zone_index = int(eval_mv["zone_idx"])
-			staged_snap_pad_index = int(eval_mv["pad_idx"])
-			staged_merge_target = eval_mv.get("merge_target", null)
-			staged_merge_combo_type = str(eval_mv.get("combo_type", ""))
-			staged_merge_cost = int(eval_mv.get("merge_cost", 0))
-			staged_valid = bool(eval_mv["valid"])
-			staged_status_reason = str(eval_mv["reason"])
-			if staged_valid:
-				confirm_staged_placement()
-			else:
-				staged_placement_changed.emit(true)
-			queue_redraw()
 			map_click_area.accept_event()
 			return
 		# 0) If combining two placed towers, use a generous 46px partner search so slight thumb misses don't cancel Combine!
