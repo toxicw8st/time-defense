@@ -1,6 +1,8 @@
 extends Node2D
 class_name EnemyUnit
 
+const EnemyRigScript = preload("res://scripts/enemy_rig.gd")
+
 ## Enemy unit on the Path2D curve with fixed base HP (scaled only by mutations) and 3x3 Damage Matrix armour tags.
 ## Notation:
 ## s$ = spawn_cost_s (threat cost to spawn)
@@ -40,6 +42,7 @@ var armor_shred_timer: float = 0.0
 var anim_time: float = 0.0
 var hit_flash_timer: float = 0.0
 var is_inspected: bool = false
+var _rig: Node2D = null
 var _decay_source_ref: WeakRef = null
 var map_ref: Node = null
 
@@ -261,6 +264,19 @@ func _setup_body_sprite() -> void:
 		_:
 			_body_target_max = 34.0
 			z_index = 1
+	if _rig != null and is_instance_valid(_rig):
+		_rig.queue_free()
+		_rig = null
+	if EnemyRigScript.has_rig_for(enemy_type):
+		var new_rig: Node2D = EnemyRigScript.new()
+		new_rig.name = "ArticulatedRig"
+		if new_rig.setup(enemy_type, _body_target_max):
+			add_child(new_rig)
+			_rig = new_rig
+			_body_sprite.texture = null
+			_body_sprite.visible = false
+			return
+		new_rig.queue_free()
 	var tex: Texture2D = SpriteLibrary.get_enemy_texture(enemy_type)
 	if enemy_type == "megala_moth_wing" and wing_slot >= 0:
 		tex = SpriteLibrary.get_enemy_texture("megala_moth_wing_%d" % wing_slot)
@@ -282,7 +298,16 @@ func refresh_boss_wing_sprite() -> void:
 	_sync_body_sprite()
 
 
-func _sync_body_sprite() -> void:
+func _sync_body_sprite(dt: float = 0.016) -> void:
+	if _rig != null and is_instance_valid(_rig) and _rig.visible:
+		var r_mod := Color(1.16, 0.84, 1.18, 1.0) if rift_mutation_tier > 0 else Color.WHITE
+		if GameState.is_enemies_frozen:
+			r_mod = Color(0.58, 0.92, 1.0, 1.0)
+		var is_stopped_r: bool = GameState.is_enemies_frozen or stun_remaining > 0.0
+		var spd_ratio: float = clampf(get_current_move_speed() / maxf(1.0, base_speed), 0.12, 2.5)
+		_rig.rotation = last_tangent.angle()
+		_rig.update_rig(dt, spd_ratio, hp / maxf(1.0, max_hp), r_mod, is_stopped_r, false)
+		return
 	if _body_sprite == null or not _body_sprite.visible:
 		return
 	var ang: float = last_tangent.angle()
@@ -809,15 +834,16 @@ func _process(delta: float) -> void:
 	advance_along_path(GameState.get_sim_delta(delta))
 	if is_dead_or_leaked:
 		return
-	_sync_body_sprite()
+	_sync_body_sprite(delta)
 
 	# When GameMap batches all enemy HP bars & status rings on one shared overlay, skip per-node _draw()!
-	if _body_sprite != null and _body_sprite.visible and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
+	var has_visual_node: bool = (_body_sprite != null and _body_sprite.visible) or (_rig != null and _rig.visible)
+	if has_visual_node and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
 		return
 
 	# Standalone fallback: only rebuild CanvasItem overlay when HP/status changes or at 10 Hz for special units!
 	var sig: int = _compute_draw_sig()
-	if sig != _last_draw_sig or _body_sprite == null or not _body_sprite.visible:
+	if sig != _last_draw_sig or not has_visual_node:
 		_last_draw_sig = sig
 		_fx_redraw_accum = 0.0
 		queue_redraw()
@@ -951,6 +977,8 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		if brittle_bonus > 0.0:
 			dmg *= (1.0 + brittle_bonus)
 	_hit_squish_timer = 0.12
+	if _rig != null and is_instance_valid(_rig):
+		_rig.trigger_hit(dmg >= 120.0)
 	# Time/Laser/Reveal impacts strip Phase Stalker cloak
 	if is_cloaked_type and (damage_type == "Time" or damage_type == "Laser" or (source_tower != null and source_tower.has_method("has_apex_mod") and source_tower.has_apex_mod("reveals_cloaked"))):
 		reveal_cloak(4.0)
@@ -1099,7 +1127,7 @@ func _draw() -> void:
 	if hit_flash_timer > 0.0:
 		fill_color = fill_color.lerp(Color.WHITE, 0.65)
 
-	var using_sprite_node: bool = (_body_sprite != null and _body_sprite.visible)
+	var using_sprite_node: bool = (_body_sprite != null and _body_sprite.visible) or (_rig != null and _rig.visible)
 	# Ground drop shadow (only for procedural fallback; Sprite2D child sits behind _draw!)
 	if not using_sprite_node:
 		draw_circle(Vector2(1.5, 2.5), radius * 0.95, Color(0.0, 0.0, 0.0, 0.38))

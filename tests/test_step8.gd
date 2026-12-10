@@ -1278,6 +1278,18 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	for _s in range(60):
 		la_t.advance_tower(0.1)
 	assert(jugg_s.armor_shred_stacks == 3, "laser+annihilator must stack Armor Shred up to 3 stacks (got %d)" % jugg_s.armor_shred_stacks)
+	# Verify Bore-Major Method-3 articulated cutout rig (walk tripod gait, hit recoil, and <50% HP cracked damaged state!)
+	assert(jugg_s._rig != null and jugg_s._rig._joints.size() == 8, "Bore-Major must attach Method-3 cutout rig with 6 legs + 2 mandibles")
+	jugg_s._sync_body_sprite(0.05)
+	assert(jugg_s._rig.walk_phase > 0.0, "Method-3 rig must advance walk phase")
+	jugg_s.hp = jugg_s.max_hp
+	jugg_s._sync_body_sprite(0.05)
+	assert(not jugg_s._rig._is_half_hp, "Full-HP Bore-Major must use clean carapace")
+	jugg_s.take_damage(300.0, "Normal")
+	assert(jugg_s._rig._hit_timer > 0.0 and not jugg_s._rig._sparks.is_empty(), "Taking damage must trigger Method-3 hit recoil and impact sparks")
+	jugg_s.hp = jugg_s.max_hp * 0.40
+	jugg_s._sync_body_sprite(0.05)
+	assert(jugg_s._rig._is_half_hp and jugg_s._rig._torso_sprite.texture == jugg_s._rig._tex_torso_damaged, "Below 50% HP Bore-Major must swap to cracked molten damaged carapace")
 
 	# 4e) Enemy Inspector Card & RecipesOverlay responsive layout across all 3 viewports
 	map.inspect_enemy(jugg_s)

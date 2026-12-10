@@ -32,7 +32,12 @@ Resumable multi-part tracker for the BTD-inspired tower ability overhaul, Chrono
 - [x] Upgraded HUD upgrade buttons (`qa_named_abilities_hud.png`) and the top-bar book modal into a 3-tab in-game Field Manual (`28 Fusions`, `Towers & Abilities (7)`, `Aliens & Stats (17)` — `qa_codex_towers.png`, `qa_codex_aliens.png`) plus self-contained offline HTML5 Almanac (`rock42_towers_and_aliens_almanac.html`).
 - [x] Verified all 12 CI suites (`ALL12_FAILED=0`) + full 40-wave + Endless `test_step9` (`STEP9_40WAVE_ENDLESS_PERF_PASSED`, 77–148 FPS) and committed Part 3.
 
-## Part 4 — Economy, Refinery Specialization & Ability Balance Polish [PENDING]
+## Part 3B — Unique Painted Icons for All 105 Named Tower Upgrades [IN PROGRESS]
+- [ ] Generate 7 matching 5×3 sci-fi industrial icon grids (15 unique icons per base tower = 105 total) on solid `#00FF00` chroma green.
+- [ ] Auto-slice and center all 105 icons into crisp `96×96` transparent PNGs under `assets/sprites/upgrades/<tower>_<track>_<tier>.png` and visually QA contact sheets.
+- [ ] Wire unique upgrade icons into `SpriteLibrary`, HUD upgrade buttons (`scripts/hud.gd`), In-Game Field Manual (`Towers & Abilities`), and standalone HTML5 Almanac (`rock42_towers_and_aliens_almanac.html`).
+
+## Part 4 — Economy, Refinery Specialization & Fusion-Unique Abilities [PENDING]
 - [ ] Review Refinery payback curves (aim ~6–9 waves payback for a 40-wave campaign) and display payback clarity in UI (Relay `Discount Depot` + `Salvage Ops` already live in Part 3!).
-- [ ] Polish pass on mid/late-game difficulty with inherited combo abilities once owner playtests on phone (consider whether combos should inherit full dual-parent abilities or tune raw/ability costs tighter).
+- [ ] Give the 28 fused towers their own bespoke upgrade abilities (per owner 2026-12-08 feedback) after playtesting the current 105 base-tower abilities.
 - [ ] Verify Waves 1–40 + Endless cash pacing with `test_step9` and live playtest telemetry once available.

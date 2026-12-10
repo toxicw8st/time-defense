@@ -1,0 +1,78 @@
+{
+	"parts": {
+		"leg_bl": {
+			"h": 37,
+			"offset_x": -30.0,
+			"offset_y": -32.0,
+			"pivot_x": 60.0,
+			"pivot_y": 35.0,
+			"w": 70
+		},
+		"leg_br": {
+			"h": 38,
+			"offset_x": -30.0,
+			"offset_y": 32.0,
+			"pivot_x": 63.0,
+			"pivot_y": 2.0,
+			"w": 73
+		},
+		"leg_fl": {
+			"h": 40,
+			"offset_x": 10.0,
+			"offset_y": -33.0,
+			"pivot_x": 8.0,
+			"pivot_y": 38.0,
+			"w": 58
+		},
+		"leg_fr": {
+			"h": 40,
+			"offset_x": 10.0,
+			"offset_y": 33.0,
+			"pivot_x": 8.0,
+			"pivot_y": 2.0,
+			"w": 59
+		},
+		"leg_ml": {
+			"h": 54,
+			"offset_x": -8.0,
+			"offset_y": -35.0,
+			"pivot_x": 34.0,
+			"pivot_y": 52.0,
+			"w": 43
+		},
+		"leg_mr": {
+			"h": 54,
+			"offset_x": -8.0,
+			"offset_y": 35.0,
+			"pivot_x": 35.0,
+			"pivot_y": 2.0,
+			"w": 46
+		},
+		"mandible_l": {
+			"h": 31,
+			"offset_x": 47.0,
+			"offset_y": -22.0,
+			"pivot_x": 10.0,
+			"pivot_y": 17.0,
+			"w": 67
+		},
+		"mandible_r": {
+			"h": 31,
+			"offset_x": 47.0,
+			"offset_y": 22.0,
+			"pivot_x": 10.0,
+			"pivot_y": 11.0,
+			"w": 67
+		},
+		"torso": {
+			"h": 80,
+			"offset_x": 0.0,
+			"offset_y": 0.0,
+			"pivot_x": 104.0,
+			"pivot_y": 40.0,
+			"w": 168
+		}
+	},
+	"source_h": 174,
+	"source_w": 208
+}
