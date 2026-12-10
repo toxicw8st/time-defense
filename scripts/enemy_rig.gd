@@ -83,7 +83,7 @@ var _smoke_puffs: Array[Dictionary] = []
 
 
 static func has_rig_for(enemy_type: String) -> bool:
-	return enemy_type == "juggernaut" or enemy_type == "megala_moth"
+	return enemy_type == "juggernaut" or enemy_type == "megala_moth" or enemy_type == "brute"
 
 
 static func _load_rig_bundle(enemy_type: String) -> Dictionary:
@@ -398,8 +398,10 @@ func update_rig(
 	if not is_frozen:
 		_fx_time += delta
 		var dir_sign: float = -1.0 if is_rewinding else 1.0
-		# Walk phase in cycles/sec (~1.05 Hz heavy beetle stride, slightly ragged when missing legs)
-		var cycles_per_sec: float = (1.18 if _is_half_hp else 1.02) * clampf(move_speed_ratio, 0.12, 2.6)
+		# Walk phase in cycles/sec (~1.02 Hz heavy beetle, ~0.90 Hz front-heavy plug-head bulldozer stomp)
+		var base_hz: float = 0.90 if archetype == "plug_head_tank" else 1.02
+		var dmg_hz: float = 1.06 if archetype == "plug_head_tank" else 1.18
+		var cycles_per_sec: float = (dmg_hz if _is_half_hp else base_hz) * clampf(move_speed_ratio, 0.12, 2.6)
 		walk_phase += delta * cycles_per_sec * dir_sign
 
 	if _hit_timer > 0.0:
@@ -423,7 +425,8 @@ func update_rig(
 		var is_left: bool = LEFT_LEGS.has(lk)
 		var bm: Dictionary = LEG_BIOMECH.get(lk, {"amp": 0.32, "bias": 0.0, "ripple": 0.0})
 		var cycle_p: float = walk_phase + (0.0 if in_group_a else 0.5) + float(bm["ripple"])
-		var st: Vector2 = _eval_beetle_stride(cycle_p, 0.58)
+		var duty_v: float = 0.62 if archetype == "plug_head_tank" else 0.58
+		var st: Vector2 = _eval_beetle_stride(cycle_p, duty_v)
 		var fwd_pos: float = st.x # +1 = anterior reach, -1 = posterior push end
 		var lift: float = st.y    # 0 = planted on ground, 1 = peak swing lift
 		if lk == "leg_ml":

@@ -1312,6 +1312,12 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	moth_t.hp = moth_t.max_hp * 0.40
 	moth_t._sync_body_sprite(0.05)
 	assert(moth_t._rig._is_half_hp and moth_t._rig._torso_sprite.texture == moth_t._rig._tex_torso_damaged, "Below 50% HP Megala-Moth must swap to cracked lunchbox core torso_damaged")
+	# Verify Plug-Head (brute) Method-3 phragmotic soldier rig + progressive dismemberment!
+	var brute_t: EnemyUnit = map.spawn_enemy("brute", 4)
+	assert(brute_t._rig != null and brute_t._rig.archetype == "plug_head_tank" and brute_t._rig._joints.size() == 8, "Plug-Head (brute) must attach Method-3 cutout rig with 6 legs + 2 mandibles")
+	brute_t.hp = brute_t.max_hp * 0.25
+	brute_t._sync_body_sprite(0.05)
+	assert(brute_t._rig._is_half_hp and brute_t._rig.severed_parts.size() == 3, "Critical Plug-Head must crack armor and sever 2 legs + 1 mandible")
 
 	# 4e) Enemy Inspector Card & RecipesOverlay responsive layout across all 3 viewports
 	map.inspect_enemy(jugg_s)
