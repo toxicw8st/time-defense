@@ -1278,18 +1278,27 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	for _s in range(60):
 		la_t.advance_tower(0.1)
 	assert(jugg_s.armor_shred_stacks == 3, "laser+annihilator must stack Armor Shred up to 3 stacks (got %d)" % jugg_s.armor_shred_stacks)
-	# Verify Bore-Major Method-3 articulated cutout rig (walk tripod gait, hit recoil, and <50% HP cracked damaged state!)
+	# Verify Bore-Major Method-3 articulated cutout rig (true beetle tripod gait, hit recoil, <50% HP cracked carapace, and progressive limb/mandible loss!)
 	assert(jugg_s._rig != null and jugg_s._rig._joints.size() == 8, "Bore-Major must attach Method-3 cutout rig with 6 legs + 2 mandibles")
 	jugg_s._sync_body_sprite(0.05)
 	assert(jugg_s._rig.walk_phase > 0.0, "Method-3 rig must advance walk phase")
 	jugg_s.hp = jugg_s.max_hp
 	jugg_s._sync_body_sprite(0.05)
-	assert(not jugg_s._rig._is_half_hp, "Full-HP Bore-Major must use clean carapace")
+	assert(not jugg_s._rig._is_half_hp and jugg_s._rig.severed_parts.is_empty(), "Full-HP Bore-Major must use clean carapace with all 6 legs + 2 jaws intact")
 	jugg_s.take_damage(300.0, "Normal")
 	assert(jugg_s._rig._hit_timer > 0.0 and not jugg_s._rig._sparks.is_empty(), "Taking damage must trigger Method-3 hit recoil and impact sparks")
-	jugg_s.hp = jugg_s.max_hp * 0.40
+	jugg_s.hp = jugg_s.max_hp * 0.60
 	jugg_s._sync_body_sprite(0.05)
-	assert(jugg_s._rig._is_half_hp and jugg_s._rig._torso_sprite.texture == jugg_s._rig._tex_torso_damaged, "Below 50% HP Bore-Major must swap to cracked molten damaged carapace")
+	assert(jugg_s._rig.severed_parts.has("leg_fl") and not jugg_s._rig._joints["leg_fl"].visible and not jugg_s._rig._flying_debris.is_empty(), "At <=65% HP Bore-Major must sever front-left leg and spawn flying debris")
+	jugg_s.hp = jugg_s.max_hp * 0.45
+	jugg_s._sync_body_sprite(0.05)
+	assert(jugg_s._rig._is_half_hp and jugg_s._rig._torso_sprite.texture == jugg_s._rig._tex_torso_damaged and jugg_s._rig.severed_parts.has("mandible_l") and not jugg_s._rig._joints["mandible_l"].visible, "At <=50% HP Bore-Major must crack carapace and sever top mandible")
+	jugg_s.hp = jugg_s.max_hp * 0.25
+	jugg_s._sync_body_sprite(0.05)
+	assert(jugg_s._rig.severed_parts.has("leg_mr") and not jugg_s._rig._joints["leg_mr"].visible and jugg_s._rig.severed_parts.size() == 3, "At <=30% HP Bore-Major must sever mid-right leg (2 legs + 1 jaw lost)")
+	jugg_s.hp = jugg_s.max_hp
+	jugg_s._sync_body_sprite(0.05)
+	assert(jugg_s._rig.severed_parts.is_empty() and jugg_s._rig._joints["leg_fl"].visible and jugg_s._rig._joints["mandible_l"].visible and jugg_s._rig._joints["leg_mr"].visible, "Restoring >90% HP must cleanly restore all severed limbs and mandibles")
 
 	# 4e) Enemy Inspector Card & RecipesOverlay responsive layout across all 3 viewports
 	map.inspect_enemy(jugg_s)
