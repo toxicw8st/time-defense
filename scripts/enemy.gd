@@ -1051,7 +1051,8 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		queue_free()
 	else:
 		hit_flash_timer = 0.09
-		if _body_sprite == null or not _body_sprite.visible or map_ref == null or not map_ref.has_method("uses_batched_unit_overlays") or not map_ref.uses_batched_unit_overlays():
+		var has_vis_node: bool = (_body_sprite != null and _body_sprite.visible) or (_rig != null and _rig.visible)
+		if not has_vis_node or map_ref == null or not map_ref.has_method("uses_batched_unit_overlays") or not map_ref.uses_batched_unit_overlays():
 			queue_redraw()
 	if source_tower != null and is_instance_valid(source_tower) and source_tower.has_method("record_damage"):
 		source_tower.record_damage(dealt, killed)
@@ -1091,7 +1092,8 @@ func _draw_poly_oriented(local_pts: Array, ang: float, col: Color) -> void:
 func _draw() -> void:
 	if enemy_type == "megala_moth_wing" and EnemyRigScript.has_rig_for("megala_moth"):
 		return
-	if _body_sprite != null and _body_sprite.visible and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
+	var has_vis_node: bool = (_body_sprite != null and _body_sprite.visible) or (_rig != null and _rig.visible)
+	if has_vis_node and map_ref != null and map_ref.has_method("uses_batched_unit_overlays") and map_ref.uses_batched_unit_overlays():
 		return
 	var radius: float = 9.5
 	var fill_color := Color(0.92, 0.28, 0.24)
@@ -1182,9 +1184,10 @@ func _draw() -> void:
 			var end_p: Vector2 = start_p + back_dir * (8.5 + float(swift_stacks_at_spawn) * 2.2)
 			draw_line(start_p, end_p, Color(0.38, 0.98, 0.78, 0.88), 2.0)
 
-	# Distinct custom sprite rendering (Sprite2D child draws sprite itself; _draw adds crisp overlays!)
-	var sprite_tex: Texture2D = _body_sprite.texture if using_sprite_node else SpriteLibrary.get_enemy_texture(enemy_type)
-	if sprite_tex != null:
+	# Distinct custom sprite / Method-3 rig rendering (child nodes draw sprite itself; _draw adds overlays only if needed!)
+	var has_rig_visual: bool = (_rig != null and _rig.visible)
+	var sprite_tex: Texture2D = _body_sprite.texture if (_body_sprite != null and _body_sprite.visible) else (null if has_rig_visual else SpriteLibrary.get_enemy_texture(enemy_type))
+	if sprite_tex != null or has_rig_visual:
 		if enemy_type == "conduit":
 			var dome_r: float = shield_aura_radius if shield_aura_radius > 0.0 else 95.0
 			draw_circle(Vector2.ZERO, dome_r, Color(0.32, 0.88, 1.0, 0.06))
@@ -1197,7 +1200,7 @@ func _draw() -> void:
 				var base_r: float = maxf(10.0, radius * 0.72)
 				draw_arc(Vector2.ZERO, lerpf(base_r, base_r + 18.0, hp_wave), 0.0, TAU, 16, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.85), 2.4 if enemy_type == "colossus" else 2.0)
 
-		if not using_sprite_node:
+		if not using_sprite_node and sprite_tex != null:
 			var target_max: float = _body_target_max
 			var sw: float = maxf(1.0, float(sprite_tex.get_width()))
 			var sh: float = maxf(1.0, float(sprite_tex.get_height()))
