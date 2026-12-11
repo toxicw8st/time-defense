@@ -2027,10 +2027,46 @@ func _test_j_v2_btd5_evolution() -> void:
 	var refl_b: EnemyUnit = map.spawn_enemy("blitzer", 8)
 	var mib_dealt: float = refl_b.take_damage(10.0, "Laser", rel_las)
 	assert(mib_dealt >= 9.9, "T5 Omniscience Core MIB must eliminate 0.10x Laser vs Reflective penalty (dealt=%.2f)" % mib_dealt)
+
+	# 3l.5) Regression guard: Relay-buffed selected tower MUST NEVER blow RightPanel off-screen across Desktop/Wide/Portrait,
+	# must never display [CAMO]/MIB jargon, and AnalyticsManager.record_ui_overflow must capture & summarize off-screen clips!
+	map.select_tower_unit(rel_b)
+	hud._refresh_all()
+	assert(hud.tower_status_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART, "TowerStatusLabel must word-wrap!")
+	assert(not hud.tower_status_label.text.contains("[CAMO]") and not hud.tower_status_label.text.contains("MIB"), "Relay buff label must use plain terms, got: %s" % hud.tower_status_label.text)
+	for vp_case in [
+		{"sz": Vector2(1280.0, 720.0), "max_w": 321.0, "tag": "desk_relay"},
+		{"sz": Vector2(1600.0, 720.0), "max_w": 421.0, "tag": "wide_relay"},
+		{"sz": Vector2(1280.0, 2844.0), "max_w": 1281.0, "tag": "port_relay"},
+	]:
+		hud.apply_responsive_layout(vp_case["sz"])
+		hud._refresh_all()
+		await get_tree().process_frame
+		assert(hud.right_panel.size.x <= float(vp_case["max_w"]), "RightPanel blew out in %s: size=%s" % [str(vp_case["tag"]), str(hud.right_panel.size)])
+		var ov_list: Array[Dictionary] = hud.audit_ui_bounds(str(vp_case["tag"]), false)
+		assert(ov_list.is_empty(), "HUD overflow detected in %s: %s" % [str(vp_case["tag"]), str(ov_list)])
+	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
+	await get_tree().process_frame
+	# Verify AnalyticsManager UI overflow telemetry records & deduplicates cleanly
+	var prev_ov_snap: Dictionary = AnalyticsManager.current_run["ui_telemetry"]["ui_overflows"].duplicate(true)
+	AnalyticsManager.record_ui_overflow("TestOverflowPanel", "landscape_wide", Vector2(1600.0, 720.0), Rect2(1180.0, 0.0, 620.0, 720.0), 200.0, "unit_test")
+	AnalyticsManager.record_ui_overflow("TestOverflowPanel", "landscape_wide", Vector2(1600.0, 720.0), Rect2(1180.0, 0.0, 650.0, 720.0), 230.0, "unit_test")
+	var ov_after: Dictionary = AnalyticsManager.current_run["ui_telemetry"]["ui_overflows"]
+	assert(int(ov_after["total_count"]) >= int(prev_ov_snap.get("total_count", 0)) + 2, "record_ui_overflow must increment total_count")
+	assert(float(ov_after["max_overflow_px"]) >= 230.0, "record_ui_overflow must track max_overflow_px")
+	assert(int(ov_after["by_node"].get("TestOverflowPanel", 0)) == 2, "record_ui_overflow must count per node")
+	AnalyticsManager.current_run["ui_telemetry"]["ui_overflows"] = prev_ov_snap
+
 	map.clear_all_enemies()
 	map.sell_tower(rel_b)
 	map.sell_tower(rel_las)
 	map.sell_tower(nexus)
+
+	# Tap-to-arm on invalid track spot must stage red ghost for relative drag (not silently disarm!)
+	map.set_pending_build_type("blaster")
+	await _send_left_click(map, map.position + Vector2(360.0, 75.0) * map.scale)
+	assert(map.has_staged_placement() and not map.is_staged_placement_valid(), "Tapping on track while armed must stage red ghost for sliding off-track")
+	map.cancel_staged_placement()
 
 	# 3m) Verify v3.3 Planet 1 (Aegis Prime) terrain asset, visible StaticBackdropLayer Z-order, 5-World Campaign Stars, Always-On Cloud Telemetry & Player Career/Codex
 	var p1_tex: Texture2D = SpriteLibrary.get_planet_background("aegis_prime")

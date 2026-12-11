@@ -261,7 +261,7 @@ func get_provided_aura_summary() -> String:
 	if float(a["splash"]) > 0.001:
 		parts.append("+%d%% Blast" % int(round(float(a["splash"]) * 100.0)))
 	if bool(a["camo"]):
-		parts.append("[CAMO]")
+		parts.append("Detects Cloaked")
 	if float(a["discount"]) > 0.001:
 		parts.append("-%d%% Cost" % int(round(float(a["discount"]) * 100.0)))
 	if float(a["armor_pen_pct"]) > 0.001:
@@ -269,7 +269,7 @@ func get_provided_aura_summary() -> String:
 	if bool(a["strip_shield"]):
 		parts.append("Pierce-Shield")
 	if bool(a["adaptive_mib"]):
-		parts.append("MIB-Adaptive")
+		parts.append("All-Armor")
 	if float(a["boss_dmg_bonus"]) > 0.001:
 		parts.append("+%d%% Boss" % int(round(float(a["boss_dmg_bonus"]) * 100.0)))
 	if float(a["bounty_bonus"]) > 0.001:
@@ -298,7 +298,7 @@ func get_aura_buffs_summary() -> String:
 	if aura_splash_bonus > 0.001:
 		parts.append("+%d%% Blast" % int(round(aura_splash_bonus * 100.0)))
 	if aura_camo_grant:
-		parts.append("[CAMO]")
+		parts.append("Detects Cloaked")
 	if aura_discount_pct > 0.001:
 		parts.append("-%d%% Cost" % int(round(aura_discount_pct * 100.0)))
 	if aura_armor_pen_pct > 0.001:
@@ -306,7 +306,7 @@ func get_aura_buffs_summary() -> String:
 	if aura_strip_shield:
 		parts.append("Pierce-Shield")
 	if aura_adaptive_mib:
-		parts.append("MIB")
+		parts.append("All-Armor")
 	if aura_boss_dmg_bonus > 0.001:
 		parts.append("+%d%% Boss" % int(round(aura_boss_dmg_bonus * 100.0)))
 	if aura_bounty_bonus > 0.001:

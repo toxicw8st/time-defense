@@ -3438,7 +3438,7 @@ func show_custom_comms(speaker_key: String, text: String, duration: float = 5.8,
 func _reposition_comms_toast() -> void:
 	if comms_toast_panel == null or get_viewport() == null:
 		return
-	var vp_size: Vector2 = _get_effective_viewport_size()
+	var vp_size: Vector2 = _last_layout_vp_size if (_last_layout_vp_size.x > 0.0 and _last_layout_vp_size.y > 0.0) else _get_effective_viewport_size()
 	var inspector_lift: float = 104.0 if (enemy_inspector_panel != null and enemy_inspector_panel.visible) else 0.0
 	var is_port: bool = (_current_layout_mode == "portrait")
 	var tw: float = 640.0
@@ -5158,6 +5158,11 @@ func _input(event: InputEvent) -> void:
 				return
 
 	if _drag_candidate_type != "":
+		var is_emulated_drag_mouse: bool = (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)
+		if is_emulated_drag_mouse:
+			if _is_dragging_tower:
+				get_viewport().set_input_as_handled()
+			return
 		if event is InputEventMouseMotion or event is InputEventScreenDrag:
 			var gpos: Vector2 = event.position
 			var delta_v: Vector2 = gpos - _drag_start_screen_pos
@@ -5172,11 +5177,15 @@ func _input(event: InputEvent) -> void:
 				if map_ref != null:
 					map_ref.cancel_staged_placement()
 					map_ref.set_pending_build_type(_drag_candidate_type)
+				if build_pad_label != null and Balance.TOWERS.has(_drag_candidate_type):
+					build_pad_label.text = "DROP %s ANYWHERE OFF TRACK" % Balance.TOWERS[_drag_candidate_type]["name"].to_upper()
 			if _is_dragging_tower and map_ref != null:
 				map_ref.update_drag_placement(_drag_candidate_type, gpos)
-				_refresh_selection_panel()
+				get_viewport().set_input_as_handled()
+				return
 		elif (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) or (event is InputEventScreenTouch and not event.pressed):
-			if _is_dragging_tower and map_ref != null:
+			var was_dragging: bool = _is_dragging_tower
+			if was_dragging and map_ref != null:
 				var dropped_in_shop: bool = (right_panel != null and right_panel.visible and right_panel.get_global_rect().has_point(event.position))
 				if dropped_in_shop:
 					map_ref.cancel_drag_placement()
@@ -5190,6 +5199,9 @@ func _input(event: InputEvent) -> void:
 				_refresh_all()
 			_drag_candidate_type = ""
 			_is_dragging_tower = false
+			if was_dragging:
+				get_viewport().set_input_as_handled()
+				return
 
 
 var _hud_dirty: bool = true
@@ -6677,6 +6689,7 @@ func _on_tower_selected(tower: TowerUnit) -> void:
 		_right_scroll.scroll_vertical = 0
 	_refresh_selection_panel()
 	_refresh_hover_info()
+	_schedule_ui_bounds_audit("tower_selected")
 
 
 func _toggle_debug_panel() -> void:
@@ -6972,8 +6985,12 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		citadel_panel_close_btn.add_theme_font_size_override("font_size", shop_btn_fs)
 	if citadel_panel_header != null:
 		citadel_panel_header.add_theme_font_size_override("font_size", 24 if is_port else (14 if is_wide else 12))
+		citadel_panel_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		citadel_panel_header.custom_minimum_size.x = 0.0
 	if citadel_panel_status != null:
 		citadel_panel_status.add_theme_font_size_override("font_size", 19 if is_port else (12 if is_wide else 10))
+		citadel_panel_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		citadel_panel_status.custom_minimum_size.x = 0.0
 	if build_type_legend_box != null:
 		var leg_sz: float = 52.0 if is_port else (30.0 if is_wide else 24.0)
 		build_type_legend_box.add_theme_constant_override("separation", 10 if is_port else (5 if is_wide else 3))
@@ -6995,6 +7012,13 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	for sl in [preview_title_label, preview_body_label, preview_mutations_label, wave_summary_label, build_pad_label, tower_header_label, tower_ratings_label, tower_status_label, manip_status_label]:
 		if sl != null:
 			sl.add_theme_font_size_override("font_size", shop_lbl_fs)
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sl.custom_minimum_size.x = 0.0
+	if _right_scroll != null:
+		_right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	if right_panel != null:
+		right_panel.clip_contents = true
 	var meta_hint := get_node_or_null("RightPanel/Margin/VBox/Scroll/ContentVBox/MetaHintLabel") as Label
 	if meta_hint != null:
 		meta_hint.add_theme_font_size_override("font_size", 19 if is_port else 10)
@@ -7136,6 +7160,7 @@ func _get_safe_area_insets(vp_size: Vector2) -> Dictionary:
 func apply_responsive_layout(vp_size: Vector2) -> void:
 	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
 		return
+	_last_layout_vp_size = vp_size
 	if AnalyticsManager != null:
 		AnalyticsManager.record_viewport_profile(vp_size, DisplayServer.is_touchscreen_available())
 	var bg := get_parent().get_node_or_null("Background") as ColorRect
@@ -7207,6 +7232,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		if enemy_inspector_panel != null:
 			enemy_inspector_panel.position = Vector2(12.0, bottom_bar.position.y - 98.0)
 		_reposition_comms_toast()
+		_schedule_ui_bounds_audit("layout_desktop")
 		return
 
 	# 2) Phone / Touch Landscape & Widescreen (1280x720 Touch AND Pixel 11 Pro 20:9 1600x720)
@@ -7282,6 +7308,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		if enemy_inspector_panel != null:
 			enemy_inspector_panel.position = Vector2(safe_l + safe_x + 12.0, bottom_bar.position.y - 98.0)
 		_reposition_comms_toast()
+		_schedule_ui_bounds_audit("layout_wide")
 		return
 
 	# 3) Phone Portrait Ergonomic Layout (e.g. 1280x2844)
@@ -7351,6 +7378,69 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 	_reposition_comms_toast()
 	if enemy_inspector_panel != null:
 		enemy_inspector_panel.position = Vector2(20.0, bottom_bar.position.y - 120.0)
+	_schedule_ui_bounds_audit("layout_portrait")
+
+
+var _last_layout_vp_size: Vector2 = Vector2(1280.0, 720.0)
+var _ui_audit_queued: bool = false
+var _ui_audit_ctx: String = "runtime"
+
+
+func _schedule_ui_bounds_audit(ctx: String) -> void:
+	_ui_audit_ctx = ctx
+	if _ui_audit_queued:
+		return
+	_ui_audit_queued = true
+	call_deferred("_run_scheduled_ui_bounds_audit")
+
+
+func _run_scheduled_ui_bounds_audit() -> void:
+	_ui_audit_queued = false
+	if not is_inside_tree():
+		return
+	audit_ui_bounds(_ui_audit_ctx, true)
+
+
+## Verifies all visible primary HUD containers and RightPanel controls stay inside the viewport.
+## Automatically reports any off-screen overflow (>3px) to AnalyticsManager so real phone/web layout clips are caught!
+func audit_ui_bounds(context_tag: String = "runtime", report_to_analytics: bool = true) -> Array[Dictionary]:
+	var overflows: Array[Dictionary] = []
+	var vp: Vector2 = _last_layout_vp_size if (_last_layout_vp_size.x > 0.0 and _last_layout_vp_size.y > 0.0) else _get_effective_viewport_size()
+	var tol: float = 3.0
+	var primary_ctrls: Array = [right_panel, top_bar, bottom_bar, comms_toast_panel, wave_intel_card]
+	for c in primary_ctrls:
+		if c == null or not (c is Control) or not (c as Control).is_visible_in_tree():
+			continue
+		var ctrl: Control = c as Control
+		var r: Rect2 = ctrl.get_global_rect()
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
+		var ov_px: float = maxf(maxf(-r.position.x, -r.position.y), maxf(r.end.x - vp.x, r.end.y - vp.y))
+		if ov_px > tol:
+			overflows.append({"node": ctrl.name, "rect": r, "vp": vp, "overflow_px": ov_px, "ctx": context_tag})
+			if report_to_analytics and AnalyticsManager != null:
+				AnalyticsManager.record_ui_overflow(ctrl.name, _current_layout_mode, vp, r, ov_px, context_tag)
+	if right_panel != null and right_panel.is_visible_in_tree():
+		var rpr: Rect2 = right_panel.get_global_rect()
+		var rp_btns: Array = [
+			upg_dmg_button, upg_spd_button, upg_rng_button, target_mode_button, combine_button, sell_button,
+			build_blaster_button, build_mortar_button, build_laser_button, build_slow_button,
+			build_railgun_button, build_annihilator_button, build_relay_button, refinery_button, build_recipes_button,
+			citadel_panel_ascend_btn, citadel_panel_close_btn,
+		]
+		for b in rp_btns:
+			if b == null or not (b is Control) or not (b as Control).is_visible_in_tree():
+				continue
+			var bc: Control = b as Control
+			var br: Rect2 = bc.get_global_rect()
+			if br.size.x <= 0.0:
+				continue
+			var ov_b: float = maxf(br.end.x - minf(vp.x, rpr.end.x), -br.position.x)
+			if ov_b > tol:
+				overflows.append({"node": bc.name, "rect": br, "vp": vp, "overflow_px": ov_b, "ctx": context_tag})
+				if report_to_analytics and AnalyticsManager != null:
+					AnalyticsManager.record_ui_overflow(bc.name, _current_layout_mode, vp, br, ov_b, context_tag)
+	return overflows
 
 
 func _on_selection_cleared() -> void:
@@ -7363,6 +7453,7 @@ func _on_selection_cleared() -> void:
 		_right_scroll.scroll_vertical = 0
 	_refresh_selection_panel()
 	_refresh_hover_info()
+	_schedule_ui_bounds_audit("selection_cleared")
 
 
 func _on_wave_summary_updated(summary_text: String) -> void:

@@ -419,6 +419,12 @@ func _start_new_run() -> void:
 				"pan_count": 0,
 				"max_zoom": 1.0,
 			},
+			"ui_overflows": {
+				"total_count": 0,
+				"max_overflow_px": 0.0,
+				"by_node": {},
+				"samples": [],
+			},
 		},
 		"meta_ranks_start": GameState.meta_research_ranks.duplicate(true),
 		"mutations_end": {"armoured": 0, "thaw": 0, "swift": 0},
@@ -446,6 +452,9 @@ func _is_run_meaningful(r: Dictionary) -> bool:
 	if int(r.get("waves_started", 0)) > 0:
 		return true
 	if int(r.get("waves_completed", 0)) > 0:
+		return true
+	var ui_ov: Dictionary = r.get("ui_telemetry", {}).get("ui_overflows", {})
+	if int(ui_ov.get("total_count", 0)) > 0:
 		return true
 	var evs: Array = r.get("events", [])
 	return evs.size() >= 2
@@ -951,6 +960,53 @@ func record_zoom_event(source: String, zoom_level: float) -> void:
 		zs["max_zoom"] = snappedf(zoom_level, 0.01)
 
 
+func record_ui_overflow(
+	node_name: String,
+	layout_mode: String,
+	vp_size: Vector2,
+	ctrl_rect: Rect2,
+	overflow_px: float,
+	context_tag: String = ""
+) -> void:
+	if current_run.is_empty() or not current_run.has("ui_telemetry"):
+		return
+	var ui: Dictionary = current_run["ui_telemetry"]
+	if not ui.has("ui_overflows"):
+		ui["ui_overflows"] = {"total_count": 0, "max_overflow_px": 0.0, "by_node": {}, "samples": []}
+	var ov: Dictionary = ui["ui_overflows"]
+	var rounded_px: float = snappedf(maxf(0.0, overflow_px), 0.5)
+	ov["total_count"] = int(ov.get("total_count", 0)) + 1
+	ov["max_overflow_px"] = maxf(float(ov.get("max_overflow_px", 0.0)), rounded_px)
+	var by_n: Dictionary = ov["by_node"]
+	by_n[node_name] = int(by_n.get(node_name, 0)) + 1
+	var samples: Array = ov["samples"]
+	var sig_key: String = "%s|%s|%s" % [node_name, layout_mode, context_tag]
+	var is_new_sig: bool = true
+	for s in samples:
+		if str(s.get("sig", "")) == sig_key:
+			s["count"] = int(s.get("count", 1)) + 1
+			s["overflow_px"] = maxf(float(s.get("overflow_px", 0.0)), rounded_px)
+			is_new_sig = false
+			break
+	if is_new_sig:
+		if samples.size() < 24:
+			samples.append({
+				"sig": sig_key,
+				"node": node_name,
+				"mode": layout_mode,
+				"ctx": context_tag,
+				"vp": "%dx%d" % [int(round(vp_size.x)), int(round(vp_size.y))],
+				"rect": "%.0f,%.0f %.0fx%.0f" % [ctrl_rect.position.x, ctrl_rect.position.y, ctrl_rect.size.x, ctrl_rect.size.y],
+				"overflow_px": rounded_px,
+				"wave": GameState.mission.wave_number if GameState.mission != null else 1,
+				"count": 1,
+			})
+		_log_event("ui_overflow", {"node": node_name, "mode": layout_mode, "px": rounded_px, "ctx": context_tag})
+		# Immediately upload newly observed screen-overflow signatures so phone/web clips are captured even if player exits mid-run!
+		if samples.size() <= 3:
+			sync_run_to_supabase(current_run)
+
+
 func record_refinery_started(cost: int, next_count: int) -> void:
 	if current_run.is_empty():
 		return
@@ -1074,9 +1130,10 @@ func sync_run_to_supabase(run_snap: Dictionary) -> bool:
 	var body_json: String = JSON.stringify(row)
 	var rid: String = str(row["run_id"])
 	var perf_fps: float = float(run_snap.get("perf_summary", {}).get("avg_fps", 0.0))
-	var sig: String = "%s|%s|%d|%d|%s|%.1f" % [
+	var ov_cnt: int = int(run_snap.get("ui_telemetry", {}).get("ui_overflows", {}).get("total_count", 0))
+	var sig: String = "%s|%s|%d|%d|%s|%.1f|%d" % [
 		str(row["outcome"]), str(row["waves_completed"]), int(row["lives_lost_total"]),
-		int(row["charges_fired"]), str(row["endless_reached"]), perf_fps
+		int(row["charges_fired"]), str(row["endless_reached"]), perf_fps, ov_cnt
 	]
 	if _synced_run_hashes.get(rid, "") == sig:
 		return true
@@ -1203,6 +1260,9 @@ func compute_aggregate_summary(include_sandbox: bool = false, version_filter: St
 	var total_scrolls: int = 0
 	var guide_dismissed_count: int = 0
 	var guide_completed_count: int = 0
+	var ui_overflow_total: int = 0
+	var ui_overflow_max_px: float = 0.0
+	var ui_overflow_by_node: Dictionary = {}
 	var by_level: Dictionary = {}
 	var by_difficulty: Dictionary = {}
 	var by_version: Dictionary = {}
@@ -1301,6 +1361,12 @@ func compute_aggregate_summary(include_sandbox: bool = false, version_filter: St
 				guide_dismissed_count += 1
 			if bool(gs.get("completed", false)):
 				guide_completed_count += 1
+			var u_ov: Dictionary = ui_t.get("ui_overflows", {})
+			ui_overflow_total += int(u_ov.get("total_count", 0))
+			ui_overflow_max_px = maxf(ui_overflow_max_px, float(u_ov.get("max_overflow_px", 0.0)))
+			var u_ov_n: Dictionary = u_ov.get("by_node", {})
+			for ov_k in u_ov_n.keys():
+				ui_overflow_by_node[ov_k] = int(ui_overflow_by_node.get(ov_k, 0)) + int(u_ov_n[ov_k])
 
 		var bv: String = str(r.get("balance_version", "v1.0"))
 		if not by_version.has(bv):
@@ -1482,6 +1548,9 @@ func compute_aggregate_summary(include_sandbox: bool = false, version_filter: St
 			"total_scrolls": total_scrolls,
 			"guide_dismissed_count": guide_dismissed_count,
 			"guide_completed_count": guide_completed_count,
+			"ui_overflow_total": ui_overflow_total,
+			"ui_overflow_max_px": snappedf(ui_overflow_max_px, 0.5),
+			"ui_overflow_by_node": ui_overflow_by_node,
 		},
 		"by_version": by_version,
 		"by_level": by_level,
@@ -1516,6 +1585,17 @@ func _compute_balance_recommendations(s: Dictionary) -> Array[String]:
 		return recs
 
 	var avg_cs: float = float(s["avg_challenge_score"])
+	var ui_s: Dictionary = s.get("ui_summary", {})
+	var ov_tot: int = int(ui_s.get("ui_overflow_total", 0))
+	if ov_tot > 0:
+		var ov_nodes: Dictionary = ui_s.get("ui_overflow_by_node", {})
+		var top_ov_n: String = "unknown"
+		var top_ov_c: int = -1
+		for ok in ov_nodes.keys():
+			if int(ov_nodes[ok]) > top_ov_c:
+				top_ov_c = int(ov_nodes[ok])
+				top_ov_n = str(ok)
+		recs.append("[UI OVERFLOW] %d off-screen UI clip(s) detected (max %.0fpx) — top offender: %s (%d)." % [ov_tot, float(ui_s.get("ui_overflow_max_px", 0.0)), top_ov_n, top_ov_c])
 	var avg_kp: float = float(s["avg_kill_progress_pct"])
 	if avg_kp > 0.0 and avg_kp < 42.0 and float(s["avg_challenge_score"]) < 40.0:
 		recs.append("[TOO EASY / SPAWN-CAMPED] Avg enemy dies at %.0f%% path & Challenge Score is %.0f/100 — early/mid waves need more pressure." % [avg_kp, avg_cs])

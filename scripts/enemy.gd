@@ -43,6 +43,8 @@ var anim_time: float = 0.0
 var hit_flash_timer: float = 0.0
 var is_inspected: bool = false
 var _rig: Node2D = null
+var _rig_lod_accum: float = 0.0
+var _rig_lod_tick: int = 0
 var _decay_source_ref: WeakRef = null
 var map_ref: Node = null
 
@@ -320,7 +322,16 @@ func _sync_body_sprite(dt: float = 0.016) -> void:
 			var side_r := Vector2(-last_tangent.y, last_tangent.x)
 			_rig.position = side_r * (float((enemy_id % 5) - 2) * 3.4)
 		_rig.rotation = last_tangent.angle()
-		_rig.update_rig(dt, spd_ratio, hp / maxf(1.0, max_hp), r_mod, is_stopped_r, false)
+		# Dense-swarm LOD: when >24 bugs are live, stagger non-boss limb kinematics across alternating frames
+		# (staggered by enemy_id so CPU load stays flat and walk speed stays 100% exact via accumulated dt!).
+		_rig_lod_accum += dt
+		_rig_lod_tick += 1
+		var dense_swarm: bool = (map_ref != null and map_ref.enemies_container != null and map_ref.enemies_container.get_child_count() > 24 and not armour_tags.has("Boss") and hit_flash_timer <= 0.0)
+		if dense_swarm and ((enemy_id + _rig_lod_tick) & 1) != 0 and _rig_lod_accum < 0.055:
+			return
+		var step_dt: float = _rig_lod_accum
+		_rig_lod_accum = 0.0
+		_rig.update_rig(step_dt, spd_ratio, hp / maxf(1.0, max_hp), r_mod, is_stopped_r, false)
 		return
 	if _body_sprite == null or not _body_sprite.visible:
 		return

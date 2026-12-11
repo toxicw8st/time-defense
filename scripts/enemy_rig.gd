@@ -95,6 +95,7 @@ var _hit_strength: float = 0.0
 var _is_half_hp: bool = false
 var _half_hp_burst_done: bool = false
 var _smoke_accum: float = 0.0
+var _fx_redraw_accum: float = 0.0
 var _sparks: Array[Dictionary] = []
 var _smoke_puffs: Array[Dictionary] = []
 
@@ -606,11 +607,11 @@ func update_rig(
 		var emit_interval: float = 0.14 if _is_half_hp else 0.28
 		if _smoke_accum >= emit_interval:
 			_smoke_accum = 0.0
-			if _is_half_hp:
+			if _is_half_hp and _smoke_puffs.size() < 5:
 				_spawn_smoke_puff(Vector2(randf_range(-28.0, 24.0), randf_range(-16.0, 14.0)), 1.0)
 			# Spark directly out of every severed empty limb socket!
 			for sk_part in severed_parts.keys():
-				if _sparks.size() < 18 and _joint_base_pos.has(sk_part) and randf() < 0.72:
+				if _sparks.size() < 10 and _joint_base_pos.has(sk_part) and randf() < 0.72:
 					var sp_orig: Vector2 = _joint_base_pos[sk_part]
 					var out_y: float = -1.0 if sp_orig.y < 0.0 else 1.0
 					_sparks.append({
@@ -646,8 +647,17 @@ func update_rig(
 		else:
 			sm["pos"] = (sm["pos"] as Vector2) + (sm["vel"] as Vector2) * delta
 
-	if _fx_layer != null and (_is_half_hp or archetype == "chrono_scarab" or not severed_parts.is_empty() or not _sparks.is_empty() or not _smoke_puffs.is_empty() or not _flying_debris.is_empty() or hit_k > 0.01):
-		_fx_layer.queue_redraw()
+	if _fx_layer != null:
+		var urgent_fx: bool = (hit_k > 0.01 or not _flying_debris.is_empty() or not _sparks.is_empty())
+		var ambient_fx: bool = (_is_half_hp or archetype == "chrono_scarab" or not severed_parts.is_empty() or not _smoke_puffs.is_empty())
+		if urgent_fx:
+			_fx_redraw_accum = 0.0
+			_fx_layer.queue_redraw()
+		elif ambient_fx:
+			_fx_redraw_accum += delta
+			if _fx_redraw_accum >= 0.06:
+				_fx_redraw_accum = 0.0
+				_fx_layer.queue_redraw()
 
 
 func _draw_fx_layer() -> void:

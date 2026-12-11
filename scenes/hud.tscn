@@ -209,7 +209,7 @@ clip_text = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-horizontal_scroll_mode = 0
+horizontal_scroll_mode = 3
 
 [node name="ContentVBox" type="VBoxContainer" parent="RightPanel/Margin/VBox/Scroll"]
 layout_mode = 2
@@ -285,6 +285,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Tower"
+autowrap_mode = 3
 
 [node name="TowerRatingsLabel" type="Label" parent="RightPanel/Margin/VBox/Scroll/ContentVBox/TowerPanelBox"]
 layout_mode = 2
@@ -296,6 +297,7 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Status: Active"
+autowrap_mode = 3
 
 [node name="TargetModeButton" type="Button" parent="RightPanel/Margin/VBox/Scroll/ContentVBox/TowerPanelBox"]
 custom_minimum_size = Vector2(0, 28)

@@ -1422,6 +1422,13 @@ func _on_map_gui_input(event: InputEvent) -> void:
 				pending_build_type = ""
 				map_click_area.accept_event()
 				return
+			# Invalid/on-track tap while a tower is armed: park the red ghost right here so player can slide it off-track!
+			var existing_under_arm: TowerUnit = _find_tower_at(local_pos)
+			if existing_under_arm == null:
+				var screen_tap_pos: Vector2 = position + local_pos * scale
+				stage_drag_placement(pending_build_type, screen_tap_pos)
+				map_click_area.accept_event()
+				return
 
 		# 2) Check if clicking an existing tower (including free-dropped towers)
 		var existing_t: TowerUnit = _find_tower_at(local_pos)
