@@ -69,6 +69,23 @@ static func apply_right_button_theme(btn: Button, accent: Color = Color(0.36, 0.
 	btn.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_disabled_color", Color(0.68, 0.56, 0.58))
+	btn.add_theme_color_override("icon_normal_color", Color.WHITE)
+	btn.add_theme_color_override("icon_hover_color", Color.WHITE)
+	btn.add_theme_color_override("icon_pressed_color", Color.WHITE)
+	btn.add_theme_color_override("icon_focus_color", Color.WHITE)
+
+
+static func set_button_state_accent(btn: Button, accent: Color, text_col: Color = Color(0.95, 0.98, 1.0)) -> void:
+	if btn == null:
+		return
+	btn.modulate = Color.WHITE
+	var sig: String = "%s|%s" % [accent.to_html(false), text_col.to_html(false)]
+	if str(btn.get_meta("_state_accent_sig", "")) == sig:
+		return
+	btn.set_meta("_state_accent_sig", sig)
+	apply_right_button_theme(btn, accent)
+	btn.add_theme_color_override("font_color", text_col)
+	btn.add_theme_color_override("font_hover_color", text_col.lightened(0.22))
 
 
 static var _checkbox_icon_cache: Dictionary = {}
@@ -122,8 +139,8 @@ static func style_checkbox(cb: CheckBox, accent: Color = Color(0.42, 0.86, 1.0))
 	cb.add_theme_constant_override("h_separation", 6)
 
 
-static func create_icon(kind: String) -> ImageTexture:
-	var sprite_badge: ImageTexture = SpriteLibrary.get_ui_badge_icon(kind, 24)
+static func create_icon(kind: String, icon_size: int = 24) -> ImageTexture:
+	var sprite_badge: ImageTexture = SpriteLibrary.get_ui_badge_icon(kind, icon_size)
 	if sprite_badge != null:
 		return sprite_badge
 	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)

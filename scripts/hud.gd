@@ -2445,7 +2445,7 @@ func open_type_guide(type_key: String) -> void:
 	var info: Dictionary = TYPE_GUIDE_DATA[type_key]
 	var accent: Color = info.get("accent", Color(0.45, 0.88, 1.0))
 	type_guide_popover.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.06, 0.10, 0.18, 0.98), accent, 10, 12.0, 10.0))
-	type_guide_icon.texture = UIIcons.create_icon(type_key)
+	type_guide_icon.texture = UIIcons.create_icon(type_key, 48)
 	type_guide_title.text = str(info.get("title", type_key))
 	type_guide_title.add_theme_color_override("font_color", accent.lightened(0.25))
 	type_guide_desc.text = str(info.get("desc", ""))
@@ -4487,7 +4487,7 @@ func _setup_right_panel_buttons() -> void:
 		"rapid_cycling", "reinforced_shots", "extended_optics", "efficient_manipulator", "hive_breaker",
 		"book", "eye", "dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support",
 		"def_standard", "def_armored", "def_reflective", "def_mutated", "def_cloaked",
-		"menu", "time_freeze", "time_overclock", "time_rewind", "refinery", "save",
+		"menu", "time_freeze", "time_overclock", "time_rewind", "refinery", "fuse", "save",
 	]
 	for k in icon_keys:
 		_icons[k] = UIIcons.create_icon(k)
@@ -4506,13 +4506,13 @@ func _setup_right_panel_buttons() -> void:
 	_init_styled_button(upg_spd_button, _icons["fire_rate"], Color(0.95, 0.82, 0.32))
 	_init_styled_button(sell_button, _icons["sell"], Color(0.88, 0.72, 0.25))
 	if combine_button != null:
-		_init_styled_button(combine_button, _icons["target"], Color(1.0, 0.82, 0.30))
+		_init_styled_button(combine_button, _icons["fuse"], Color(1.0, 0.82, 0.30))
 	if build_recipes_button != null:
-		_init_styled_button(build_recipes_button, _icons["target"], Color(0.95, 0.78, 0.30))
+		_init_styled_button(build_recipes_button, _icons["book"], Color(0.95, 0.78, 0.30))
 		_set_button_description(build_recipes_button, "Browse all 28 tower combinations.")
 	_init_styled_button(manip_upgrade_button, _icons["manipulator"], Color(0.68, 0.52, 0.95))
 	if refinery_tech_button != null:
-		_init_styled_button(refinery_tech_button, _icons["sell"], Color(0.35, 0.88, 0.65))
+		_init_styled_button(refinery_tech_button, _icons["refinery"], Color(0.35, 0.88, 0.65))
 
 	for key in RESEARCH_ORDER:
 		var btn: Button = _research_buttons[key]
@@ -5787,11 +5787,11 @@ func _refresh_selection_panel() -> void:
 						combine_button.text = "Cancel Fuse"
 						_set_button_description(combine_button, "Select a partner tower to fuse, or tap Cancel.")
 					combine_button.disabled = false
-					combine_button.modulate = Color(1.0, 0.90, 0.35)
+					UIIcons.set_button_state_accent(combine_button, Color(1.0, 0.85, 0.30), Color(1.0, 0.94, 0.58))
 				elif can_fuse_ready:
 					var min_cost: int = int(best_q["total_cost"])
 					combine_button.text = ("Fuse ($%d+)" % min_cost) if compact_2col else ("Fuse (from $%d)..." % min_cost)
-					combine_button.modulate = Color(0.55, 1.0, 0.72)
+					UIIcons.set_button_state_accent(combine_button, Color(0.38, 0.92, 0.60), Color(0.76, 1.0, 0.84))
 					combine_button.disabled = not _selected_tower.can_combine()
 					_set_button_description(combine_button, "Ready to fuse! Cheapest: %s ($%d). Prior upgrade dollars carry over as track credit." % [str(best_q["combo_name"]), min_cost])
 				else:
@@ -5808,13 +5808,13 @@ func _refresh_selection_panel() -> void:
 					var t5_done: Dictionary = Balance.get_combo_evolution_cfg(_selected_tower.tower_type, 2)
 					combine_button.text = "* APEX T5 MAX"
 					combine_button.disabled = true
-					combine_button.modulate = Color(0.45, 0.98, 1.0)
+					UIIcons.set_button_state_accent(combine_button, Color(0.40, 0.92, 1.0), Color(0.72, 0.98, 1.0))
 					_set_button_description(combine_button, "* %s: %s" % [str(t5_done.get("name", "APEX")), str(t5_done.get("desc", ""))])
 				elif _selected_tower.is_apex_blocked_by_map_limit():
 					var t5_lim: Dictionary = _selected_tower.get_next_apex_cfg()
 					combine_button.text = "APEX LIMIT (1/1)"
 					combine_button.disabled = true
-					combine_button.modulate = Color(0.82, 0.72, 0.52)
+					UIIcons.set_button_state_accent(combine_button, Color(0.72, 0.62, 0.44), Color(0.85, 0.78, 0.64))
 					_set_button_description(combine_button, "Only 1 %s Apex (%s) is allowed on the map at a time." % [str(cfg["name"]), str(t5_lim.get("name", "Apex"))])
 				else:
 					var next_tier: int = _selected_tower.apex_tier + 1
@@ -5824,10 +5824,10 @@ func _refresh_selection_panel() -> void:
 					var can_evo: bool = _selected_tower.can_evolve_apex()
 					if next_tier == 1:
 						combine_button.text = ("T4 %s ($%d)" % [evo_name, evo_cost]) if compact_2col else ("Evolve T4: %s ($%d)" % [evo_name, evo_cost])
-						combine_button.modulate = Color(1.0, 0.92, 0.42) if can_evo else Color(1.0, 0.65, 0.65)
+						UIIcons.set_button_state_accent(combine_button, Color(1.0, 0.84, 0.32) if can_evo else Color(0.65, 0.40, 0.40), Color(1.0, 0.94, 0.60) if can_evo else Color(0.86, 0.62, 0.62))
 					else:
 						combine_button.text = ("*T5 %s ($%d)" % [evo_name, evo_cost]) if compact_2col else ("* APEX T5: %s ($%d)" % [evo_name, evo_cost])
-						combine_button.modulate = Color(0.48, 0.98, 1.0) if can_evo else Color(1.0, 0.65, 0.65)
+						UIIcons.set_button_state_accent(combine_button, Color(0.42, 0.94, 1.0) if can_evo else Color(0.65, 0.40, 0.40), Color(0.72, 0.98, 1.0) if can_evo else Color(0.86, 0.62, 0.62))
 					combine_button.disabled = not can_evo
 					_set_button_description(combine_button, "%s ($%d): %s" % [evo_name, evo_cost, str(next_evo.get("desc", ""))])
 
@@ -5837,15 +5837,15 @@ func _refresh_selection_panel() -> void:
 		if is_undo:
 			_set_button_description(sell_button, "Undo placement for a full $%d refund while still in this build phase." % refund)
 			sell_button.text = ("Undo +$%d" % refund) if compact_2col else ("Undo Placement (+$%d)" % refund)
-			sell_button.modulate = Color(0.55, 0.98, 0.84)
+			UIIcons.set_button_state_accent(sell_button, Color(0.36, 0.90, 0.66), Color(0.76, 1.0, 0.88))
 		else:
 			_set_button_description(sell_button, "Sell tower for $%d and free this pad." % refund)
 			if _sell_confirm_armed:
 				sell_button.text = ("CONFIRM +$%d" % refund) if compact_2col else ("CONFIRM SELL (+$%d)" % refund)
-				sell_button.modulate = Color(1.0, 0.55, 0.45)
+				UIIcons.set_button_state_accent(sell_button, Color(0.98, 0.42, 0.36), Color(1.0, 0.78, 0.72))
 			else:
 				sell_button.text = ("Sell +$%d" % refund) if compact_2col else ("Sell Tower (+$%d)" % refund)
-				sell_button.modulate = Color.WHITE
+				UIIcons.set_button_state_accent(sell_button, Color(0.88, 0.72, 0.25), Color(0.98, 0.96, 0.90))
 		_refresh_combine_partner_list()
 	elif _selected_pad_idx >= 0 or (map_ref != null and map_ref.selected_drop_pos.x >= 0.0):
 		if combine_partner_box != null:

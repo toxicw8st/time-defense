@@ -177,8 +177,46 @@ static func compute_tower_draw_size(tex: Texture2D, meta: Dictionary, pedestal_p
 	return Vector2(draw_w, draw_h)
 
 
+const HUD_ICON_ALIASES: Dictionary = {
+	"reinforced_shots": "damage",
+	"extended_optics": "range",
+	"rapid_cycling": "fire_rate",
+	"combine": "fuse",
+	"fuse_towers": "fuse",
+}
+
+
+## Loads a custom painted die-cut HUD icon from res://assets/sprites/icons/<key>.png
+## without wrapping it in a dark circular badge plate.
+static func get_hud_icon(kind: String, icon_size: int = 24) -> ImageTexture:
+	var resolved: String = str(HUD_ICON_ALIASES.get(kind, kind))
+	if resolved.is_empty() or resolved.contains("+"):
+		return null
+	var cache_key: String = "hud:%s:%d" % [resolved, icon_size]
+	if _icon_cache.has(cache_key):
+		return _icon_cache[cache_key]
+	var tex: Texture2D = _load_tex(ROOT + "icons/" + resolved + ".png")
+	if tex == null:
+		_icon_cache[cache_key] = null
+		return null
+	var src_img: Image = tex.get_image()
+	if src_img == null or src_img.is_empty():
+		_icon_cache[cache_key] = null
+		return null
+	var copy_img: Image = src_img.duplicate()
+	copy_img.convert(Image.FORMAT_RGBA8)
+	if copy_img.get_width() != icon_size or copy_img.get_height() != icon_size:
+		copy_img.resize(icon_size, icon_size, Image.INTERPOLATE_LANCZOS)
+	var out_tex := ImageTexture.create_from_image(copy_img)
+	_icon_cache[cache_key] = out_tex
+	return out_tex
+
+
 ## Builds a crisp cached UI badge thumbnail from any custom sprite texture.
 static func get_ui_badge_icon(kind: String, icon_size: int = 28) -> ImageTexture:
+	var hud_icon: ImageTexture = get_hud_icon(kind, icon_size)
+	if hud_icon != null:
+		return hud_icon
 	var cache_key: String = "%s:%d" % [kind, icon_size]
 	if _icon_cache.has(cache_key):
 		return _icon_cache[cache_key]
