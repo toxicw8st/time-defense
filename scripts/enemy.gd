@@ -1200,16 +1200,30 @@ func _draw() -> void:
 	var sprite_tex: Texture2D = _body_sprite.texture if (_body_sprite != null and _body_sprite.visible) else (null if has_rig_visual else SpriteLibrary.get_enemy_texture(enemy_type))
 	if sprite_tex != null or has_rig_visual:
 		if enemy_type == "conduit":
+			# Dish-Drummer pulsing radar-dish sonar sweep (3 segmented arcs + rotating dual scan beams — no flat yellow circle!)
 			var dome_r: float = shield_aura_radius if shield_aura_radius > 0.0 else 95.0
-			draw_circle(Vector2.ZERO, dome_r, Color(0.32, 0.88, 1.0, 0.06))
-			draw_arc(Vector2.ZERO, dome_r, 0.0, TAU, 24, Color(0.98, 0.84, 0.34, 0.42), 1.8)
-			draw_arc(Vector2.ZERO, dome_r - 3.5, anim_time * 1.4, anim_time * 1.4 + PI * 1.2, 18, Color(0.38, 0.96, 1.0, 0.52), 1.5)
+			var sweep_a: float = anim_time * 1.85
+			for s_i in range(3):
+				var a0: float = sweep_a + float(s_i) * (TAU / 3.0)
+				draw_arc(Vector2.ZERO, dome_r, a0, a0 + TAU * 0.16, 12, Color(0.98, 0.84, 0.34, 0.46), 1.8)
+				draw_arc(Vector2.ZERO, dome_r - 5.0, a0 + 0.25, a0 + TAU * 0.14 + 0.25, 10, Color(0.38, 0.96, 1.0, 0.36), 1.2)
+			# Expanding radar ping arc + subtle dual scan sector lines
+			var ping_t: float = fmod(anim_time * 0.85, 1.0)
+			draw_arc(Vector2.ZERO, lerpf(16.0, dome_r, ping_t), sweep_a - 0.5, sweep_a + 0.5, 10, Color(0.38, 0.96, 1.0, (1.0 - ping_t) * 0.52), 1.6)
+			draw_line(Vector2.ZERO, Vector2(cos(sweep_a), sin(sweep_a)) * dome_r, Color(0.98, 0.88, 0.42, 0.24), 1.3)
 		elif regen_pct_per_sec > 0.0:
 			var regen_active: bool = (regen_suppressed_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0 and not GameState.is_enemies_frozen)
 			if regen_active and hp < max_hp:
-				var hp_wave: float = fmod(anim_time * 1.6, 1.0)
+				# Rising glowing green spore cross-motes instead of a plain ring!
 				var base_r: float = maxf(10.0, radius * 0.72)
-				draw_arc(Vector2.ZERO, lerpf(base_r, base_r + 18.0, hp_wave), 0.0, TAU, 16, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.85), 2.4 if enemy_type == "colossus" else 2.0)
+				for sp_i in range(4):
+					var sp_p: float = fmod(anim_time * 1.15 + float(sp_i) * 0.25, 1.0)
+					var sa: float = float(sp_i) * (TAU * 0.25) + anim_time * 0.9
+					var mp := Vector2(cos(sa) * (base_r + sp_p * 10.0), sin(sa) * (base_r * 0.7) - sp_p * 12.0)
+					var ma: float = sin(sp_p * PI) * 0.92
+					var mc := Color(0.34, 1.0, 0.56, ma)
+					draw_line(mp + Vector2(-3.2, 0.0), mp + Vector2(3.2, 0.0), mc, 1.5)
+					draw_line(mp + Vector2(0.0, -3.2), mp + Vector2(0.0, 3.2), mc, 1.5)
 
 		if not using_sprite_node and sprite_tex != null:
 			var target_max: float = _body_target_max

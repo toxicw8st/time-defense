@@ -2855,12 +2855,25 @@ func _draw_battlefield_fx_overlay() -> void:
 		var r: float = e.get_visual_radius()
 		if e.enemy_type == "conduit":
 			var dome_r: float = e.shield_aura_radius if e.shield_aura_radius > 0.0 else 95.0
-			ov.draw_circle(ep, dome_r, Color(0.32, 0.88, 1.0, 0.06))
-			ov.draw_arc(ep, dome_r, 0.0, TAU, 18 if ultra_swarm else 22, Color(0.98, 0.84, 0.34, 0.42), 1.8)
+			var sw_a: float = e.anim_time * 1.85
+			for s_i in range(3):
+				var a0: float = sw_a + float(s_i) * (TAU / 3.0)
+				ov.draw_arc(ep, dome_r, a0, a0 + TAU * 0.16, 10, Color(0.98, 0.84, 0.34, 0.46), 1.8)
+				if not ultra_swarm:
+					ov.draw_arc(ep, dome_r - 5.0, a0 + 0.25, a0 + TAU * 0.14 + 0.25, 8, Color(0.38, 0.96, 1.0, 0.34), 1.2)
+			if not ultra_swarm:
+				var ping_t: float = fmod(e.anim_time * 0.85, 1.0)
+				ov.draw_arc(ep, lerpf(16.0, dome_r, ping_t), sw_a - 0.5, sw_a + 0.5, 10, Color(0.38, 0.96, 1.0, (1.0 - ping_t) * 0.52), 1.6)
+				ov.draw_line(ep, ep + Vector2(cos(sw_a), sin(sw_a)) * dome_r, Color(0.98, 0.88, 0.42, 0.24), 1.3)
 		elif not ultra_swarm and e.regen_pct_per_sec > 0.0 and e.hp < e.max_hp and e.regen_suppressed_timer <= 0.0 and e.decay_ticks_remaining <= 0 and e.armor_shred_stacks <= 0 and not frozen_now:
-			var hp_wave: float = fmod(e.anim_time * 1.6, 1.0)
 			var base_r: float = maxf(10.0, r * 0.72)
-			ov.draw_arc(ep, lerpf(base_r, base_r + 16.0, hp_wave), 0.0, TAU, 14, Color(0.32, 1.0, 0.56, (1.0 - hp_wave) * 0.82), 2.0)
+			for sp_i in range(4):
+				var sp_p: float = fmod(e.anim_time * 1.15 + float(sp_i) * 0.25, 1.0)
+				var sa: float = float(sp_i) * (TAU * 0.25) + e.anim_time * 0.9
+				var mp: Vector2 = ep + Vector2(cos(sa) * (base_r + sp_p * 10.0), sin(sa) * (base_r * 0.7) - sp_p * 12.0)
+				var mc := Color(0.34, 1.0, 0.56, sin(sp_p * PI) * 0.92)
+				ov.draw_line(mp + Vector2(-3.2, 0.0), mp + Vector2(3.2, 0.0), mc, 1.5)
+				ov.draw_line(mp + Vector2(0.0, -3.2), mp + Vector2(0.0, 3.2), mc, 1.5)
 		if e.enemy_type == "stalker" and not e.is_effectively_cloaked():
 			ov.draw_arc(ep, 15.0, 0.0, TAU, 12 if ultra_swarm else 14, Color(0.35, 0.98, 1.0, 0.92), 1.8)
 		if not ultra_swarm:
@@ -3234,38 +3247,75 @@ func _draw() -> void:
 	if ability_fx_timer > 0.0:
 		_draw_ability_fx()
 
-	# 8b.5) Phase 5B: Rust-Belcher lingering oxide clouds (+30% DR to enemies inside)
+	# 8b.5) Phase 5B: Rust-Belcher lingering oxide clouds (+30% DR to enemies inside) — billowing dust plumes + oxide flakes!
 	for rc in rust_clouds:
 		var rc_a: float = clampf(float(rc["timer"]) / maxf(0.1, float(rc["max_timer"])), 0.0, 1.0)
 		var rc_r: float = float(rc["radius"])
 		var rc_p: Vector2 = rc["pos"]
-		draw_circle(rc_p, rc_r, Color(0.84, 0.38, 0.14, 0.16 * rc_a))
-		draw_circle(rc_p, rc_r * 0.62, Color(0.95, 0.50, 0.18, 0.14 * rc_a))
-		draw_arc(rc_p, rc_r, visual_time * 0.9, visual_time * 0.9 + TAU * 0.85, 28, Color(0.96, 0.54, 0.22, 0.62 * rc_a), 2.0)
+		for lobe_i in range(6):
+			var la: float = float(lobe_i) * (TAU / 6.0) + visual_time * 0.42
+			var ld: float = rc_r * (0.34 + 0.14 * sin(visual_time * 1.9 + float(lobe_i) * 1.7))
+			var lp: Vector2 = rc_p + Vector2(cos(la), sin(la)) * ld
+			var lr: float = rc_r * (0.44 + 0.08 * cos(visual_time * 2.3 + float(lobe_i)))
+			draw_circle(lp, lr, Color(0.74, 0.30, 0.10, 0.13 * rc_a))
+			draw_circle(lp + Vector2(-4.0, -3.0), lr * 0.52, Color(0.94, 0.48, 0.18, 0.10 * rc_a))
+		for s_arc in range(3):
+			var a0: float = visual_time * 0.75 + float(s_arc) * (TAU / 3.0)
+			draw_arc(rc_p, rc_r * 0.96, a0, a0 + TAU * 0.21, 14, Color(0.96, 0.54, 0.22, 0.56 * rc_a), 2.0)
+		for fl_i in range(6):
+			var fa: float = float(fl_i) * 1.08 - visual_time * 0.85
+			var fr: float = rc_r * (0.25 + 0.55 * fmod(float(fl_i) * 0.37 + visual_time * 0.18, 1.0))
+			var fp: Vector2 = rc_p + Vector2(cos(fa), sin(fa)) * fr
+			var fd := Vector2(cos(fa + 0.8), sin(fa + 0.8)) * 3.8
+			var fperp := Vector2(-fd.y, fd.x) * 0.65
+			draw_colored_polygon(PackedVector2Array([fp + fd, fp + fperp, fp - fd * 0.7, fp - fperp]), Color(1.0, 0.62, 0.24, 0.78 * rc_a))
 
 	# 8c) Combine / Tier-4 / Tier-5 Apex Overdrive, Death Bursts, Citadel Beams & Rewind Trails
 	for sw in apex_shockwaves:
 		var prog: float = clampf(1.0 - (float(sw["timer"]) / maxf(0.01, float(sw["max_timer"]))), 0.0, 1.0)
 		var alpha: float = clampf(1.0 - prog, 0.0, 1.0)
-		var rad: float = lerpf(12.0, float(sw["max_rad"]), prog)
+		var rad: float = lerpf(14.0, float(sw["max_rad"]), prog)
 		var col: Color = sw["color"]
-		draw_circle(sw["pos"], rad * 0.65, Color(col.r, col.g, col.b, alpha * 0.18))
-		draw_arc(sw["pos"], rad, 0.0, TAU, 36, Color(col.r, col.g, col.b, alpha * 0.92), 3.2 * alpha + 1.0)
-		draw_arc(sw["pos"], rad * 0.72, 0.0, TAU, 28, Color(1.0, 0.98, 0.85, alpha * 0.75), 1.6)
+		var oct_poly := _make_regular_poly(sw["pos"], rad * 0.84, 8, prog * 0.9)
+		for oi in range(8):
+			draw_line(oct_poly[oi], oct_poly[(oi + 1) % 8], Color(1.0, 0.96, 0.78, alpha * 0.78), 2.0)
+		for si in range(4):
+			var sa0: float = prog * 1.4 + float(si) * (TAU * 0.25)
+			draw_arc(sw["pos"], rad, sa0, sa0 + TAU * 0.17, 12, Color(col.r, col.g, col.b, alpha * 0.90), 3.0 * alpha + 1.0)
 
 	for db in death_bursts:
 		var d_prog: float = clampf(1.0 - (float(db["timer"]) / maxf(0.01, float(db["max_timer"]))), 0.0, 1.0)
 		var d_a: float = clampf(1.0 - d_prog, 0.0, 1.0)
 		var d_col: Color = db["color"]
-		draw_arc(db["pos"], lerpf(4.0, float(db["max_rad"]), d_prog), 0.0, TAU, 20, Color(d_col.r, d_col.g, d_col.b, d_a * 0.78), 2.2 * d_a + 0.8)
+		var br_r: float = lerpf(5.0, float(db["max_rad"]), d_prog)
+		for bi in range(3):
+			var ba: float = float(bi) * (TAU / 3.0) + d_prog * 1.1
+			draw_arc(db["pos"], br_r, ba, ba + TAU * 0.18, 8, Color(d_col.r, d_col.g, d_col.b, d_a * 0.72), 1.8 * d_a + 0.6)
 		for sh in db["shards"]:
-			draw_circle(sh["pos"], float(sh["size"]) * d_a + 0.6, Color(d_col.r, d_col.g, d_col.b, d_a))
-			draw_circle(sh["pos"], float(sh["size"]) * 0.45 * d_a, Color(1.0, 0.96, 0.86, d_a * 0.85))
+			var sp: Vector2 = sh["pos"]
+			var sv: Vector2 = sh.get("vel", Vector2.RIGHT)
+			var sdir: Vector2 = sv.normalized() if sv.length_squared() > 0.01 else Vector2.RIGHT
+			var sperp := Vector2(-sdir.y, sdir.x)
+			var s_len: float = (float(sh["size"]) * 2.4 + 2.5) * d_a
+			var s_w: float = (float(sh["size"]) * 0.85 + 0.8) * d_a
+			draw_colored_polygon(PackedVector2Array([
+				sp + sdir * s_len, sp - sdir * (s_len * 0.5) + sperp * s_w, sp - sdir * (s_len * 0.5) - sperp * s_w
+			]), Color(d_col.r, d_col.g, d_col.b, d_a * 0.95))
+			draw_line(sp - sdir * (s_len * 1.1), sp + sdir * (s_len * 0.7), Color(1.0, 0.96, 0.82, d_a * 0.85), maxf(1.0, s_w * 0.65))
 
 	for rt in rewind_trails:
 		var r_a: float = clampf(float(rt["timer"]) / maxf(0.01, float(rt["max_timer"])), 0.0, 1.0)
-		draw_line(rt["from"], rt["to"], Color(0.84, 0.46, 1.0, r_a * 0.78), 3.0 * r_a + 1.0)
-		draw_circle(rt["to"], 8.0 * r_a, Color(0.52, 0.96, 1.0, r_a * 0.75))
+		var r_from: Vector2 = rt["from"]
+		var r_to: Vector2 = rt["to"]
+		draw_line(r_from, r_to, Color(0.84, 0.46, 1.0, r_a * 0.72), 2.6 * r_a + 0.8)
+		var r_dir: Vector2 = (r_to - r_from)
+		if r_dir.length_squared() > 4.0:
+			var rf: Vector2 = r_dir.normalized()
+			var rp := Vector2(-rf.y, rf.x)
+			for ci in [0.45, 0.85]:
+				var cp: Vector2 = r_from.lerp(r_to, ci)
+				draw_line(cp - rf * 6.0 + rp * 5.0, cp, Color(0.56, 0.96, 1.0, r_a * 0.92), 1.8)
+				draw_line(cp - rf * 6.0 - rp * 5.0, cp, Color(0.56, 0.96, 1.0, r_a * 0.92), 1.8)
 
 	for cb in citadel_beams:
 		var c_a: float = clampf(float(cb["timer"]) / maxf(0.01, float(cb["max_timer"])), 0.0, 1.0)
@@ -3660,129 +3710,171 @@ func _draw_ability_fx() -> void:
 	var alpha: float = clampf(1.0 - prog, 0.0, 1.0)
 
 	if ability_fx_type == "pause":
-		# 1) Cryo-Temporal Stasis Core Flash
-		if prog < 0.42:
-			var fa: float = clampf(1.0 - (prog / 0.42), 0.0, 1.0)
-			draw_circle(pb_pos, 26.0 + prog * 88.0, Color(0.32, 0.88, 1.0, fa * 0.48))
-			draw_circle(pb_pos, 16.0 + prog * 36.0, Color(0.92, 0.99, 1.0, fa * 0.88))
+		# 1) Crystalline Stasis Core Burst (8-point frost star, not flat circles!)
+		if prog < 0.45:
+			var fa: float = clampf(1.0 - (prog / 0.45), 0.0, 1.0)
+			var core_star := PackedVector2Array()
+			for ki in range(12):
+				var ka: float = float(ki) * (TAU / 12.0) + prog * 0.4
+				var kr: float = (42.0 + prog * 92.0) if (ki % 2 == 0) else (18.0 + prog * 38.0)
+				core_star.append(pb_pos + Vector2(cos(ka), sin(ka)) * kr)
+			draw_colored_polygon(core_star, Color(0.36, 0.90, 1.0, fa * 0.46))
+			var inner_hex := _make_regular_poly(pb_pos, 16.0 + prog * 32.0, 6, -prog * 0.8)
+			draw_colored_polygon(inner_hex, Color(0.92, 0.99, 1.0, fa * 0.78))
 
-		# 2) 2 Sweeping Frost Shockwave Rings + Expanding Hexagonal Stasis Crystal Polygon
+		# 2) Sweeping Hexagonal Cryo Shockwave Lattice + Segmented Frost Fronts
 		for w_i in range(2):
 			var delay: float = float(w_i) * 0.16
 			var wp: float = clampf((prog - delay) / (1.0 - delay), 0.0, 1.0)
 			if wp > 0.0 and wp < 1.0:
-				var rad: float = 24.0 + wp * 880.0
-				var wa: float = (1.0 - wp) * 0.90
-				draw_arc(pb_pos, rad, 0.0, TAU, 72, Color(0.45, 0.95, 1.0, wa) if w_i == 0 else Color(0.88, 0.98, 1.0, wa), 4.0 * (1.0 - wp * 0.5))
-		var hex_r: float = 30.0 + prog * 480.0
+				var rad: float = 28.0 + wp * 820.0
+				var wa: float = (1.0 - wp) * 0.86
+				var w_col := Color(0.45, 0.95, 1.0, wa) if w_i == 0 else Color(0.88, 0.98, 1.0, wa)
+				for si in range(6):
+					var a0: float = float(si) * (TAU / 6.0) + wp * 0.4
+					draw_arc(pb_pos, rad, a0, a0 + TAU * 0.12, 10, w_col, 3.2 * (1.0 - wp * 0.45))
+		var hex_r: float = 34.0 + prog * 460.0
 		var hex_poly := _make_regular_poly(pb_pos, hex_r, 6, visual_time * 0.35)
 		for hi in range(6):
-			draw_line(hex_poly[hi], hex_poly[(hi + 1) % 6], Color(0.55, 0.96, 1.0, alpha * 0.72), 2.5)
+			draw_line(hex_poly[hi], hex_poly[(hi + 1) % 6], Color(0.55, 0.96, 1.0, alpha * 0.72), 2.4)
 
-		# 3) Radial Time-Crystal Fracture Rays from Player Base
+		# 3) Radial Ice-Crystal Fracture Spires (pointed ice needles, no circle dots!)
 		for ray_i in range(12):
-			var r_ang: float = float(ray_i) * TAU / 12.0
-			var r_len: float = (55.0 + float((ray_i * 23) % 70)) * sin(minf(1.0, prog * 1.9) * PI * 0.5)
-			var r_end: Vector2 = pb_pos + Vector2(cos(r_ang), sin(r_ang)) * r_len
-			draw_line(pb_pos, r_end, Color(0.65, 0.98, 1.0, alpha * 0.85), 2.2)
-			draw_circle(r_end, 3.2 * alpha, Color.WHITE)
+			var r_ang: float = float(ray_i) * (TAU / 12.0)
+			var r_dir := Vector2(cos(r_ang), sin(r_ang))
+			var r_perp := Vector2(-r_dir.y, r_dir.x)
+			var r_len: float = (58.0 + float((ray_i * 23) % 72)) * sin(minf(1.0, prog * 1.9) * PI * 0.5)
+			var r_tip: Vector2 = pb_pos + r_dir * r_len
+			var r_mid: Vector2 = pb_pos + r_dir * (r_len * 0.65)
+			draw_colored_polygon(PackedVector2Array([
+				pb_pos + r_dir * 16.0, r_mid + r_perp * 3.8, r_tip, r_mid - r_perp * 3.8
+			]), Color(0.68, 0.98, 1.0, alpha * 0.72))
 
-		# 4) Stasis Diamond Lock Rings on every frozen Enemy on the map
+		# 4) Crystalline Hexagonal Stasis Locks on every frozen Enemy
 		for e_unit in get_active_enemies():
 			var e_pos: Vector2 = e_unit.position
-			var e_r: float = 14.0 + 18.0 * (1.0 - alpha)
-			draw_arc(e_pos, e_r, 0.0, TAU, 16, Color(0.45, 0.96, 1.0, alpha * 0.88), 2.0)
-			draw_line(e_pos + Vector2(-8, 0), e_pos + Vector2(8, 0), Color(0.90, 0.98, 1.0, alpha * 0.75), 1.5)
-			draw_line(e_pos + Vector2(0, -8), e_pos + Vector2(0, 8), Color(0.90, 0.98, 1.0, alpha * 0.75), 1.5)
+			var e_r: float = 13.0 + 14.0 * (1.0 - alpha)
+			var e_hex := _make_regular_poly(e_pos, e_r, 6, visual_time * 0.8)
+			for eh in range(6):
+				draw_line(e_hex[eh], e_hex[(eh + 1) % 6], Color(0.45, 0.96, 1.0, alpha * 0.88), 1.8)
+			draw_line(e_pos + Vector2(-7, -7), e_pos + Vector2(7, 7), Color(0.90, 0.98, 1.0, alpha * 0.65), 1.3)
+			draw_line(e_pos + Vector2(7, -7), e_pos + Vector2(-7, 7), Color(0.90, 0.98, 1.0, alpha * 0.65), 1.3)
 
-		# 5) 28 Flying Ice-Diamond Shards
+		# 5) Flying Faceted Ice-Diamond Shards
 		for p in ability_fx_particles:
 			var p_pos: Vector2 = p["pos"]
 			var p_col: Color = p["color"]
 			p_col.a = alpha
 			var dir: Vector2 = Vector2(cos(float(p["angle"])), sin(float(p["angle"])))
-			draw_line(p_pos - dir * 5.0, p_pos + dir * 5.0, p_col, 2.4)
-			draw_circle(p_pos, 2.2, Color(1.0, 1.0, 1.0, alpha))
+			var perp := Vector2(-dir.y, dir.x)
+			draw_colored_polygon(PackedVector2Array([
+				p_pos + dir * 7.0, p_pos + perp * 2.8, p_pos - dir * 6.0, p_pos - perp * 2.8
+			]), p_col)
 
 	elif ability_fx_type == "haste":
-		# 1) Chrono Overdrive Core Flash
-		if prog < 0.40:
-			var fa: float = clampf(1.0 - (prog / 0.40), 0.0, 1.0)
-			draw_circle(pb_pos, 28.0 + prog * 90.0, Color(0.30, 1.0, 0.72, fa * 0.48))
-			draw_circle(pb_pos, 16.0 + prog * 40.0, Color(1.0, 0.92, 0.42, fa * 0.85))
+		# 1) Chrono Overdrive Core Starburst
+		if prog < 0.42:
+			var fa: float = clampf(1.0 - (prog / 0.42), 0.0, 1.0)
+			var h_star := PackedVector2Array()
+			for ki in range(10):
+				var ka: float = float(ki) * (TAU / 10.0) + prog * 1.4
+				var kr: float = (46.0 + prog * 88.0) if (ki % 2 == 0) else (20.0 + prog * 34.0)
+				h_star.append(pb_pos + Vector2(cos(ka), sin(ka)) * kr)
+			draw_colored_polygon(h_star, Color(0.30, 1.0, 0.72, fa * 0.45))
 
-		# 2) 3 Hyper-Velocity Concentric Acceleration Rings
+		# 2) Segmented Hyper-Velocity Acceleration Arcs
 		for w_i in range(3):
 			var delay: float = float(w_i) * 0.12
 			var wp: float = clampf((prog - delay) / (1.0 - delay), 0.0, 1.0)
 			if wp > 0.0 and wp < 1.0:
-				var rad: float = 22.0 + wp * 780.0
-				var wa: float = (1.0 - wp) * 0.90
+				var rad: float = 24.0 + wp * 760.0
+				var wa: float = (1.0 - wp) * 0.86
 				var w_col := Color(0.32, 1.0, 0.74, wa) if w_i % 2 == 0 else Color(1.0, 0.86, 0.28, wa)
-				draw_arc(pb_pos, rad, 0.0, TAU, 64, w_col, 3.8 * (1.0 - wp * 0.45))
+				for si in range(6):
+					var a0: float = float(si) * (TAU / 6.0) + wp * 1.1
+					draw_arc(pb_pos, rad, a0, a0 + TAU * 0.11, 10, w_col, 3.2 * (1.0 - wp * 0.45))
 
-		# 3) Radial Kinetic Overdrive Bolts & Speed Streaks
-		for b_i in range(12):
-			var ang: float = float(b_i) * TAU / 12.0 + prog * 1.4
+		# 3) Radial Kinetic Overdrive Lightning Bolts
+		for b_i in range(10):
+			var ang: float = float(b_i) * (TAU / 10.0) + prog * 1.4
 			var blen: float = 65.0 + float((b_i * 31) % 80) * sin(minf(1.0, prog * 2.0) * PI * 0.5)
 			var bend: Vector2 = pb_pos + Vector2(cos(ang), sin(ang)) * blen
 			var b_col := Color(0.35, 1.0, 0.78, alpha) if b_i % 2 == 0 else Color(1.0, 0.88, 0.34, alpha)
-			_draw_lightning_bolt(pb_pos, bend, b_col, 2.5 * alpha + 0.8, float(b_i) * 2.3, true)
+			_draw_lightning_bolt(pb_pos, bend, b_col, 2.4 * alpha + 0.8, float(b_i) * 2.3, true)
 
-		# 4) Golden-Emerald Overclock Conduits linking Player Base directly to every Tower!
+		# 4) Electric Overclock Conduits + Upward Double-Chevron Boost Arrows on every Tower!
 		for t_unit in get_all_towers():
 			var t_pos: Vector2 = t_unit.position
-			_draw_lightning_bolt(pb_pos, t_pos, Color(0.35, 1.0, 0.76, alpha * 0.85), 2.2 * alpha, float(t_unit.tower_id) * 1.9, false)
-			draw_arc(t_pos, 22.0 + 5.0 * sin(visual_time * 24.0), 0.0, TAU, 24, Color(1.0, 0.88, 0.35, alpha * 0.92), 2.4)
+			_draw_lightning_bolt(pb_pos, t_pos, Color(0.35, 1.0, 0.76, alpha * 0.82), 2.0 * alpha, float(t_unit.tower_id) * 1.9, false)
+			var lift_y: float = -12.0 - prog * 18.0
+			for ch_i in range(2):
+				var cy: float = lift_y - float(ch_i) * 7.0
+				var c_col := Color(1.0, 0.90, 0.35, alpha * 0.95) if ch_i == 0 else Color(0.35, 1.0, 0.78, alpha * 0.88)
+				draw_line(t_pos + Vector2(-8.0, cy + 5.0), t_pos + Vector2(0.0, cy), c_col, 2.2)
+				draw_line(t_pos + Vector2(8.0, cy + 5.0), t_pos + Vector2(0.0, cy), c_col, 2.2)
 
-		# 5) 28 Flying Emerald/Gold Velocity Sparks
+		# 5) Flying Emerald/Gold Velocity Streaks
 		for p in ability_fx_particles:
 			var p_pos: Vector2 = p["pos"]
 			var p_vel: Vector2 = p["vel"]
 			var p_col: Color = p["color"]
 			p_col.a = alpha
-			var tail: Vector2 = p_pos - p_vel.normalized() * 11.0
+			var tail: Vector2 = p_pos - p_vel.normalized() * 13.0
 			draw_line(tail, p_pos, p_col, 2.4)
-			draw_circle(p_pos, 2.2, Color(1.0, 1.0, 0.85, alpha))
+			draw_line(p_pos - p_vel.normalized() * 4.0, p_pos, Color(1.0, 1.0, 0.85, alpha), 1.6)
 
 	else: # "rewind"
-		# 1) Reverse-Temporal Core Vortex Flash
-		if prog < 0.48:
-			var fa: float = clampf(1.0 - (prog / 0.48), 0.0, 1.0)
-			draw_circle(pb_pos, 28.0 + prog * 96.0, Color(0.72, 0.35, 1.0, fa * 0.50))
-			draw_circle(pb_pos, 16.0 + prog * 45.0, Color(1.0, 0.78, 0.35, fa * 0.82))
-
-		# 2) Giant Counter-Clockwise Spinning Temporal Clock Dial around Player Base
-		var dial_r: float = 44.0 + sin(minf(1.0, prog * 1.6) * PI) * 28.0
-		draw_arc(pb_pos, dial_r, 0.0, TAU, 36, Color(0.86, 0.48, 1.0, alpha * 0.92), 2.6)
+		# 1) Segmented Counter-Clockwise Clockwork Dial + 12 Hour Ticks around Player Base
+		var dial_r: float = 46.0 + sin(minf(1.0, prog * 1.6) * PI) * 26.0
+		for si in range(4):
+			var da0: float = -prog * 2.2 + float(si) * (TAU * 0.25)
+			draw_arc(pb_pos, dial_r, da0, da0 + TAU * 0.19, 12, Color(0.86, 0.48, 1.0, alpha * 0.92), 2.6)
+		for ti in range(12):
+			var ta: float = float(ti) * (TAU / 12.0)
+			var td := Vector2(cos(ta), sin(ta))
+			var tl: float = 8.0 if (ti % 3 == 0) else 4.0
+			draw_line(pb_pos + td * (dial_r - tl), pb_pos + td * dial_r, Color(1.0, 0.86, 0.42, alpha * 0.82), 1.8 if ti % 3 == 0 else 1.2)
 		var ccw_fast := Vector2.RIGHT.rotated(-prog * TAU * 3.5) * (dial_r * 0.86)
-		var ccw_slow := Vector2.RIGHT.rotated(-prog * TAU * 1.25 - 1.1) * (dial_r * 0.60)
+		var ccw_slow := Vector2.RIGHT.rotated(-prog * TAU * 1.25 - 1.1) * (dial_r * 0.58)
 		draw_line(pb_pos, pb_pos + ccw_fast, Color(1.0, 0.90, 0.42, alpha), 2.8)
 		draw_line(pb_pos, pb_pos + ccw_slow, Color(0.95, 0.85, 1.0, alpha), 2.2)
 
-		# 3) 3 Reverse-Time Ripple Waves sweeping all the way across the Arena toward the Hive
+		# 2) Segmented Reverse-Time Ripple Waves sweeping across the Arena
 		for w_i in range(3):
 			var delay: float = float(w_i) * 0.14
 			var wp: float = clampf((prog - delay) / (1.0 - delay), 0.0, 1.0)
 			if wp > 0.0 and wp < 1.0:
-				var rad: float = lerpf(920.0, 20.0, wp) if w_i == 2 else (24.0 + wp * 900.0)
-				var wa: float = (1.0 - wp) * 0.85
+				var rad: float = lerpf(880.0, 20.0, wp) if w_i == 2 else (26.0 + wp * 860.0)
+				var wa: float = (1.0 - wp) * 0.82
 				var w_col := Color(0.84, 0.44, 1.0, wa) if w_i % 2 == 0 else Color(1.0, 0.78, 0.32, wa)
-				draw_arc(pb_pos, rad, 0.0, TAU, 72, w_col, 3.6 * (1.0 - wp * 0.4))
+				for si in range(6):
+					var a0: float = -wp * 1.2 + float(si) * (TAU / 6.0)
+					draw_arc(pb_pos, rad, a0, a0 + TAU * 0.11, 10, w_col, 3.0 * (1.0 - wp * 0.4))
 
-		# 4) Backward Temporal Echo Pulses racing along Enemy Path back to the Alien Base!
+		# 3) Backward Double-Chevron Rewind Pulses (<<) racing along the Enemy Path!
 		if enemy_path != null and enemy_path.curve != null:
 			var plen: float = enemy_path.curve.get_baked_length()
 			if plen > 10.0:
-				for e_i in range(6):
-					var path_frac: float = clampf(1.0 - fmod(prog * 1.3 + float(e_i) * 0.16, 1.0), 0.0, 1.0)
+				for e_i in range(7):
+					var path_frac: float = clampf(1.0 - fmod(prog * 1.3 + float(e_i) * 0.14, 1.0), 0.02, 0.98)
 					var p_pt: Vector2 = enemy_path.curve.sample_baked(plen * path_frac, false)
-					draw_arc(p_pt, 12.0 + 10.0 * sin(prog * PI), 0.0, TAU, 18, Color(0.88, 0.50, 1.0, alpha * 0.82), 2.2)
+					var p_back: Vector2 = enemy_path.curve.sample_baked(maxf(0.0, plen * path_frac - 14.0), false)
+					var bdir: Vector2 = (p_back - p_pt).normalized()
+					if bdir.length_squared() < 0.01:
+						bdir = Vector2.LEFT
+					var bperp := Vector2(-bdir.y, bdir.x)
+					for ch_k in [0.0, -9.0]:
+						var cp: Vector2 = p_pt + bdir * ch_k
+						var cc := Color(0.88, 0.50, 1.0, alpha * 0.90) if ch_k == 0.0 else Color(1.0, 0.82, 0.36, alpha * 0.78)
+						draw_line(cp - bdir * 8.0 + bperp * 9.0, cp, cc, 2.4)
+						draw_line(cp - bdir * 8.0 - bperp * 9.0, cp, cc, 2.4)
 
-		# 5) 28 Swirling Violet/Gold Chronon Particles
+		# 4) Swirling Violet/Gold Diamond Chronon Shards
 		for p in ability_fx_particles:
 			var p_pos: Vector2 = p["pos"]
 			var p_col: Color = p["color"]
 			p_col.a = alpha
-			draw_circle(p_pos, 3.2 * alpha + 1.0, p_col)
-			draw_circle(p_pos, 1.4, Color(1.0, 0.96, 0.82, alpha))
+			var sz: float = 4.2 * alpha + 1.4
+			draw_colored_polygon(PackedVector2Array([
+				p_pos + Vector2(sz, 0), p_pos + Vector2(0, sz * 0.65), p_pos + Vector2(-sz, 0), p_pos + Vector2(0, -sz * 0.65)
+			]), p_col)

@@ -1555,7 +1555,16 @@ func _fire_at(target: EnemyUnit) -> void:
 			t_col = Color(1.0, 0.92, 0.42)
 		elif apex_tier >= 2:
 			t_col = t_col.lerp(Color(0.62, 0.98, 1.0), 0.35)
-		tracer.setup_tracer(shot_origin, beam_end, t_col, beam_width, beam_dur)
+		var t_style: String = "bolt"
+		if tower_type.contains("railgun"):
+			t_style = "railgun"
+		elif tower_type.contains("annihilator"):
+			t_style = "gauss"
+		elif tower_type.contains("laser") or bool(cfg.get("ramps_damage", false)):
+			t_style = "laser"
+		elif tower_type == "slow" or creates_bubble:
+			t_style = "chrono"
+		tracer.setup_tracer(shot_origin, beam_end, t_col, beam_width, beam_dur, t_style)
 
 		if creates_bubble:
 			var bubble: ProjectileEffect = map_ref.spawn_projectile()
@@ -1635,7 +1644,7 @@ func _fire_at(target: EnemyUnit) -> void:
 			if apex_slag_nova > 0.0:
 				chain_e.mark_slag_nova(apex_slag_nova, self)
 			var arc: ProjectileEffect = map_ref.spawn_projectile()
-			arc.setup_tracer(origin_p, chain_e.position, Color(0.55, 0.96, 1.0), 2.1 if apex_tier >= 1 else 1.9, 0.12)
+			arc.setup_tracer(origin_p, chain_e.position, Color(0.55, 0.96, 1.0), 2.1 if apex_tier >= 1 else 1.9, 0.12, "gauss")
 			chain_e.take_damage(dmg * eff_refract_ratio, "Laser", self)
 
 	# Apex Kinetic / Smart-Matrix Ricochet Rounds (Vulcan, Carbine, Shredder, Zero-Vector)
@@ -1666,7 +1675,7 @@ func _fire_at(target: EnemyUnit) -> void:
 						best_m = cm
 						r_dtype = cand_dt
 			var r_tracer: ProjectileEffect = map_ref.spawn_projectile()
-			r_tracer.setup_tracer(r_origin, re.position, Color(1.0, 0.88, 0.42), 2.0, 0.10)
+			r_tracer.setup_tracer(r_origin, re.position, Color(1.0, 0.88, 0.42), 2.0, 0.10, "bolt")
 			re.take_damage(dmg * rico_ratio, r_dtype, self)
 			if shred_pct > 0.0 and is_instance_valid(re) and re.is_alive():
 				re.apply_armor_shred(shred_max, 3.2)

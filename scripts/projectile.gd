@@ -11,6 +11,8 @@ var wave_max_radius: float = 115.0
 var _wave_hit_ids: Dictionary = {}
 var tracer_color: Color = Color(0.45, 0.9, 1.0)
 var tracer_width: float = 2.5
+var tracer_style: String = "bolt"
+var _vfx_seed: float = 0.0
 var damage_type: String = "Normal"
 var start_pos: Vector2 = Vector2.ZERO
 var target_pos: Vector2 = Vector2.ZERO
@@ -68,6 +70,8 @@ func reset_for_pool(p_map: GameMap = null) -> void:
 	_wave_hit_ids.clear()
 	tracer_color = Color(0.45, 0.9, 1.0)
 	tracer_width = 2.5
+	tracer_style = "bolt"
+	_vfx_seed = randf() * 62.8318
 	damage_type = "Normal"
 	start_pos = Vector2.ZERO
 	target_pos = Vector2.ZERO
@@ -127,11 +131,13 @@ func _recycle() -> void:
 		queue_free()
 
 
-func setup_tracer(p_start: Vector2, p_end: Vector2, p_color: Color = Color(0.45, 0.9, 1.0), p_width: float = 2.5, p_duration: float = 0.08) -> void:
+func setup_tracer(p_start: Vector2, p_end: Vector2, p_color: Color = Color(0.45, 0.9, 1.0), p_width: float = 2.5, p_duration: float = 0.08, p_style: String = "bolt") -> void:
 	is_tracer = true
 	is_bubble = false
 	tracer_color = p_color
 	tracer_width = p_width
+	tracer_style = p_style
+	_vfx_seed = fmod(absf(p_start.x * 0.13 + p_end.y * 0.19) + float(Time.get_ticks_msec()) * 0.017, TAU)
 	start_pos = p_start
 	target_pos = p_end
 	elapsed = 0.0
@@ -446,7 +452,7 @@ func _apply_bubble_pulse(pulse_dt: float) -> void:
 
 func _detonate() -> void:
 	_exploded = true
-	_explosion_flash_timer = 0.24
+	_explosion_flash_timer = 0.36
 	position = target_pos
 	if SfxManager != null:
 		SfxManager.play("mortar", 0.08, 0.0)
@@ -534,126 +540,316 @@ func _draw() -> void:
 	if is_time_wave:
 		var prog: float = clampf(elapsed / maxf(0.05, flight_time), 0.0, 1.0)
 		var eased: float = 1.0 - pow(1.0 - prog, 2.2)
-		var fade: float = clampf(1.0 - pow(prog, 1.8), 0.0, 1.0)
+		var fade: float = clampf(1.0 - pow(prog, 1.7), 0.0, 1.0)
 		var eff_max: float = wave_max_radius * (1.20 if GameState.is_enemies_frozen else 1.0)
-		var r: float = lerpf(14.0, eff_max, eased)
-		# Translucent spherical temporal dome + bright expanding wave crest + echo ring + clock ticks
-		draw_circle(Vector2.ZERO, r, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.14 * fade))
-		draw_circle(Vector2.ZERO, r * 0.62, Color(0.75, 0.98, 1.0, 0.08 * fade))
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.38 * fade), 7.0)
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(0.86, 0.99, 1.0, 0.95 * fade), 2.6)
-		draw_arc(Vector2.ZERO, r * 0.78, 0.0, TAU, 36, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.52 * fade), 1.6)
-		for ti in range(12):
-			var ang: float = float(ti) * (TAU / 12.0) + prog * 0.65
-			var dir_v := Vector2(cos(ang), sin(ang))
-			draw_line(dir_v * maxf(6.0, r - 8.0), dir_v * (r + 1.0), Color(0.88, 0.99, 1.0, 0.62 * fade), 1.4)
+		var r: float = lerpf(16.0, eff_max, eased)
+		# Crisp low-opacity temporal wave crest (never obscures bugs when multiple towers stack!)
+		draw_circle(Vector2.ZERO, r, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.035 * fade))
+		# 4 broken segmented pulse arcs + rotating clockwork tick notches + forward wave chevrons
+		var rot_w: float = prog * 0.9 + _vfx_seed
+		for s_i in range(4):
+			var a0: float = rot_w + float(s_i) * (TAU * 0.25)
+			draw_arc(Vector2.ZERO, r, a0, a0 + TAU * 0.19, 14, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.28 * fade), 4.5)
+			draw_arc(Vector2.ZERO, r, a0, a0 + TAU * 0.19, 14, Color(0.84, 0.99, 1.0, 0.80 * fade), 1.8)
+		for ti in range(8):
+			var ang: float = float(ti) * (TAU / 8.0) + prog * 0.55
+			var dv := Vector2(cos(ang), sin(ang))
+			var pv := Vector2(-dv.y, dv.x)
+			var tip: Vector2 = dv * (r + 5.0)
+			var wing_l: Vector2 = dv * maxf(6.0, r - 4.0) + pv * 4.0
+			var wing_r: Vector2 = dv * maxf(6.0, r - 4.0) - pv * 4.0
+			draw_line(wing_l, tip, Color(0.86, 0.99, 1.0, 0.68 * fade), 1.5)
+			draw_line(wing_r, tip, Color(0.86, 0.99, 1.0, 0.68 * fade), 1.5)
 		return
 	if is_bubble:
-		var life_ratio: float = clampf(elapsed / maxf(0.2, flight_time), 0.0, 1.0)
 		var fade_in: float = clampf(elapsed / 0.14, 0.0, 1.0)
 		var fade_out: float = clampf((flight_time - elapsed) / 0.45, 0.0, 1.0)
 		var alpha: float = minf(fade_in, fade_out)
 		var eff_b_rad: float = bubble_radius * (1.25 if GameState.is_enemies_frozen else 1.0)
 		var r: float = eff_b_rad * (0.45 + 0.55 * fade_in)
-		var fill_col := Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.16 * alpha)
-		var mid_col := Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.48 * alpha)
-		var rim_col := Color(lerpf(bubble_color.r, 1.0, 0.35), lerpf(bubble_color.g, 1.0, 0.35), lerpf(bubble_color.b, 1.0, 0.35), 0.88 * alpha)
-		draw_circle(Vector2.ZERO, r, fill_col)
-		draw_circle(Vector2.ZERO, r * 0.58, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.10 * alpha))
-		# Expanding inner chrono wave ring
-		var pulse_t: float = fmod(elapsed * 1.15, 1.0)
-		draw_arc(Vector2.ZERO, lerpf(r * 0.22, r * 0.94, pulse_t), 0.0, TAU, 18, Color(rim_col.r, rim_col.g, rim_col.b, (1.0 - pulse_t) * 0.52 * alpha), 1.6)
-		# Rotating dual containment arcs around bubble boundary
 		var rot: float = elapsed * 1.4
-		draw_arc(Vector2.ZERO, r, rot, rot + PI * 0.72, 14, rim_col, 2.2)
-		draw_arc(Vector2.ZERO, r, rot + PI, rot + PI * 1.72, 14, rim_col, 2.2)
-		draw_arc(Vector2.ZERO, r * 0.86, -rot * 0.8, -rot * 0.8 + TAU, 18, mid_col, 1.1)
-		# Perimeter temporal tick nodes
-		for i in range(6):
-			var a: float = rot * 0.6 + (TAU / 6.0) * float(i)
-			draw_circle(Vector2.from_angle(a) * r, 2.2, rim_col)
-		# Optional thermal/void inner distortion if combo bubble also burns or pulls backward (Temporal Vortex!)
+		var is_napalm_zone: bool = (bubble_burn_dps > 0.0 and (bubble_slow_pct <= 0.08 or (bubble_color.r > 0.85 and bubble_color.b < 0.45)))
+		if is_napalm_zone:
+			# Distinct Napalm / Incendiary Burn Zone: charred scorch ground + flickering flame tongues + rising embers!
+			var scorch := PackedVector2Array()
+			for si in range(10):
+				var sa: float = float(si) * (TAU / 10.0) + _vfx_seed
+				var sr: float = r * (0.76 + 0.22 * sin(float(si) * 2.7 + _vfx_seed))
+				scorch.append(Vector2(cos(sa), sin(sa)) * sr)
+			draw_colored_polygon(scorch, Color(0.08, 0.05, 0.04, 0.38 * alpha))
+			draw_colored_polygon(scorch, Color(0.95, 0.30, 0.06, 0.16 * alpha))
+			# Warm glowing ember bed + 7 multi-lick organic flickering flame plumes + smoke wisps
+			for fi in range(7):
+				var fa: float = float(fi) * (TAU / 7.0) + _vfx_seed
+				var fdist: float = r * (0.14 + 0.48 * fmod(float(fi) * 0.37 + 0.22, 0.82))
+				var fbase := Vector2(cos(fa), sin(fa)) * fdist
+				var flick: float = sin(elapsed * 14.0 + float(fi) * 2.1 + _vfx_seed)
+				var fh: float = (13.0 + 8.0 * (0.5 + 0.5 * flick)) * clampf(r / 55.0, 0.65, 1.35)
+				var fw: float = 7.5 + 2.5 * cos(elapsed * 11.0 + float(fi))
+				var sway: float = flick * 4.0
+				draw_circle(fbase + Vector2(0.0, 1.5), fw * 0.85, Color(1.0, 0.36, 0.06, 0.26 * alpha))
+				# 5-vertex organic flame tongue with side lick
+				draw_colored_polygon(PackedVector2Array([
+					fbase + Vector2(-fw, 2.5), fbase + Vector2(-fw * 0.6, -fh * 0.45),
+					fbase + Vector2(sway, -fh), fbase + Vector2(fw * 0.65, -fh * 0.38), fbase + Vector2(fw, 2.5)
+				]), Color(1.0, 0.38, 0.06, 0.78 * alpha))
+				draw_colored_polygon(PackedVector2Array([
+					fbase + Vector2(-fw * 0.55, 1.5), fbase + Vector2(-fw * 0.25, -fh * 0.32),
+					fbase + Vector2(sway * 0.65, -fh * 0.68), fbase + Vector2(fw * 0.3, -fh * 0.28), fbase + Vector2(fw * 0.55, 1.5)
+				]), Color(1.0, 0.86, 0.28, 0.88 * alpha))
+				if fi % 2 == 0:
+					draw_circle(fbase + Vector2(sway * 1.2, -fh - 4.0), 4.5, Color(0.14, 0.12, 0.14, 0.30 * alpha))
+			for ei in range(6):
+				var e_prog: float = fmod(elapsed * 1.3 + float(ei) * 0.19, 1.0)
+				var ea: float = float(ei) * 1.15 + _vfx_seed
+				var ep := Vector2(cos(ea) * r * 0.65, sin(ea) * r * 0.55 - e_prog * 18.0)
+				draw_line(ep, ep + Vector2(sin(elapsed * 8.0 + float(ei)) * 2.5, -5.0), Color(1.0, 0.78, 0.24, (1.0 - e_prog) * 0.82 * alpha), 1.6)
+			return
+		# Standard Chrono Slow / Temporal Vortex: crisp low-opacity hex-clockwork field (readable even when stacked!)
+		var rim_col := Color(lerpf(bubble_color.r, 1.0, 0.35), lerpf(bubble_color.g, 1.0, 0.35), lerpf(bubble_color.b, 1.0, 0.35), 0.76 * alpha)
+		var sub_col := Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.36 * alpha)
+		draw_circle(Vector2.ZERO, r, Color(bubble_color.r, bubble_color.g, bubble_color.b, 0.065 * alpha))
+		# Rotating hexagonal stasis lattice
+		var hex_pts := PackedVector2Array()
+		for hi in range(6):
+			var ha: float = rot * 0.45 + float(hi) * (TAU / 6.0)
+			hex_pts.append(Vector2(cos(ha), sin(ha)) * (r * 0.92))
+		for hi in range(6):
+			draw_line(hex_pts[hi], hex_pts[(hi + 1) % 6], sub_col, 1.3)
+		# Rotating dual segmented gear-rim arcs + 12 clockwork ticks
+		draw_arc(Vector2.ZERO, r, rot, rot + PI * 0.68, 16, rim_col, 2.0)
+		draw_arc(Vector2.ZERO, r, rot + PI, rot + PI * 1.68, 16, rim_col, 2.0)
+		for ti in range(12):
+			var ta: float = -rot * 0.35 + float(ti) * (TAU / 12.0)
+			var td := Vector2(cos(ta), sin(ta))
+			var t_len: float = 6.5 if (ti % 3 == 0) else 3.5
+			draw_line(td * (r - t_len), td * r, rim_col, 1.5 if (ti % 3 == 0) else 1.1)
+		# Subtle clock hand sweep
+		var hand_ang: float = rot * 1.1
+		draw_line(Vector2.ZERO, Vector2(cos(hand_ang), sin(hand_ang)) * (r * 0.58), Color(rim_col.r, rim_col.g, rim_col.b, 0.35 * alpha), 1.4)
+		# Hybrid thermal-chrono flame ticks if burning
 		if bubble_burn_dps > 0.0:
-			var burn_col := Color(1.0, 0.52, 0.20, 0.45 * alpha) if bubble_burn_type == "Laser" else Color(0.95, 0.35, 1.0, 0.45 * alpha)
-			draw_arc(Vector2.ZERO, r * 0.48, -rot * 1.5, -rot * 1.5 + PI * 1.4, 22, burn_col, 2.0)
+			var burn_col := Color(1.0, 0.52, 0.16, 0.72 * alpha) if bubble_burn_type == "Laser" else Color(0.95, 0.38, 1.0, 0.72 * alpha)
+			for bi in range(4):
+				var ba: float = -rot * 1.3 + float(bi) * (TAU * 0.25)
+				var bp := Vector2(cos(ba), sin(ba)) * (r * 0.52)
+				draw_colored_polygon(PackedVector2Array([bp + Vector2(-4, 2), bp + Vector2(4, 2), bp + Vector2(0, -8)]), burn_col)
+		# Apex Singularity Vortex inward-spiraling accretion streaks
 		if bubble_pull_px_per_sec > 0.0:
-			var pull_t: float = fmod(elapsed * 1.5, 1.0)
-			draw_arc(Vector2.ZERO, lerpf(r * 0.90, r * 0.16, pull_t), -rot * 2.4, -rot * 2.4 + PI * 1.5, 24, Color(0.55, 0.98, 1.0, pull_t * 0.72 * alpha), 2.2)
-			draw_arc(Vector2.ZERO, r * 0.30, rot * 2.6, rot * 2.6 + PI * 1.3, 18, Color(1.0, 0.88, 0.36, 0.65 * alpha), 1.8)
+			draw_circle(Vector2.ZERO, r * 0.16, Color(0.06, 0.03, 0.14, 0.55 * alpha))
+			for vi in range(6):
+				var vp: float = fmod(elapsed * 1.35 + float(vi) / 6.0, 1.0)
+				var va0: float = float(vi) * (TAU / 6.0) - rot * 2.2 - vp * 1.4
+				var va1: float = va0 - 0.55
+				var vr0: float = lerpf(r * 0.92, r * 0.18, vp)
+				var vr1: float = maxf(6.0, vr0 - r * 0.18)
+				draw_line(Vector2(cos(va0), sin(va0)) * vr0, Vector2(cos(va1), sin(va1)) * vr1, Color(0.62, 0.96, 1.0, sin(vp * PI) * 0.85 * alpha), 2.0)
 		return
 
 	if is_tracer:
-		var alpha: float = clampf(1.0 - (elapsed / flight_time), 0.0, 1.0)
-		var outer_col := tracer_color
-		outer_col.a = alpha * 0.30
-		var mid_col := tracer_color
-		mid_col.a = alpha * 0.92
-		var core_col := Color(0.96, 0.99, 1.0, alpha * 0.95)
-
-		# 3-layer glowing beam (outer bloom, saturated beam, hot white core)
-		draw_line(start_pos, target_pos, outer_col, tracer_width * 3.0)
-		draw_line(start_pos, target_pos, mid_col, tracer_width * 1.35)
-		draw_line(start_pos, target_pos, core_col, maxf(1.2, tracer_width * 0.5))
-
-		# Muzzle flare & impact burst
-		draw_circle(start_pos, tracer_width * 1.9, outer_col)
-		draw_circle(start_pos, tracer_width * 0.9, core_col)
-		draw_circle(target_pos, tracer_width * 2.4 * (1.15 - alpha * 0.3), outer_col)
-		draw_circle(target_pos, tracer_width * 1.1, core_col)
-
-		var dir: Vector2 = (target_pos - start_pos)
+		var prog: float = clampf(elapsed / maxf(0.02, flight_time), 0.0, 1.0)
+		var alpha: float = clampf(1.0 - prog, 0.0, 1.0)
+		var outer_col := Color(tracer_color.r, tracer_color.g, tracer_color.b, alpha * 0.28)
+		var mid_col := Color(tracer_color.r, tracer_color.g, tracer_color.b, alpha * 0.92)
+		var core_col := Color(0.98, 0.99, 1.0, alpha * 0.96)
+		var dir: Vector2 = target_pos - start_pos
 		var dist: float = dir.length()
-		if dist > 1.0:
-			var fwd: Vector2 = dir / dist
-			var perp := Vector2(-fwd.y, fwd.x)
-			# Railgun / Chrono shockwave rings along the beam
-			if tracer_width >= 4.0:
-				var ring_count: int = clampi(int(dist / 55.0), 2, 6)
-				for i in range(1, ring_count + 1):
-					var p: Vector2 = start_pos.lerp(target_pos, float(i) / float(ring_count + 1))
-					var r_size: float = (5.0 + float(i % 2) * 2.5) * (1.2 - alpha * 0.4)
-					draw_arc(p, r_size, 0.0, TAU, 18, Color(1.0, 0.88, 0.52, alpha * 0.75), 1.6)
-				draw_arc(target_pos, 14.0 * (1.3 - alpha * 0.5), 0.0, TAU, 24, mid_col, 2.0)
-			elif tracer_width >= 2.8:
-				# Chrono Slow temporal ripple ring at impact
-				var ripple_r: float = lerpf(4.0, 15.0, 1.0 - alpha)
-				draw_arc(target_pos, ripple_r, 0.0, TAU, 20, mid_col, 1.8)
-			else:
-				# Cross-spark at impact
-				var sp: float = 5.5 * alpha
-				draw_line(target_pos - perp * sp, target_pos + perp * sp, core_col, 1.3)
+		var fwd: Vector2 = (dir / dist) if dist > 1.0 else Vector2.RIGHT
+		var perp := Vector2(-fwd.y, fwd.x)
+
+		if tracer_style == "gauss":
+			# Forked jagged electric lightning bolt!
+			var segs: int = clampi(int(dist / 24.0), 4, 9)
+			var pts := PackedVector2Array([start_pos])
+			var jitter: float = clampf(dist * 0.09, 4.0, 11.0)
+			for si in range(1, segs):
+				var frac: float = float(si) / float(segs)
+				var off_v: float = sin(float(si) * 3.7 + _vfx_seed + elapsed * 42.0) * jitter
+				pts.append(start_pos.lerp(target_pos, frac) + perp * off_v)
+			pts.append(target_pos)
+			for pi in range(pts.size() - 1):
+				draw_line(pts[pi], pts[pi + 1], outer_col, tracer_width * 2.4)
+				draw_line(pts[pi], pts[pi + 1], mid_col, tracer_width * 1.1)
+				draw_line(pts[pi], pts[pi + 1], core_col, maxf(1.2, tracer_width * 0.42))
+			# Secondary lightning fork mid-bolt
+			if pts.size() >= 4:
+				var f_base: Vector2 = pts[pts.size() / 2]
+				var f_sign: float = 1.0 if fmod(_vfx_seed, 2.0) > 1.0 else -1.0
+				var f_mid: Vector2 = f_base + (fwd * 0.65 + perp * (0.75 * f_sign)).normalized() * minf(26.0, dist * 0.22)
+				var f_tip: Vector2 = f_mid + (fwd * 0.85 + perp * (0.45 * f_sign)).normalized() * minf(18.0, dist * 0.16)
+				draw_line(f_base, f_mid, mid_col, maxf(1.4, tracer_width * 0.55))
+				draw_line(f_mid, f_tip, core_col, 1.1)
+			# Jagged impact sparks
+			for k in range(4):
+				var sa: float = _vfx_seed + float(k) * (TAU * 0.25) + 0.35
+				var sv := Vector2(cos(sa), sin(sa))
+				draw_line(target_pos, target_pos + sv * (9.0 + 6.0 * prog), core_col, 1.4)
+		elif tracer_style == "railgun":
+			# Hypersonic rail lance + forward-angled Mach shock-cones (chevrons!) + exit spark cone
+			draw_line(start_pos, target_pos, outer_col, tracer_width * 2.8)
+			draw_line(start_pos, target_pos, mid_col, tracer_width * 1.25)
+			draw_line(start_pos, target_pos, core_col, maxf(1.4, tracer_width * 0.5))
+			var cone_cnt: int = clampi(int(dist / 52.0), 2, 6)
+			for ci in range(1, cone_cnt + 1):
+				var cp: Vector2 = start_pos.lerp(target_pos, float(ci) / float(cone_cnt + 1))
+				var cw: float = (6.5 + float(ci % 2) * 2.5) * (0.75 + prog * 0.55)
+				var c_tip: Vector2 = cp + fwd * (cw * 0.9)
+				var c_col := Color(1.0, 0.90, 0.52, alpha * 0.82)
+				draw_line(cp - fwd * (cw * 0.6) + perp * cw, c_tip, c_col, 1.7)
+				draw_line(cp - fwd * (cw * 0.6) - perp * cw, c_tip, c_col, 1.7)
+			# Forward exit-cone sparks
+			for ex in [-0.48, -0.18, 0.18, 0.48]:
+				var ev: Vector2 = fwd.rotated(ex)
+				draw_line(target_pos, target_pos + ev * (14.0 + 10.0 * prog), core_col, 1.5)
+		elif tracer_style == "laser":
+			# Focused beam with oscillating plasma filament + crisp 6-point thermal impact starburst
+			draw_line(start_pos, target_pos, outer_col, tracer_width * 2.6)
+			draw_line(start_pos, target_pos, mid_col, tracer_width * 1.2)
+			draw_line(start_pos, target_pos, core_col, maxf(1.2, tracer_width * 0.48))
+			if dist > 20.0:
+				var w_segs: int = clampi(int(dist / 22.0), 3, 8)
+				var prev_w: Vector2 = start_pos
+				for wi in range(1, w_segs + 1):
+					var wf: float = float(wi) / float(w_segs)
+					var w_amp: float = sin(wf * PI) * minf(5.5, tracer_width * 1.4)
+					var cur_w: Vector2 = start_pos.lerp(target_pos, wf) + perp * (sin(wf * 14.0 + elapsed * 38.0 + _vfx_seed) * w_amp)
+					draw_line(prev_w, cur_w, Color(1.0, 0.85, 0.96, alpha * 0.68), 1.3)
+					prev_w = cur_w
+			for si in range(6):
+				var sa: float = float(si) * (TAU / 6.0) + _vfx_seed
+				var slen: float = (8.0 if si % 2 == 0 else 5.0) * (1.15 - prog * 0.35)
+				draw_line(target_pos, target_pos + Vector2(cos(sa), sin(sa)) * slen, core_col if si % 2 == 0 else mid_col, 1.6)
+		elif tracer_style == "chrono":
+			# Segmented chrono pulse + diamond shards + hexagonal lock burst at impact
+			draw_line(start_pos, target_pos, outer_col, tracer_width * 2.2)
+			draw_line(start_pos, target_pos, mid_col, tracer_width * 1.0)
+			var d_cnt: int = clampi(int(dist / 42.0), 2, 5)
+			for di in range(1, d_cnt + 1):
+				var dp: Vector2 = start_pos.lerp(target_pos, clampf((float(di) / float(d_cnt + 1)) + prog * 0.14, 0.08, 0.94))
+				draw_colored_polygon(PackedVector2Array([dp + fwd * 5.0, dp + perp * 3.0, dp - fwd * 4.0, dp - perp * 3.0]), core_col)
+			var hr: float = lerpf(5.0, 14.0, prog)
+			for hi in range(6):
+				var a0: float = float(hi) * (TAU / 6.0) + prog * 0.8
+				var a1: float = float((hi + 1) % 6) * (TAU / 6.0) + prog * 0.8
+				draw_line(target_pos + Vector2(cos(a0), sin(a0)) * hr, target_pos + Vector2(cos(a1), sin(a1)) * hr, mid_col, 1.6)
+		else:
+			# "bolt": Tapered high-velocity kinetic plasma bolt + thin hot trail + muzzle star + angled impact sparks
+			var bolt_t: float = clampf(prog * 2.0, 0.15, 1.0)
+			var head_p: Vector2 = start_pos.lerp(target_pos, bolt_t)
+			var tail_p: Vector2 = start_pos.lerp(target_pos, maxf(0.0, bolt_t - 0.55))
+			draw_line(start_pos, head_p, outer_col, tracer_width * 1.4)
+			draw_line(tail_p, head_p, mid_col, tracer_width * 1.25)
+			var b_len: float = minf(16.0, maxf(7.0, dist * 0.18))
+			var b_w: float = maxf(2.2, tracer_width * 0.95)
+			draw_colored_polygon(PackedVector2Array([
+				head_p + fwd * 3.0, head_p - fwd * (b_len * 0.35) + perp * b_w,
+				head_p - fwd * b_len, head_p - fwd * (b_len * 0.35) - perp * b_w
+			]), core_col)
+			# Directional impact sparks once bolt arrives
+			for sp_a in [-2.4, -1.7, 1.7, 2.4]:
+				var sv: Vector2 = fwd.rotated(sp_a + sin(_vfx_seed) * 0.2)
+				draw_line(target_pos, target_pos + sv * (7.5 * (0.4 + prog * 0.9)), core_col, 1.3)
+		# Crisp 4-point muzzle flash diamond at barrel tip
+		if prog < 0.55:
+			var mf: float = (1.0 - prog / 0.55) * (5.5 + tracer_width * 1.1)
+			draw_colored_polygon(PackedVector2Array([
+				start_pos + fwd * mf, start_pos + perp * (mf * 0.45),
+				start_pos - fwd * (mf * 0.35), start_pos - perp * (mf * 0.45)
+			]), core_col)
 		return
 
 	if _exploded:
-		var ratio: float = clampf(_explosion_flash_timer / 0.24, 0.0, 1.0)
+		var ratio: float = clampf(_explosion_flash_timer / 0.36, 0.0, 1.0)
 		var expand: float = 1.0 - ratio
-		# Multi-layer blast shockwave tinted by payload type
-		draw_circle(Vector2.ZERO, splash_radius * (0.45 + expand * 0.55), Color(blast_color.r, blast_color.g, blast_color.b, 0.26 * ratio))
-		draw_circle(Vector2.ZERO, splash_radius * (0.25 + expand * 0.35), Color(lerpf(blast_color.r, 1.0, 0.45), lerpf(blast_color.g, 1.0, 0.45), lerpf(blast_color.b, 1.0, 0.25), 0.44 * ratio))
-		draw_circle(Vector2.ZERO, splash_radius * 0.22 * ratio, Color(1.0, 0.98, 0.85, 0.85 * ratio))
-		draw_arc(Vector2.ZERO, splash_radius * (0.75 + expand * 0.25), 0.0, TAU, 36, Color(lerpf(blast_color.r, 1.0, 0.3), lerpf(blast_color.g, 1.0, 0.3), lerpf(blast_color.b, 1.0, 0.3), 0.92 * ratio), 2.5)
-		draw_arc(Vector2.ZERO, splash_radius * expand, 0.0, TAU, 28, Color(blast_color.r, blast_color.g, blast_color.b, 0.65 * ratio), 1.5)
+		# 1) Ground blast scorch crater polygon (fades gently underneath the fireball)
+		var crater := PackedVector2Array()
+		for ci in range(10):
+			var ca: float = float(ci) * (TAU / 10.0) + _vfx_seed
+			var cr: float = splash_radius * (0.48 + 0.16 * sin(float(ci) * 3.1 + _vfx_seed))
+			crater.append(Vector2(cos(ca), sin(ca)) * cr)
+		draw_colored_polygon(crater, Color(0.06, 0.05, 0.05, 0.48 * ratio))
+		# 2) Jagged 14-point fiery starburst explosion (outer tinted fire + inner golden flame + hot core!)
+		var fire_r: float = splash_radius * (0.34 + 0.62 * sin(minf(1.0, expand * 1.45) * PI * 0.5))
+		var outer_star := PackedVector2Array()
+		var inner_star := PackedVector2Array()
+		for bi in range(14):
+			var ba: float = float(bi) * (TAU / 14.0) + _vfx_seed
+			var spike: float = (1.08 + 0.18 * sin(float(bi) * 2.3 + _vfx_seed)) if (bi % 2 == 0) else (0.58 + 0.10 * cos(float(bi) * 1.9))
+			outer_star.append(Vector2(cos(ba), sin(ba)) * (fire_r * spike))
+			inner_star.append(Vector2(cos(ba + 0.12), sin(ba + 0.12)) * (fire_r * spike * 0.62))
+		var fire_a: float = clampf(ratio * 1.25, 0.0, 1.0)
+		draw_colored_polygon(outer_star, Color(blast_color.r, blast_color.g, blast_color.b, 0.62 * fire_a))
+		draw_colored_polygon(inner_star, Color(lerpf(blast_color.r, 1.0, 0.55), lerpf(blast_color.g, 0.92, 0.55), lerpf(blast_color.b, 0.32, 0.35), 0.78 * fire_a))
+		if ratio > 0.42:
+			var core_star := PackedVector2Array()
+			var core_k: float = (ratio - 0.42) / 0.58
+			for ki in range(8):
+				var ka: float = float(ki) * (TAU / 8.0) - _vfx_seed
+				core_star.append(Vector2(cos(ka), sin(ka)) * (splash_radius * (0.34 if ki % 2 == 0 else 0.16) * core_k))
+			draw_colored_polygon(core_star, Color(1.0, 0.98, 0.86, 0.95 * core_k))
+		# 3) 5 billowing dark soot smoke plumes expanding outward & rising
+		for sm_i in range(5):
+			var sa: float = float(sm_i) * (TAU / 5.0) + _vfx_seed * 1.3
+			var sp_dist: float = splash_radius * (0.20 + expand * 0.56)
+			var sm_pos := Vector2(cos(sa) * sp_dist, sin(sa) * sp_dist - expand * 10.0)
+			var sm_r: float = splash_radius * (0.16 + expand * 0.14)
+			draw_circle(sm_pos, sm_r, Color(0.11, 0.10, 0.12, 0.44 * ratio))
+		# 4) 8 streaking fiery shrapnel sparks flying radially outward
+		for sh_i in range(8):
+			var sha: float = float(sh_i) * (TAU / 8.0) + _vfx_seed * 0.7 + (0.22 if sh_i % 2 == 0 else -0.15)
+			var sh_v := Vector2(cos(sha), sin(sha))
+			var head_d: float = splash_radius * (0.28 + expand * (0.78 + float(sh_i % 3) * 0.10))
+			var tail_d: float = maxf(4.0, head_d - (11.0 + 7.0 * ratio))
+			draw_line(sh_v * tail_d, sh_v * head_d, Color(1.0, 0.88, 0.36, 0.92 * ratio), 2.0 * ratio + 0.7)
+		# 5) 4 broken shockwave fracture arcs (crisp, never a flat solid circle)
+		var ring_r: float = splash_radius * (0.58 + expand * 0.42)
+		for ar_i in range(4):
+			var a0: float = float(ar_i) * (TAU * 0.25) + _vfx_seed
+			draw_arc(Vector2.ZERO, ring_r, a0, a0 + TAU * 0.16, 10, Color(lerpf(blast_color.r, 1.0, 0.4), lerpf(blast_color.g, 1.0, 0.4), lerpf(blast_color.b, 0.4, 0.3), 0.78 * ratio), 2.2 * ratio + 0.6)
 	else:
 		var t: float = clampf(elapsed / maxf(0.05, flight_time), 0.0, 1.0)
 		var linear_pos: Vector2 = start_pos.lerp(target_pos, t)
 		var ground_offset: Vector2 = linear_pos - position
 		var target_offset: Vector2 = target_pos - position
-
-		# Target warning reticle on ground + ground shadow
-		draw_arc(target_offset, 12.0, 0.0, TAU, 20, Color(blast_color.r, blast_color.g, blast_color.b, 0.35), 1.2)
-		draw_circle(ground_offset, lerpf(5.0, 3.0, sin(t * PI)), Color(0.0, 0.0, 0.0, 0.35))
-
-		# Smoke & ember trail along the parabolic arc
-		for i in range(1, 5):
-			var prev_t: float = maxf(0.0, t - float(i) * 0.055)
+		# 4-corner tactical impact bracket on ground (no plain circle!) + elliptical shadow
+		var bk: float = 11.0 * (1.15 - t * 0.35)
+		var bk_col := Color(blast_color.r, blast_color.g, blast_color.b, 0.55)
+		for cx in [-1.0, 1.0]:
+			for cy in [-1.0, 1.0]:
+				var corner: Vector2 = target_offset + Vector2(cx * bk, cy * bk)
+				draw_line(corner, corner + Vector2(-cx * 4.5, 0.0), bk_col, 1.4)
+				draw_line(corner, corner + Vector2(0.0, -cy * 4.5), bk_col, 1.4)
+		draw_circle(ground_offset, lerpf(5.0, 2.8, sin(t * PI)), Color(0.0, 0.0, 0.0, 0.34))
+		# Smoke & ember contrail along the parabolic arc
+		for i in range(1, 6):
+			var prev_t: float = maxf(0.0, t - float(i) * 0.048)
 			var prev_lin: Vector2 = start_pos.lerp(target_pos, prev_t)
 			var prev_arc: float = 42.0 * 4.0 * prev_t * (1.0 - prev_t)
 			var trail_pos: Vector2 = (prev_lin + Vector2(0.0, -prev_arc)) - position
-			var trail_a: float = (1.0 - float(i) * 0.2) * 0.55
-			draw_circle(trail_pos, 3.8 - float(i) * 0.5, Color(blast_color.r, blast_color.g, blast_color.b, trail_a))
-
-		# Armored mortar shell body + glowing warhead core
-		draw_circle(Vector2.ZERO, 6.2, Color(0.24, 0.28, 0.34))
-		draw_circle(Vector2.ZERO, 4.4, blast_color)
-		draw_circle(Vector2(-1.2, -1.2), 2.0, Color(1.0, 0.96, 0.78))
-		draw_arc(Vector2.ZERO, 6.2, 0.0, TAU, 18, Color(lerpf(blast_color.r, 1.0, 0.4), lerpf(blast_color.g, 1.0, 0.4), lerpf(blast_color.b, 1.0, 0.4)), 1.4)
+			var trail_a: float = (1.0 - float(i) * 0.17) * 0.48
+			draw_circle(trail_pos, 4.4 - float(i) * 0.45, Color(0.16, 0.15, 0.18, trail_a))
+			if i <= 2:
+				draw_circle(trail_pos, 2.2 - float(i) * 0.4, Color(blast_color.r, blast_color.g, blast_color.b, trail_a * 1.4))
+		# Aerodynamic rotated mortar shell silhouette (steel fins + glowing warhead nose!)
+		var next_t: float = minf(1.0, t + 0.03)
+		var next_p: Vector2 = start_pos.lerp(target_pos, next_t) + Vector2(0.0, -42.0 * 4.0 * next_t * (1.0 - next_t))
+		var s_dir: Vector2 = (next_p - position).normalized()
+		if s_dir.length_squared() < 0.01:
+			s_dir = (target_pos - start_pos).normalized()
+		var s_perp := Vector2(-s_dir.y, s_dir.x)
+		# Tail stabilizer fins
+		draw_colored_polygon(PackedVector2Array([
+			-s_dir * 3.0 + s_perp * 2.4, -s_dir * 8.5 + s_perp * 5.2, -s_dir * 7.5 + s_perp * 1.5
+		]), Color(0.32, 0.38, 0.46))
+		draw_colored_polygon(PackedVector2Array([
+			-s_dir * 3.0 - s_perp * 2.4, -s_dir * 8.5 - s_perp * 5.2, -s_dir * 7.5 - s_perp * 1.5
+		]), Color(0.32, 0.38, 0.46))
+		# Armored casing + warhead nosecone
+		draw_colored_polygon(PackedVector2Array([
+			s_dir * 8.5, s_dir * 2.5 + s_perp * 3.8, -s_dir * 6.5 + s_perp * 3.2,
+			-s_dir * 7.2, -s_dir * 6.5 - s_perp * 3.2, s_dir * 2.5 - s_perp * 3.8
+		]), Color(0.24, 0.29, 0.36))
+		draw_colored_polygon(PackedVector2Array([
+			s_dir * 8.8, s_dir * 2.2 + s_perp * 3.2, s_dir * 0.5, s_dir * 2.2 - s_perp * 3.2
+		]), blast_color)
+		draw_line(-s_dir * 7.0, -s_dir * 12.5, Color(1.0, 0.90, 0.45, 0.90), 2.2)
