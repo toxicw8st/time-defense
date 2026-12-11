@@ -2818,25 +2818,9 @@ func _draw_battlefield_fx_overlay() -> void:
 	# PASS 1: DYNAMIC ENEMY HP BARS (+ constructing tower timer plates)
 	#         1 batched OpenGL draw call for ALL 50+ enemies!
 	# =========================================================================
-	for e in enemies:
-		if not is_instance_valid(e) or not e.is_alive():
-			continue
-		# Skip full-HP bars on tiny 1-shot swarm Crawlers so dense packs stay crisp and readable
-		if e.enemy_type == "crawler" and e.hp >= e.max_hp - 0.01 and not e.is_inspected:
-			continue
-		var r: float = e.get_visual_radius()
-		var bar_w: float = 92.0 if e.enemy_type == "megala_moth" else (30.0 if e.enemy_type == "megala_moth_wing" else clampf(r * 2.25, 20.0, 68.0))
-		var bar_h: float = 8.5 if e.enemy_type == "megala_moth" else (7.0 if (e.enemy_type == "colossus" or e.enemy_type == "scrap_barge_queen") else (5.8 if (e.enemy_type == "juggernaut" or e.enemy_type == "rewind_beetle") else 4.2))
-		var bp: Vector2 = e.position + Vector2(-bar_w * 0.5, -r - (15.0 if e.enemy_type == "megala_moth" else 11.0))
-		ov.draw_rect(Rect2(bp - Vector2(1.0, 1.0), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(0.04, 0.06, 0.10, 0.92))
-		var ratio: float = clampf(e.hp / maxf(1.0, e.max_hp), 0.0, 1.0)
-		var hp_col := Color(0.28, 0.95, 0.48) if ratio > 0.5 else (Color(0.98, 0.78, 0.24) if ratio > 0.25 else Color(0.98, 0.28, 0.28))
-		if e.enemy_type == "megala_moth_wing":
-			hp_col = Color(0.36, 0.96, 1.0) if e.wing_slot < 2 else Color(1.0, 0.76, 0.28)
-		ov.draw_rect(Rect2(bp, Vector2(bar_w * ratio, bar_h)), hp_col)
-		if e.enemy_type == "megala_moth":
-			ov.draw_rect(Rect2(bp - Vector2(1.0, 1.0), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(1.0, 0.84, 0.34, 0.92), false, 1.5)
-
+	# PASS 1: TOWER CONSTRUCTION JOB BACKDROPS (enemy health bars removed —
+	# Method-3 alien rigs show live cracks, smoke, and severed limbs/wings directly!)
+	# =========================================================================
 	for t in towers:
 		if is_instance_valid(t) and t.current_job != null:
 			has_active_jobs = true

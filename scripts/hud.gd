@@ -5683,7 +5683,7 @@ func _refresh_selection_panel() -> void:
 			var prov_s: String = _selected_tower.get_provided_aura_summary()
 			tower_ratings_label.text = "HUB (%d linked) | Aura %.0fpx\n%s" % [linked_cnt, _selected_tower.get_effective_aura_radius(), prov_s]
 		elif _selected_tower.is_radial_time_wave():
-			var w_slow_pct: int = int(round(minf(0.75, float(cfg.get("slow_pct", 0.30)) + _selected_tower.get_apex_mod_float("bubble_slow_add", 0.0)) * 100.0))
+			var w_slow_pct: int = int(round(minf(Balance.MAX_TOWER_SLOW_PCT, float(cfg.get("slow_pct", 0.25)) + _selected_tower.get_apex_mod_float("bubble_slow_add", 0.0)) * 100.0))
 			var wave_txt: String = "360° Time Wave | -%d%% Slow | Rng %.0f | %.2f/s" % [w_slow_pct, eff_rng, eff_rate]
 			if eff_dps > 0.05:
 				wave_txt = "DPS %.1f | -%d%% Wave | Rng %.0f" % [eff_dps, w_slow_pct, eff_rng]

@@ -683,21 +683,21 @@ func _test_slow_railgun_decay_and_wave10_package() -> void:
 	var wm: WaveManager = inst.get_node("WaveManager")
 	var tp: TimePowersManager = inst.get_node("TimePowersManager")
 
-	# 1) Verify Chrono Slow (30% std / 15% Juggernaut) & Rail Gun (50% std / 25% Juggernaut)
+	# 1) Verify Chrono Slow (25% std / 12.5% Juggernaut) & hard 40% max tower slow cap (40% std / 20% Juggernaut)!
 	var c_slow: EnemyUnit = map.spawn_enemy("crawler", 1)
 	var c_base_spd: float = c_slow.base_speed
-	c_slow.apply_time_hit(0.30, 2.0, 0.0, 3)
-	assert(is_equal_approx(c_slow.get_current_move_speed(), c_base_spd * 0.70), "Chrono Slow must slow Standard by 30%")
-	c_slow.apply_time_hit(0.50, 4.0, 0.0, 3)
-	assert(is_equal_approx(c_slow.get_current_move_speed(), c_base_spd * 0.50), "Rail Gun must slow Standard by 50%")
+	c_slow.apply_time_hit(0.25, 2.0, 0.0, 3)
+	assert(is_equal_approx(c_slow.get_current_move_speed(), c_base_spd * 0.75), "Chrono Slow must slow Standard by 25%")
+	c_slow.apply_time_hit(0.75, 4.0, 0.0, 3)
+	assert(is_equal_approx(c_slow.get_current_move_speed(), c_base_spd * 0.60), "Tower slow must hard-cap at 40% (60% min speed)")
 	c_slow.queue_free()
 
 	var j_slow: EnemyUnit = map.spawn_enemy("juggernaut", 10)
 	var j_base_spd: float = j_slow.base_speed
-	j_slow.apply_time_hit(0.30, 2.0, 0.0, 3)
-	assert(is_equal_approx(j_slow.get_current_move_speed(), j_base_spd * 0.85), "Chrono Slow must slow Juggernaut by half (15%)")
-	j_slow.apply_time_hit(0.50, 4.0, 0.0, 3)
-	assert(is_equal_approx(j_slow.get_current_move_speed(), j_base_spd * 0.75), "Rail Gun must slow Juggernaut by half (25%)")
+	j_slow.apply_time_hit(0.25, 2.0, 0.0, 3)
+	assert(is_equal_approx(j_slow.get_current_move_speed(), j_base_spd * 0.875), "Chrono Slow must slow Juggernaut by half (12.5%)")
+	j_slow.apply_time_hit(0.75, 4.0, 0.0, 3)
+	assert(is_equal_approx(j_slow.get_current_move_speed(), j_base_spd * 0.80), "Capped 40% tower slow must slow Juggernaut by half (20%)")
 	j_slow.queue_free()
 
 	# 2) Verify Flat Time Decay DoT math (NOT percentage HP!) on Standard (1.0x): Base 0, Lv1 12/s, Lv2 26/s, Lv3 44/s
@@ -1726,24 +1726,26 @@ func _test_j_v2_btd5_evolution() -> void:
 	map.clear_all_enemies()
 	map.sell_tower(omega_t)
 
-	# 3e) Tier-5 Stasis Singularity Pylon ("Temporal Vortex Engine") backward path pull!
+	# 3e) Tier-5 Stasis Singularity Pylon: hard 40% slow cap and ZERO tower backward pushback (never traps aliens in reverse)!
 	var vortex_t: TowerUnit = map.build_tower_on_pad(0, "slow")
 	vortex_t.current_job = null
 	vortex_t.is_built = true
-	vortex_t.transform_to_combo("slow+slow", 0, {"damage": 3, "range": 0, "fire_rate": 0}, 0.0, true)
-	vortex_t.apex_tier = 2 # Tier-5 Temporal Vortex Engine!
+	vortex_t.transform_to_combo("slow+slow", 0, {"damage": 5, "range": 5, "fire_rate": 5}, 0.0, true)
+	vortex_t.apex_tier = 2
 	var pull_e: EnemyUnit = map.spawn_enemy("crawler", 1)
+	pull_e.max_hp = 5000.0
+	pull_e.hp = 5000.0
 	pull_e.distance_along_path = 115.0 # (225, 75), right in front of P1 (220, 32)
 	pull_e._sync_transform_to_path()
 	vortex_t._fire_at(pull_e)
 	var dist_before_pull: float = pull_e.distance_along_path
-	# Freeze normal forward movement? No, even while moving slowly, 40%+18%=58% slow -> speed = 12 * 0.42 = 5.04 px/s, while pull = 13.0 px/s -> NET BACKWARD!
 	for _ps in range(10):
 		pull_e.advance_along_path(0.1)
 		for p in map.projectiles_container.get_children():
 			if p is ProjectileEffect:
 				p.advance_projectile(0.1)
-	assert(pull_e.distance_along_path < dist_before_pull, "Tier-5 Temporal Vortex Bubble must pull enemies BACKWARD along path (was %.1f -> %.1f)" % [dist_before_pull, pull_e.distance_along_path])
+	assert(pull_e.slow_pct <= Balance.MAX_TOWER_SLOW_PCT + 0.001, "Maxed Tier-5 Slow tower MUST NEVER slow past 40%% (got %.3f)" % pull_e.slow_pct)
+	assert(pull_e.distance_along_path > dist_before_pull, "Towers MUST NEVER push/pull enemies backward along the track (was %.1f -> %.1f)" % [dist_before_pull, pull_e.distance_along_path])
 	map.clear_all_enemies()
 	map.clear_all_projectiles()
 	map.sell_tower(vortex_t)
@@ -1981,7 +1983,7 @@ func _test_j_v2_btd5_evolution() -> void:
 	col_v32.step_status_effects(1.0)
 	assert(col_v32.hp > col_hp0 + 300.0, "Colossus must regenerate ~350 HP/s when unsuppressed (was %.1f -> %.1f)" % [col_hp0, col_v32.hp])
 	col_v32.apply_time_hit(0.50, 4.0, 0.0, 3)
-	assert(is_equal_approx(col_v32.slow_pct, 0.125), "Armored+Mutated Colossus must resist Time slow to 25%% effectiveness (0.50 -> 0.125, got %.3f)" % col_v32.slow_pct)
+	assert(is_equal_approx(col_v32.slow_pct, 0.10), "Armored+Mutated Colossus must resist capped 40%% Time slow to 25%% effectiveness (0.40 -> 0.10, got %.3f)" % col_v32.slow_pct)
 	map.clear_all_enemies()
 
 	# Command Relay aura, HUD labels, shared [CAMO] @ Range Lv2, strict highest-only anti-stacking & no Relay-to-Relay buff!

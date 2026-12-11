@@ -217,14 +217,14 @@ func configure_apex_mortar_extras(
 	shell_flare_mark_dur = p_flare_mark_dur
 
 
-func configure_apex_bubble_extras(p_pull_px_per_sec: float = 0.0, p_anti_regen: bool = false) -> void:
+func configure_apex_bubble_extras(_p_pull_px_per_sec: float = 0.0, p_anti_regen: bool = false) -> void:
 	if _pooled and map_ref != null and map_ref.has_method("find_overlapping_bubble"):
 		var existing_b: ProjectileEffect = map_ref.find_overlapping_bubble(target_pos, 32.0)
 		if existing_b != null and existing_b != self:
-			existing_b.bubble_pull_px_per_sec = maxf(existing_b.bubble_pull_px_per_sec, p_pull_px_per_sec)
+			existing_b.bubble_pull_px_per_sec = 0.0
 			existing_b.bubble_anti_regen = existing_b.bubble_anti_regen or p_anti_regen
 		return
-	bubble_pull_px_per_sec = p_pull_px_per_sec
+	bubble_pull_px_per_sec = 0.0
 	bubble_anti_regen = p_anti_regen
 
 
@@ -419,8 +419,6 @@ func _sweep_time_wave(cur_r: float) -> void:
 				enemy.reveal_cloak(maxf(3.0, bubble_slow_linger + 1.0))
 			if bubble_anti_regen:
 				enemy.suppress_regen(maxf(2.0, bubble_slow_linger))
-			if bubble_pull_px_per_sec > 0.0 and not GameState.is_enemies_frozen:
-				enemy.apply_vortex_pull(bubble_pull_px_per_sec * 0.35)
 			if shell_stun_duration > 0.0 and enemy.is_alive():
 				enemy.apply_stun(shell_stun_duration)
 			if shell_shred_max > 0 and enemy.is_alive():
@@ -443,8 +441,6 @@ func _apply_bubble_pulse(pulse_dt: float) -> void:
 			enemy.apply_bubble_aura(bubble_slow_pct, bubble_slow_linger, bubble_decay_flat, bubble_decay_ticks, src_t)
 			if bubble_anti_regen:
 				enemy.suppress_regen(1.6)
-			if bubble_pull_px_per_sec > 0.0 and pulse_dt > 0.0 and not GameState.is_enemies_frozen:
-				enemy.apply_vortex_pull(bubble_pull_px_per_sec * pulse_dt)
 			if bubble_burn_dps > 0.0 and pulse_dt > 0.0:
 				enemy.suppress_regen(1.6)
 				enemy.take_damage(bubble_burn_dps * pulse_dt, bubble_burn_type, src_t)

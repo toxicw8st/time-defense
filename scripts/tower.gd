@@ -1260,12 +1260,12 @@ func _fire_radial_time_wave() -> void:
 	var cfg: Dictionary = Balance.TOWERS[tower_type]
 	var accent_col: Color = cfg.get("bubble_color", Visuals.get_accent_color(tower_type))
 	var ab_w: Dictionary = get_ability_mods()
-	var slow_pct: float = minf(0.75, float(cfg.get("slow_pct", 0.30)) + get_apex_mod_float("bubble_slow_add", 0.0) + float(ab_w.get("slow_add", 0.0)))
+	var slow_pct: float = minf(Balance.MAX_TOWER_SLOW_PCT, float(cfg.get("slow_pct", 0.25)) + get_apex_mod_float("bubble_slow_add", 0.0) + float(ab_w.get("slow_add", 0.0)))
 	var slow_dur: float = float(cfg.get("slow_duration", 2.8)) + get_apex_mod_float("bubble_duration_add", 0.0) + float(ab_w.get("slow_dur_add", 0.0))
 	var decay_flat: float = get_decay_flat_damage()
 	var decay_ticks: int = int(cfg.get("decay_ticks", 3))
 	var anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false)) or bool(ab_w.get("anti_regen", false))
-	var pull_px: float = maxf(get_apex_mod_float("bubble_pull_px_per_sec", 0.0), float(ab_w.get("wave_pull_px", 0.0)))
+	var pull_px: float = 0.0
 	var wave_dur: float = float(cfg.get("wave_duration", 0.65))
 	var wave_rad: float = get_effective_range() * get_apex_mod_float("bubble_radius_mult", 1.0)
 	var wave: ProjectileEffect = map_ref.spawn_projectile()
@@ -1385,7 +1385,7 @@ func _fire_at(target: EnemyUnit) -> void:
 
 	var sec_dmg: float = float(cfg.get("secondary_damage", 0.0)) * dmg_scale
 	var sec_type: String = String(cfg.get("secondary_damage_type", "Laser" if tower_type.contains("laser") else "Time"))
-	var slow_pct: float = minf(0.75, float(cfg.get("slow_pct", 0.0)) + get_apex_mod_float("bubble_slow_add", 0.0) + (float(ab.get("slow_add", 0.0)) if float(cfg.get("slow_pct", 0.0)) > 0.0 else 0.0))
+	var slow_pct: float = minf(Balance.MAX_TOWER_SLOW_PCT, float(cfg.get("slow_pct", 0.0)) + get_apex_mod_float("bubble_slow_add", 0.0) + (float(ab.get("slow_add", 0.0)) if float(cfg.get("slow_pct", 0.0)) > 0.0 else 0.0))
 	var slow_dur: float = float(cfg.get("slow_duration", 3.5)) + float(ab.get("slow_dur_add", 0.0))
 	var decay_flat: float = get_decay_flat_damage()
 	var decay_ticks: int = int(cfg.get("decay_ticks", 2))
@@ -1394,7 +1394,7 @@ func _fire_at(target: EnemyUnit) -> void:
 	var apex_slag_nova: float = maxf(get_apex_mod_float("slag_nova_dmg", 0.0), float(ab.get("slag_nova_dmg", 0.0)))
 	var apex_anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(cfg.get("bubble_anti_regen_base", false)) or bool(ab.get("anti_regen", false))
 	var apex_reveals: bool = has_apex_mod("reveals_cloaked") or bool(cfg.get("reveals_cloaked_on_hit", false)) or bool(ab.get("reveals_cloaked", false))
-	var apex_vortex_pull: float = maxf(get_apex_mod_float("bubble_pull_px_per_sec", 0.0), float(ab.get("wave_pull_px", 0.0)))
+	var apex_vortex_pull: float = 0.0
 	var flare_mark_pct: float = maxf(float(cfg.get("flare_splash_mark_pct", 0.0)), float(ab.get("flare_mark_pct", 0.0))) + get_apex_mod_float("flare_splash_mark_add", 0.0)
 	var flare_mark_dur: float = float(cfg.get("flare_mark_dur", 4.5))
 	var boss_mark_pct: float = maxf(float(cfg.get("boss_mark_pct", 0.0)), float(ab.get("boss_mark_pct", 0.0))) + get_apex_mod_float("boss_mark_add", 0.0)

@@ -467,15 +467,9 @@ func apply_stun(duration: float) -> void:
 	queue_redraw()
 
 
-func apply_vortex_pull(px_amount: float) -> void:
-	if is_dead_or_leaked or px_amount <= 0.0 or path_curve == null or enemy_type == "megala_moth_wing":
-		return
-	var is_boss: bool = (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth")
-	var eff_px: float = px_amount * (0.35 if is_boss else 1.0)
-	distance_along_path = maxf(0.0, distance_along_path - eff_px)
-	_sync_transform_to_path()
-	if enemy_type == "megala_moth":
-		sync_boss_wings()
+func apply_vortex_pull(_px_amount: float) -> void:
+	# Tower pushback / backward pull disabled: towers must never trap aliens in reverse!
+	return
 
 
 func get_intact_wing_count() -> int:
@@ -614,7 +608,8 @@ func apply_time_hit(raw_slow_pct: float, slow_dur: float, raw_decay_flat: float,
 		slow_resist *= 0.5
 	if rift_slow_resist > 0.0:
 		slow_resist *= (1.0 - rift_slow_resist)
-	var eff_slow: float = raw_slow_pct * slow_resist
+	var clamped_raw: float = clampf(raw_slow_pct, 0.0, Balance.MAX_TOWER_SLOW_PCT)
+	var eff_slow: float = minf(Balance.MAX_TOWER_SLOW_PCT, clamped_raw * slow_resist)
 	if slow_remaining <= 0.0 or eff_slow >= slow_pct:
 		slow_pct = eff_slow
 	slow_remaining = maxf(slow_remaining, slow_dur)
@@ -652,7 +647,8 @@ func apply_bubble_aura(raw_slow_pct: float, slow_linger: float, raw_decay_flat: 
 		slow_resist *= 0.5
 	if rift_slow_resist > 0.0:
 		slow_resist *= (1.0 - rift_slow_resist)
-	var eff_slow: float = raw_slow_pct * slow_resist
+	var clamped_raw: float = clampf(raw_slow_pct, 0.0, Balance.MAX_TOWER_SLOW_PCT)
+	var eff_slow: float = minf(Balance.MAX_TOWER_SLOW_PCT, clamped_raw * slow_resist)
 	if slow_remaining <= 0.0 or eff_slow >= slow_pct:
 		slow_pct = eff_slow
 	slow_remaining = maxf(slow_remaining, slow_linger)
@@ -1570,13 +1566,3 @@ func _draw() -> void:
 			for d_i in range(decay_ticks_remaining):
 				var da: float = -anim_time * 4.0 + float(d_i) * TAU / 3.0
 				draw_circle(Vector2(cos(da), sin(da)) * (radius + 4.2), 2.2, Color(0.95, 0.65, 1.0))
-
-	# Framed color-graded mini HP bar (skip when GameMap batched overlay already renders it!)
-	if map_ref == null or not map_ref.has_method("uses_batched_unit_overlays") or not map_ref.uses_batched_unit_overlays():
-		var bar_w: float = clampf(radius * 2.25, 20.0, 68.0)
-		var bar_h: float = 7.0 if (enemy_type == "colossus" or enemy_type == "scrap_barge_queen") else (5.8 if (enemy_type == "juggernaut" or enemy_type == "rewind_beetle") else 4.2)
-		var bar_pos := Vector2(-bar_w * 0.5, -radius - 11.0)
-		draw_rect(Rect2(bar_pos - Vector2(1, 1), Vector2(bar_w + 2.0, bar_h + 2.0)), Color(0.04, 0.06, 0.10, 0.92))
-		var ratio: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
-		var hp_col := Color(0.28, 0.95, 0.48) if ratio > 0.5 else (Color(0.98, 0.78, 0.24) if ratio > 0.25 else Color(0.98, 0.28, 0.28))
-		draw_rect(Rect2(bar_pos, Vector2(bar_w * ratio, bar_h)), hp_col)
