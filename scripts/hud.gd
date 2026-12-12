@@ -206,6 +206,10 @@ var comms_text_label: Label = null
 var _comms_timer: float = 0.0
 var _comms_cooldown: float = 0.0
 var _comms_last_wave_banter: int = -1
+var _vo_player: AudioStreamPlayer = null
+var _vo_cache: Dictionary = {}
+var _mid_wave_banter_timer: float = 0.0
+var _wave_had_leak: bool = false
 var citadel_overlay: PanelContainer = null
 var citadel_panel_box: VBoxContainer = null
 var citadel_panel_header: Label = null
@@ -3399,6 +3403,52 @@ func _build_comms_toast_ui() -> void:
 	comms_text_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
 	comms_text_label.text = ""
 	hb.add_child(comms_text_label)
+	if _vo_player == null:
+		_vo_player = AudioStreamPlayer.new()
+		_vo_player.name = "CommsVoicePlayer"
+		_vo_player.bus = &"SFX"
+		_vo_player.volume_db = 1.5
+		_vo_player.max_polyphony = 1
+		_vo_player.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(_vo_player)
+
+
+func _load_vo_stream(vo_id: String) -> AudioStream:
+	if vo_id.is_empty():
+		return null
+	if _vo_cache.has(vo_id):
+		return _vo_cache[vo_id]
+	var res_path: String = "res://assets/audio/vo/%s.ogg" % vo_id
+	var st: AudioStream = null
+	if ResourceLoader.exists(res_path):
+		var loaded = ResourceLoader.load(res_path)
+		if loaded is AudioStream:
+			st = loaded
+	if st == null and FileAccess.file_exists(res_path):
+		st = AudioStreamOggVorbis.load_from_file(ProjectSettings.globalize_path(res_path))
+	_vo_cache[vo_id] = st
+	return st
+
+
+func _play_vo_clip(vo_id: String, force_priority: bool) -> float:
+	if vo_id.is_empty() or _vo_player == null:
+		return 0.0
+	if DisplayServer.get_name() == "headless":
+		return 0.0
+	if SfxManager != null and SfxManager.muted:
+		return 0.0
+	if _vo_player.playing and not force_priority:
+		return 0.0
+	var st: AudioStream = _load_vo_stream(vo_id)
+	if st == null:
+		return 0.0
+	_vo_player.stop()
+	_vo_player.stream = st
+	_vo_player.play()
+	var dur: float = maxf(1.5, st.get_length())
+	if SfxManager != null and SfxManager.has_method("duck_music"):
+		SfxManager.duck_music(-5.5, dur, 0.45)
+	return dur
 
 
 func show_chrono_comms(category: String, force_priority: bool = false) -> void:
@@ -3408,22 +3458,22 @@ func show_chrono_comms(category: String, force_priority: bool = false) -> void:
 		return
 	if end_overlay != null and end_overlay.visible:
 		return
-	if not force_priority and _comms_cooldown > 0.0:
+	if not force_priority and (_comms_cooldown > 0.0 or (_vo_player != null and _vo_player.playing)):
 		return
 	var line: Dictionary = ComedyLines.pick_banter(category)
 	if line.is_empty():
 		return
-	show_custom_comms(str(line.get("speaker", "earl")), str(line.get("text", "")), 5.4, true)
+	show_custom_comms(str(line.get("speaker", "earl")), str(line.get("text", "")), 5.4, force_priority, str(line.get("id", "")))
 
 
-func show_custom_comms(speaker_key: String, text: String, duration: float = 5.8, force_priority: bool = true) -> void:
+func show_custom_comms(speaker_key: String, text: String, duration: float = 5.8, force_priority: bool = true, vo_id: String = "") -> void:
 	if comms_toast_panel == null or comms_speaker_label == null or comms_text_label == null or text == "":
 		return
 	if start_menu_overlay != null and start_menu_overlay.visible:
 		return
 	if end_overlay != null and end_overlay.visible:
 		return
-	if not force_priority and _comms_cooldown > 0.0:
+	if not force_priority and (_comms_cooldown > 0.0 or (_vo_player != null and _vo_player.playing)):
 		return
 	var spk: Dictionary = ComedyLines.SPEAKERS.get(speaker_key, ComedyLines.SPEAKERS["earl"])
 	var scol: Color = spk["color"]
@@ -3447,8 +3497,9 @@ func show_custom_comms(speaker_key: String, text: String, duration: float = 5.8,
 	comms_toast_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	comms_toast_panel.visible = true
 	_reposition_comms_toast()
-	_comms_timer = duration
-	_comms_cooldown = 4.2
+	var vo_dur: float = _play_vo_clip(vo_id, force_priority)
+	_comms_timer = maxf(duration, vo_dur + 0.65)
+	_comms_cooldown = maxf(4.5, vo_dur + 1.4)
 
 
 func _reposition_comms_toast() -> void:
@@ -3485,8 +3536,10 @@ func _reposition_comms_toast() -> void:
 
 
 func _on_lives_lost_comms(_enemy_type: String, _amount: int, _world_pos: Vector2) -> void:
+	_wave_had_leak = true
 	if not GameState.mission.is_over:
-		show_chrono_comms("leak", false)
+		var cat: String = "low_lives" if GameState.mission.lives <= 8 else "leak"
+		show_chrono_comms(cat, false)
 
 
 func _build_citadel_overlay_ui() -> void:
@@ -5259,15 +5312,25 @@ func _process(delta: float) -> void:
 			_banner_timer = maxf(0.0, _banner_timer - delta)
 			if _banner_timer <= 0.0:
 				surge_banner.visible = false
+		var real_dt: float = delta / maxf(0.1, Engine.time_scale)
 		if _comms_cooldown > 0.0:
-			_comms_cooldown = maxf(0.0, _comms_cooldown - delta)
+			_comms_cooldown = maxf(0.0, _comms_cooldown - real_dt)
 		if _comms_timer > 0.0:
-			_comms_timer = maxf(0.0, _comms_timer - delta)
+			_comms_timer = maxf(0.0, _comms_timer - real_dt)
 			if comms_toast_panel != null:
 				if _comms_timer <= 0.0:
 					comms_toast_panel.visible = false
 				elif _comms_timer < 0.6:
 					comms_toast_panel.modulate.a = clampf(_comms_timer / 0.6, 0.0, 1.0)
+		if wave_manager_ref != null and wave_manager_ref.state == WaveManager.State.SPAWNING and not GameState.mission.is_over:
+			if _mid_wave_banter_timer > 0.0:
+				_mid_wave_banter_timer -= real_dt
+				if _mid_wave_banter_timer <= 0.0:
+					if _comms_cooldown <= 0.0 and (_vo_player == null or not _vo_player.playing):
+						show_chrono_comms("mid_wave", false)
+						_mid_wave_banter_timer = randf_range(24.0, 36.0)
+					else:
+						_mid_wave_banter_timer = 5.0
 	if _early_call_armed_timer > 0.0:
 		_early_call_armed_timer = maxf(0.0, _early_call_armed_timer - delta)
 		if _early_call_armed_timer <= 0.0:
@@ -7485,7 +7548,10 @@ func _on_wave_summary_updated(summary_text: String) -> void:
 func _on_wave_state_changed(new_state: int) -> void:
 	if new_state == WaveManager.State.SPAWNING:
 		_wave_intel_pinned_in_combat = false
+		_wave_had_leak = false
+		_mid_wave_banter_timer = randf_range(7.5, 14.0)
 	elif new_state == WaveManager.State.BUILD:
+		_mid_wave_banter_timer = 0.0
 		_wave_intel_hidden_for_wave = -1
 		_wave_intel_pinned_in_combat = false
 		var w_now: int = GameState.mission.wave_number
@@ -7515,6 +7581,8 @@ func _on_wave_state_changed(new_state: int) -> void:
 				show_chrono_comms("exam_wave", true)
 			elif cnts.has("juggernaut") or cnts.has("colossus"):
 				show_chrono_comms("boss_wave", true)
+			elif w_now >= 2 and not _wave_had_leak and (w_now == 2 or w_now % 2 == 1):
+				show_chrono_comms("wave_clear", false)
 	_last_wave_intel_sig = ""
 	_check_teaching_prompt()
 	_refresh_all()
@@ -7770,6 +7838,8 @@ func _on_mission_ended(outcome: String, reason: String) -> void:
 		move_child(end_overlay, get_child_count() - 1)
 	if comms_toast_panel != null:
 		comms_toast_panel.visible = false
+	if _vo_player != null:
+		_vo_player.stop()
 	if enemy_inspector_panel != null:
 		enemy_inspector_panel.visible = false
 	end_overlay.visible = true
@@ -7899,8 +7969,12 @@ func _on_mission_reset() -> void:
 	_last_wave_intel_sig = ""
 	if comms_toast_panel != null:
 		comms_toast_panel.visible = false
+	if _vo_player != null:
+		_vo_player.stop()
 	_comms_timer = 0.0
 	_comms_cooldown = 0.0
+	_mid_wave_banter_timer = 0.0
+	_wave_had_leak = false
 	_comms_last_wave_banter = -1
 	_selected_pad_idx = -1
 	_selected_tower = null

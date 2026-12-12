@@ -102,136 +102,192 @@ const RESEARCH_FLAVOR: Dictionary = {
 }
 
 # --- Reactive 2-Voice Intercom Banter Pools (Earl + H.E.L.P.E.R.) ---
+# Every entry has a unique "id" matching res://assets/audio/vo/<id>.ogg.
 const BANTER: Dictionary = {
 	"rewind": [
-		{"speaker": "helper", "text": "Temporal rewind executed. Pests displaced backward along corridor."},
-		{"speaker": "earl", "text": "Hah! Sent 'em right back down the hall. Yeah, I basically invented that. Don't ask me how."},
-		{"speaker": "earl", "text": "Wait, did my coffee just un-drink itself? Helper, dial the lunchbox back a hair."},
+		{"id": "rewind_helper_01", "speaker": "helper", "text": "Temporal rewind executed. Pests displaced backward along corridor."},
+		{"id": "rewind_earl_01", "speaker": "earl", "text": "Hah! Sent 'em right back down the hall. Yeah, I basically invented that. Don't ask me how."},
+		{"id": "rewind_earl_02", "speaker": "earl", "text": "Wait, did my coffee just un-drink itself? Helper, dial the lunchbox back a hair."},
 	],
 	"pause": [
-		{"speaker": "helper", "text": "Stasis field active. Mold inhibition logic scaled to corridor pests."},
-		{"speaker": "earl", "text": "Freeze 'em solid! See? Keeping that busted lunchbox was pure genius. Told ya."},
-		{"speaker": "helper", "text": "Local time halted. Turret hardware excluded from pause."},
+		{"id": "pause_helper_01", "speaker": "helper", "text": "Stasis field active. Mold inhibition logic scaled to corridor pests."},
+		{"id": "pause_earl_01", "speaker": "earl", "text": "Freeze 'em solid! See? Keeping that busted lunchbox was pure genius. Told ya."},
+		{"id": "pause_helper_02", "speaker": "helper", "text": "Local time halted. Turret hardware excluded from pause."},
 	],
 	"haste": [
-		{"speaker": "helper", "text": "Overclock active. Fabricator temperature exceeds human comfort limits."},
-		{"speaker": "earl", "text": "Oh yeah, listen to those guns hum! That's the old Earl magic right there."},
-		{"speaker": "helper", "text": "Attack speed increased. Coffee pot status: lukewarm."},
+		{"id": "haste_helper_01", "speaker": "helper", "text": "Overclock active. Fabricator temperature exceeds human comfort limits."},
+		{"id": "haste_earl_01", "speaker": "earl", "text": "Oh yeah, listen to those guns hum! That's the old Earl magic right there."},
+		{"id": "haste_helper_02", "speaker": "helper", "text": "Attack speed increased. Coffee pot status: lukewarm."},
 	],
 	"ability_upgrade": [
-		{"speaker": "helper", "text": "Lunchbox core upgraded. Safety margin reduced by 42%."},
-		{"speaker": "earl", "text": "Uh, that hum got way louder. Is it supposed to smell like toasted tuna?"},
+		{"id": "ability_upgrade_helper_01", "speaker": "helper", "text": "Lunchbox core upgraded. Safety margin reduced by 42%."},
+		{"id": "ability_upgrade_earl_01", "speaker": "earl", "text": "Uh, that hum got way louder. Is it supposed to smell like toasted tuna?"},
 	],
 	"rift_surge": [
-		{"speaker": "helper", "text": "Notice: lower-shaft termites absorbed ambient core runoff. Logging minor efficiency dip."},
-		{"speaker": "earl", "text": "Okay look, in my defense, I did NOT tell you to wire my lunchbox into the whole building!"},
-		{"speaker": "helper", "text": "Mutation tier increased. Note: tuna melt remains preserved inside lower hive."},
-		{"speaker": "earl", "text": "Wait, they're getting tougher AND faster? Uh... maybe don't mention my name on the safety report."},
+		{"id": "rift_surge_helper_01", "speaker": "helper", "text": "Notice: lower-shaft termites absorbed ambient core runoff. Logging minor efficiency dip."},
+		{"id": "rift_surge_earl_01", "speaker": "earl", "text": "Okay look, in my defense, I did NOT tell you to wire my lunchbox into the whole building!"},
+		{"id": "rift_surge_helper_02", "speaker": "helper", "text": "Mutation tier increased. Note: tuna melt remains preserved inside lower hive."},
+		{"id": "rift_surge_earl_02", "speaker": "earl", "text": "Wait, they're getting tougher AND faster? Uh... maybe don't mention my name on the safety report."},
 	],
 	"citadel_s1": [
-		{"speaker": "earl", "text": "Whoa, the main building had pop-up guns?! Yeah, I totally remembered those were there."},
-		{"speaker": "helper", "text": "Main Core defense turret online. Workshop blast door remains locked."},
+		{"id": "citadel_s1_earl_01", "speaker": "earl", "text": "Whoa, the main building had pop-up guns?! Yeah, I totally remembered those were there."},
+		{"id": "citadel_s1_helper_01", "speaker": "helper", "text": "Main Core defense turret online. Workshop blast door remains locked."},
 	],
 	"citadel_s2": [
-		{"speaker": "helper", "text": "Main Core upgraded. Lunchbox coil output increased by 300%."},
-		{"speaker": "earl", "text": "Hey, the lights just flickered and my wrench floated! That's... probably fine, right?"},
+		{"id": "citadel_s2_helper_01", "speaker": "helper", "text": "Main Core upgraded. Lunchbox coil output increased by 300%."},
+		{"id": "citadel_s2_earl_01", "speaker": "earl", "text": "Hey, the lights just flickered and my wrench floated! That's... probably fine, right?"},
 	],
 	"citadel_s3": [
-		{"speaker": "helper", "text": "Core overdrive maximum. Atomic disassembly confirmed. Recommending three additional units."},
-		{"speaker": "earl", "text": "Helper, buddy, please do not erase Rock 42 from history just to get a 100% pest-free rating!"},
+		{"id": "citadel_s3_helper_01", "speaker": "helper", "text": "Core overdrive maximum. Atomic disassembly confirmed. Recommending three additional units."},
+		{"id": "citadel_s3_earl_01", "speaker": "earl", "text": "Helper, buddy, please do not erase Rock 42 from history just to get a 100% pest-free rating!"},
 	],
 	"surge": [
-		{"speaker": "helper", "text": "Core pressure spike logged. Hull intact. Turret cycle rate reduced."},
-		{"speaker": "earl", "text": "Whoops, that might've been the wire I bumped. Hit a time power to vent the pressure!"},
+		{"id": "surge_helper_01", "speaker": "helper", "text": "Core pressure spike logged. Hull intact. Turret cycle rate reduced."},
+		{"id": "surge_earl_01", "speaker": "earl", "text": "Whoops, that might've been the wire I bumped. Hit a time power to vent the pressure!"},
 	],
 	"combine": [
-		{"speaker": "earl", "text": "Boom! Look at that thing! I drew two circles and an arrow on a napkin and look what I built!"},
-		{"speaker": "helper", "text": "Blueprint fusion complete. Coffee stain interpreted as secondary cooling coil."},
-		{"speaker": "earl", "text": "Yeah, I knew bolting those together would work. Pure blue-collar engineering. You're welcome."},
-		{"speaker": "helper", "text": "Hybrid turret online. Napkin diagram scaled by 4,200%."},
+		{"id": "combine_earl_01", "speaker": "earl", "text": "Boom! Look at that thing! I drew two circles and an arrow on a napkin and look what I built!"},
+		{"id": "combine_helper_01", "speaker": "helper", "text": "Blueprint fusion complete. Coffee stain interpreted as secondary cooling coil."},
+		{"id": "combine_earl_02", "speaker": "earl", "text": "Yeah, I knew bolting those together would work. Pure blue-collar engineering. You're welcome."},
+		{"id": "combine_helper_02", "speaker": "helper", "text": "Hybrid turret online. Napkin diagram scaled by 4,200%."},
 	],
 	"apex_t4": [
-		{"speaker": "helper", "text": "Tier-4 upgrade complete. Eye protection advised when viewing corridor monitor."},
-		{"speaker": "earl", "text": "Ooh, look how shiny that got! Honestly, I'm kind of a natural at this."},
+		{"id": "apex_t4_helper_01", "speaker": "helper", "text": "Tier-4 upgrade complete. Eye protection advised when viewing corridor monitor."},
+		{"id": "apex_t4_earl_01", "speaker": "earl", "text": "Ooh, look how shiny that got! Honestly, I'm kind of a natural at this."},
 	],
 	"apex_t5": [
-		{"speaker": "helper", "text": "Tier-5 Apex online. Equipment warranty void prior to fabrication."},
-		{"speaker": "earl", "text": "Hahaha, YES! Look at that monster! ...Wait, is it humming through the floor? Don't touch it."},
+		{"id": "apex_t5_helper_01", "speaker": "helper", "text": "Tier-5 Apex online. Equipment warranty void prior to fabrication."},
+		{"id": "apex_t5_earl_01", "speaker": "earl", "text": "Hahaha, YES! Look at that monster! ...Wait, is it humming through the floor? Don't touch it."},
 	],
 	"hive_charge": [
-		{"speaker": "helper", "text": "Core purge beam charging. Direct visual observation not advised."},
-		{"speaker": "earl", "text": "Uh, Helper? That beam is way bigger than what I sketched. Are we sure the rock holds?"},
+		{"id": "hive_charge_helper_01", "speaker": "helper", "text": "Core purge beam charging. Direct visual observation not advised."},
+		{"id": "hive_charge_earl_01", "speaker": "earl", "text": "Uh, Helper? That beam is way bigger than what I sketched. Are we sure the rock holds?"},
 	],
 	"hive_fire": [
-		{"speaker": "helper", "text": "Nest struck. Structural status updated to charred."},
-		{"speaker": "earl", "text": "NAILED IT! First try! Okay, maybe third try, who's counting."},
+		{"id": "hive_fire_helper_01", "speaker": "helper", "text": "Nest struck. Structural status updated to charred."},
+		{"id": "hive_fire_earl_01", "speaker": "earl", "text": "NAILED IT! First try! Okay, maybe third try, who's counting."},
 	],
 	"boss_wave": [
-		{"speaker": "earl", "text": "Uh-oh, huge bug coming down the belt! Stack Piercing guns, Slow bubbles, and hit Time Freeze!"},
-		{"speaker": "helper", "text": "Oversized pest in shaft. Heavy piercing rounds recommended."},
+		{"id": "boss_wave_earl_01", "speaker": "earl", "text": "Uh-oh, huge bug coming down the belt! Stack Piercing guns, Slow bubbles, and hit Time Freeze!"},
+		{"id": "boss_wave_helper_01", "speaker": "helper", "text": "Oversized pest in shaft. Heavy piercing rounds recommended."},
 	],
 	"cloak_wave": [
-		{"speaker": "earl", "text": "Wait, why is the camera glitching? Those bugs ate a stasis spring! Upgrade Range to Lv 2!"},
-		{"speaker": "helper", "text": "Cloaked pests detected. Use Lasers, Chrono Slow, Railguns, or Range Lv 2 optics."},
+		{"id": "cloak_wave_earl_01", "speaker": "earl", "text": "Wait, why is the camera glitching? Those bugs ate a stasis spring! Upgrade Range to Lv 2!"},
+		{"id": "cloak_wave_helper_01", "speaker": "helper", "text": "Cloaked pests detected. Use Lasers, Chrono Slow, Railguns, or Range Lv 2 optics."},
 	],
 	"exam_wave": [
-		{"speaker": "helper", "text": "High-density pest surge inbound. Verify splash coverage."},
-		{"speaker": "earl", "text": "Big crowd coming! Don't panic. Well, I'm panicking a little, you stay calm."},
+		{"id": "exam_wave_helper_01", "speaker": "helper", "text": "High-density pest surge inbound. Verify splash coverage."},
+		{"id": "exam_wave_earl_01", "speaker": "earl", "text": "Big crowd coming! Don't panic. Well, I'm panicking a little, you stay calm."},
 	],
 	"close_call": [
-		{"speaker": "earl", "text": "Whew! That bug almost chewed right through the breakroom door. Totally had it under control."},
-		{"speaker": "helper", "text": "Pest neutralized two meters from workshop door. Mop bucket undamaged."},
+		{"id": "close_call_earl_01", "speaker": "earl", "text": "Whew! That bug almost chewed right through the breakroom door. Totally had it under control."},
+		{"id": "close_call_helper_01", "speaker": "helper", "text": "Pest neutralized two meters from workshop door. Mop bucket undamaged."},
 	],
 	"leak": [
-		{"speaker": "helper", "text": "Perimeter breach. One pest in main corridor. Shift remaining: 14 years."},
-		{"speaker": "earl", "text": "Hey! One got past! Look, I didn't wire the aiming math, tighten up that choke point!"},
+		{"id": "leak_helper_01", "speaker": "helper", "text": "Perimeter breach. One pest in main corridor. Shift remaining: 14 years."},
+		{"id": "leak_earl_01", "speaker": "earl", "text": "Hey! One got past! Look, I didn't wire the aiming math, tighten up that choke point!"},
+		{"id": "leak_earl_02", "speaker": "earl", "text": "Whoa, something just bumped the blast door! Did you leave a gap on that bend?"},
+		{"id": "leak_earl_03", "speaker": "earl", "text": "Ow! My coffee mug rattled right off the desk! Plug that hole before they reach the breakroom!"},
+		{"id": "leak_earl_04", "speaker": "earl", "text": "Okay, that one definitely bit a power cable. Keep 'em off the main door!"},
+		{"id": "leak_earl_05", "speaker": "earl", "text": "Hey, I can hear scratching right outside the workshop! Throw another turret up there!"},
+		{"id": "leak_earl_06", "speaker": "earl", "text": "Not good, not good! One slipped right through! Don't look at me, I'm locked in here!"},
+		{"id": "leak_earl_07", "speaker": "earl", "text": "Well, there goes the hallway paint. Can we maybe shoot the ones near the base first?"},
+		{"id": "leak_earl_08", "speaker": "earl", "text": "Yikes, that shook the whole locker! Hit Time Freeze or Rewind if they pile up!"},
+		{"id": "leak_earl_09", "speaker": "earl", "text": "Uh, Helper? Tell me that thud wasn't a big one hitting the core."},
+		{"id": "leak_earl_10", "speaker": "earl", "text": "Great, now there's chitin dust in my vents. Lock down that last corner!"},
+		{"id": "leak_helper_02", "speaker": "helper", "text": "Hull impact logged. Breakroom microwave clock reset to blinking twelve."},
+		{"id": "leak_helper_03", "speaker": "helper", "text": "Pest contacted main core shield. Adding paint touch-up to maintenance ticket."},
+		{"id": "leak_helper_04", "speaker": "helper", "text": "Breach confirmed. Workshop safety bolts holding at ninety-two percent."},
+	],
+	"low_lives": [
+		{"id": "low_lives_earl_01", "speaker": "earl", "text": "Alright, now I'm officially sweating! The blast door is starting to bend!"},
+		{"id": "low_lives_earl_02", "speaker": "earl", "text": "Helper, bolt the second latch! We are running real thin on hull here!"},
+		{"id": "low_lives_earl_03", "speaker": "earl", "text": "Okay, joke's over! Dump your cash into upgrades before they eat my workbench!"},
+		{"id": "low_lives_earl_04", "speaker": "earl", "text": "We are one bad wave away from sharing the workshop with space bugs! Hit a time power!"},
+		{"id": "low_lives_earl_05", "speaker": "earl", "text": "Do NOT let another one touch that door! My spare wrench is NOT going to stop a swarm!"},
+		{"id": "low_lives_helper_01", "speaker": "helper", "text": "Warning: core integrity critical. Recommend immediate deployment of remaining funds."},
+		{"id": "low_lives_helper_02", "speaker": "helper", "text": "Hull threshold low. Sealing emergency snack locker until corridor clears."},
+	],
+	"mid_wave": [
+		{"id": "mid_wave_earl_01", "speaker": "earl", "text": "Man, listen to those turrets go. Beats listening to the ore crusher rattle all afternoon."},
+		{"id": "mid_wave_earl_02", "speaker": "earl", "text": "Wait, did that bug just glow blue? Better not be from my lunchbox."},
+		{"id": "mid_wave_earl_03", "speaker": "earl", "text": "Hold steady! Looks like the choke point is doing the heavy lifting."},
+		{"id": "mid_wave_earl_04", "speaker": "earl", "text": "I swear these bugs are getting weirder every ten minutes. Somebody check the air filter."},
+		{"id": "mid_wave_earl_05", "speaker": "earl", "text": "Ooh, clean shot! See? Good placement beats expensive hardware every time."},
+		{"id": "mid_wave_earl_06", "speaker": "earl", "text": "Just found half a stale donut behind the console. Morale on Rock 42 is officially back up."},
+		{"id": "mid_wave_earl_07", "speaker": "earl", "text": "Keep an eye on that back bend. Those sneaky ones love cutting the corner."},
+		{"id": "mid_wave_earl_08", "speaker": "earl", "text": "If we survive this shift, I'm putting in for a raise. And a heavier lock on the fridge."},
+		{"id": "mid_wave_earl_09", "speaker": "earl", "text": "Ha, chew on that! Nothing says keep out like industrial mining hardware."},
+		{"id": "mid_wave_earl_10", "speaker": "earl", "text": "Wait a second... did the wall clock just tick backward? Never mind, keep shooting."},
+		{"id": "mid_wave_earl_11", "speaker": "earl", "text": "Got spare cash sitting there? Fuse a couple turrets and let's see what happens."},
+		{"id": "mid_wave_earl_12", "speaker": "earl", "text": "From the security cam this almost looks easy. Glad I'm not out there with a broom."},
+		{"id": "mid_wave_earl_13", "speaker": "earl", "text": "Whoa, nice volley! Helper, make sure you write my name at the top of this shift log."},
+		{"id": "mid_wave_earl_14", "speaker": "earl", "text": "Smells like ozone and burnt toast in here. Pretty sure that means the guns are warmed up."},
+		{"id": "mid_wave_helper_01", "speaker": "helper", "text": "Turret ammunition reserves nominal. Corridor sweep continuing on schedule."},
+		{"id": "mid_wave_helper_02", "speaker": "helper", "text": "Mid-wave telemetry check: ambient lunchbox runoff remains within acceptable limits."},
+		{"id": "mid_wave_helper_03", "speaker": "helper", "text": "Pest count decreasing steadily. Breakroom coffee temperature remains disappointing."},
+		{"id": "mid_wave_helper_04", "speaker": "helper", "text": "Fabrication drones standing by. Additional turret blueprints welcome anytime."},
+	],
+	"wave_clear": [
+		{"id": "wave_clear_earl_01", "speaker": "earl", "text": "Boom, shaft's clear! Grab a breather and spend that salvage."},
+		{"id": "wave_clear_earl_02", "speaker": "earl", "text": "Not a scratch on the door! Yeah, we're getting pretty good at this."},
+		{"id": "wave_clear_earl_03", "speaker": "earl", "text": "Alright, swept 'em clean. Check what's coming next before you hit start."},
+		{"id": "wave_clear_earl_04", "speaker": "earl", "text": "Easy money! Go upgrade something loud before the next bunch shows up."},
+		{"id": "wave_clear_earl_05", "speaker": "earl", "text": "Ha! Another wave down. Think my tuna melt is still warm out there?"},
+		{"id": "wave_clear_earl_06", "speaker": "earl", "text": "Clean sweep! Told you bolting mining gear to the floor was a smart call."},
+		{"id": "wave_clear_earl_07", "speaker": "earl", "text": "Nice work! Keep stacking upgrades—these tunnels only get nastier."},
+		{"id": "wave_clear_earl_08", "speaker": "earl", "text": "Whew, quiet again. Enjoy it for five seconds while the next swarm lines up."},
+		{"id": "wave_clear_helper_01", "speaker": "helper", "text": "Wave neutralized. Salvage credits deposited. Recommend checking next wave briefing."},
+		{"id": "wave_clear_helper_02", "speaker": "helper", "text": "Corridor clear. Zero structural complaints logged by workshop intercom."},
+		{"id": "wave_clear_helper_03", "speaker": "helper", "text": "Sector sweep complete. Preparing fabricators for next deployment."},
 	],
 	"sell": [
-		{"speaker": "helper", "text": "Turret recycled. 75% scrap recovered. Napkin diagram archived."},
-		{"speaker": "earl", "text": "Okay yeah, maybe that spot wasn't my best idea. Scrap it and put something louder there."},
+		{"id": "sell_helper_01", "speaker": "helper", "text": "Turret recycled. 75% scrap recovered. Napkin diagram archived."},
+		{"id": "sell_earl_01", "speaker": "earl", "text": "Okay yeah, maybe that spot wasn't my best idea. Scrap it and put something louder there."},
 	],
 	"refinery": [
-		{"speaker": "helper", "text": "Ore Refinery online. Salvage output active during combat waves only."},
-		{"speaker": "earl", "text": "Nice, passive ore cash! Upgrade Refinery Tech in the right panel once you've got spare change."},
+		{"id": "refinery_helper_01", "speaker": "helper", "text": "Ore Refinery online. Salvage output active during combat waves only."},
+		{"id": "refinery_earl_01", "speaker": "earl", "text": "Nice, passive ore cash! Upgrade Refinery Tech in the right panel once you've got spare change."},
 	],
 	"refinery_tech": [
-		{"speaker": "helper", "text": "Refinery Tech upgraded. Output logged as compound interest."},
-		{"speaker": "earl", "text": "Now we're talking! Look at that salvage roll in. Told you I was good with budgets."},
+		{"id": "refinery_tech_helper_01", "speaker": "helper", "text": "Refinery Tech upgraded. Output logged as compound interest."},
+		{"id": "refinery_tech_earl_01", "speaker": "earl", "text": "Now we're talking! Look at that salvage roll in. Told you I was good with budgets."},
 	],
 	# --- Phase 3: Once-Per-Run First-Appearance Enemy, Boss & Absurd-Combo Radio Popups ---
 	"first_stutter_hopper": [
-		{"speaker": "earl", "text": "Whoa, did that trap-jaw ant just snap itself forward and backward? Yeah, my spare relay wire is gone."},
+		{"id": "first_stutter_hopper_earl_01", "speaker": "earl", "text": "Whoa, did that trap-jaw ant just snap itself forward and backward? Yeah, my spare relay wire is gone."},
 	],
 	"first_rust_belcher": [
-		{"speaker": "helper", "text": "Classification note: exploding ant, not a termite. Detonation coats nearby bugs in armor dust."},
+		{"id": "first_rust_belcher_helper_01", "speaker": "helper", "text": "Classification note: exploding ant, not a termite. Detonation coats nearby bugs in armor dust."},
 	],
 	"first_thermos_hauler": [
-		{"speaker": "earl", "text": "Hey, that honeypot ant drank my whole stasis thermos! Drop it before it spits out a second copy!"},
+		{"id": "first_thermos_hauler_earl_01", "speaker": "earl", "text": "Hey, that honeypot ant drank my whole stasis thermos! Drop it before it spits out a second copy!"},
 	],
 	"first_freezer_moth": [
-		{"speaker": "helper", "text": "Cryo-valve pest in sector. Localized turret frost risk. Snipe from range or trigger Overclock."},
+		{"id": "first_freezer_moth_helper_01", "speaker": "helper", "text": "Cryo-valve pest in sector. Localized turret frost risk. Snipe from range or trigger Overclock."},
 	],
 	"first_rewind_beetle": [
-		{"speaker": "earl", "text": "Wait, is that beetle wearing the breakroom wall clock?! Hit it with Slow before it rewinds our hits!"},
+		{"id": "first_rewind_beetle_earl_01", "speaker": "earl", "text": "Wait, is that beetle wearing the breakroom wall clock?! Hit it with Slow before it rewinds our hits!"},
 	],
 	"first_scrap_barge_queen": [
-		{"speaker": "helper", "text": "Heavy weaver ant logged. Three stitched drop pods attached. Hull damage releases reinforcements."},
+		{"id": "first_scrap_barge_queen_helper_01", "speaker": "helper", "text": "Heavy weaver ant logged. Three stitched drop pods attached. Hull damage releases reinforcements."},
 	],
 	"first_megala_moth": [
-		{"speaker": "earl", "text": "Oh boy, that's the Megala-Moth! Set First for front wings, Last for rear wings, Strongest for the body!"},
+		{"id": "first_megala_moth_earl_01", "speaker": "earl", "text": "Oh boy, that's the Megala-Moth! Set First for front wings, Last for rear wings, Strongest for the body!"},
 	],
 	"absurd_combo_railgun": [
-		{"speaker": "earl", "text": "I just drew a long arrow on a greasy napkin. Helper, why is the hallway humming like a microwave?"},
+		{"id": "absurd_combo_railgun_earl_01", "speaker": "earl", "text": "I just drew a long arrow on a greasy napkin. Helper, why is the hallway humming like a microwave?"},
 	],
 	"absurd_combo_mortar": [
-		{"speaker": "helper", "text": "Parcel launcher modified per sketch. Local gravity now classified as optional."},
+		{"id": "absurd_combo_mortar_helper_01", "speaker": "helper", "text": "Parcel launcher modified per sketch. Local gravity now classified as optional."},
 	],
 	"absurd_combo_annihilator": [
-		{"speaker": "earl", "text": "Did the asteroid just shift three millimeters? ...I mean, yeah! Calculated recoil! Totally meant to do that."},
+		{"id": "absurd_combo_annihilator_earl_01", "speaker": "earl", "text": "Did the asteroid just shift three millimeters? ...I mean, yeah! Calculated recoil! Totally meant to do that."},
 	],
 }
 
-static var _banter_cursors: Dictionary = {}
+static var _banter_decks: Dictionary = {}
+static var _banter_last_id: Dictionary = {}
 
 
 static func get_tower_flavor(tower_type: String) -> String:
@@ -254,12 +310,26 @@ static func pick_banter(category: String) -> Dictionary:
 	var pool: Array = BANTER.get(category, [])
 	if pool.is_empty():
 		return {}
-	var idx: int = int(_banter_cursors.get(category, 0)) % pool.size()
-	_banter_cursors[category] = (idx + 1) % pool.size()
+	var deck: Array = _banter_decks.get(category, [])
+	if deck.is_empty():
+		for i in range(pool.size()):
+			deck.append(i)
+		if deck.size() > 1:
+			deck.shuffle()
+			var prev_id: String = str(_banter_last_id.get(category, ""))
+			if prev_id != "" and str(pool[int(deck[0])].get("id", "")) == prev_id:
+				var first_idx: int = int(deck[0])
+				deck[0] = deck[deck.size() - 1]
+				deck[deck.size() - 1] = first_idx
+		_banter_decks[category] = deck
+	var idx: int = int(deck.pop_front())
 	var item: Dictionary = pool[idx]
+	var vo_id: String = str(item.get("id", ""))
+	_banter_last_id[category] = vo_id
 	var spk_key: String = str(item.get("speaker", "earl"))
 	var spk: Dictionary = SPEAKERS.get(spk_key, SPEAKERS["earl"])
 	return {
+		"id": vo_id,
 		"speaker": spk_key,
 		"tag": str(spk["tag"]),
 		"color": spk["color"],
