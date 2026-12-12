@@ -10,7 +10,7 @@ Locked design rulings live in `DECISIONS.md` (2026-12-12 section).
   - When `pending_build_type` is armed and player taps directly on an existing non-combinable tower (e.g., combo tower or already-placed tower), select it & disarm instead of nudging a duplicate beside it (`scripts/map.gd`).
   - Add regression verification, pass CI suite, commit cleanly.
 
-- [ ] **Part 2 — BTD6 Crosspathing Engine (`5-2-0`) + 28 Bespoke Fusion Upgrade Trees + Direct Fusion Purchase**
+- [x] **Part 2 — BTD6 Crosspathing Engine (`5-2-0`) + 28 Bespoke Fusion Upgrade Trees + Direct Fusion Purchase**
   - Enforce `5-2-0` crosspathing on all towers in `scripts/tower.gd` (`can_upgrade_stat`, lock reason `"path_closed"` / `"crosspath_cap"`, crosspath-safe merge credit transfer).
   - Unlock fusion **Apex Overdrive** capstone once ANY path reaches Tier 5 (`1` Apex per fusion type on map).
   - Author all **28 bespoke Fusion 3×5 upgrade trees** (420 tailored fusion upgrades with matched icons from `assets/sprites/icons/upgrades/`) in `data/fusion_abilities.gd` wired via `data/tower_abilities.gd`, removing parent-kit double-dipping.

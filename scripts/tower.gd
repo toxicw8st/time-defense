@@ -524,7 +524,7 @@ func setup(p_id: int, p_type: String, p_pad_index: int, p_pos: Vector2, p_map: G
 	position = p_pos
 	map_ref = p_map
 	var cfg: Dictionary = Balance.TOWERS[tower_type]
-	total_spent = int(cfg["cost"])
+	total_spent = Balance.get_tower_buy_cost(tower_type)
 	target_mode = str(cfg.get("targeting", "first"))
 	levels = {"damage": 0, "range": 0, "fire_rate": 0}
 	upgrade_credit = {"damage": 0, "range": 0, "fire_rate": 0}
@@ -769,11 +769,29 @@ func cycle_target_mode() -> String:
 	return target_mode
 
 
+func get_crosspath_max_level(stat_key: String) -> int:
+	return Balance.get_crosspath_max_level(levels, stat_key)
+
+
+func get_crosspath_block_reason(stat_key: String) -> String:
+	return Balance.get_crosspath_block_reason(levels, stat_key)
+
+
+func is_upgrade_path_closed(stat_key: String) -> bool:
+	var lvl: int = int(levels.get(stat_key, 0))
+	var cap: int = get_crosspath_max_level(stat_key)
+	return lvl >= cap and lvl < Balance.TOWER_UPGRADE_MAX_LEVEL
+
+
+func get_crosspath_code() -> String:
+	return "%d-%d-%d" % [int(levels.get("damage", 0)), int(levels.get("fire_rate", 0)), int(levels.get("range", 0))]
+
+
 func can_start_upgrade(stat_key: String) -> bool:
 	if not is_built or current_job != null or GameState.mission.is_over:
 		return false
 	var lvl: int = int(levels.get(stat_key, 0))
-	if lvl >= Balance.TOWER_UPGRADE_MAX_LEVEL:
+	if lvl >= get_crosspath_max_level(stat_key):
 		return false
 	var cost: int = get_upgrade_cost_effective(stat_key)
 	return GameState.is_sandbox_mode or GameState.mission.economy["money"] >= cost

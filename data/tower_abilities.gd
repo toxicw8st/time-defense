@@ -1,9 +1,10 @@
 extends RefCounted
 
-## Bloons-inspired Named Ability Tracks for all 7 Base Towers (3 open tracks x 5 tiers = 105 abilities).
-## Every tier unlocks a real mechanical ability (pierce, ricochet, armor shred, napalm, beam ramp,
-## brittle debuff, maim stun, discount depot, salvage bounty, etc.). Fusions inherit unlocked
-## mechanics from both parent towers alongside their Tier-4 and Tier-5 Apex evolutions.
+const FusionAbilitiesScript = preload("res://data/fusion_abilities.gd")
+
+## Bloons-inspired Named Ability Tracks for all 7 Base Towers (105 abilities)
+## + all 28 Bespoke Fusion Towers (420 tailored fusion abilities via FusionAbilitiesData).
+## Every tower uses BTD6 5-2-0 crosspathing with zero parent-kit double-dipping.
 
 const TRACK_META: Dictionary = {
 	"blaster": {
@@ -216,7 +217,27 @@ static func get_parent_base_keys(tower_type: String) -> Array[String]:
 	return []
 
 
+static func _get_fusion_tree(tower_type: String) -> Dictionary:
+	var all_f: Dictionary = FusionAbilitiesScript.get_all()
+	return all_f.get(tower_type, {})
+
+
+static func get_tower_lore(tower_type: String) -> String:
+	var ft: Dictionary = _get_fusion_tree(tower_type)
+	if not ft.is_empty() and ft.has("lore"):
+		return str(ft["lore"])
+	var parents: Array[String] = get_parent_base_keys(tower_type)
+	if not parents.is_empty():
+		return str(TRACK_META.get(parents[0], {}).get("lore", ""))
+	return ""
+
+
 static func get_track_name(tower_type: String, stat_key: String) -> String:
+	var ft: Dictionary = _get_fusion_tree(tower_type)
+	if not ft.is_empty():
+		var ft_tracks: Dictionary = ft.get("tracks", {})
+		if ft_tracks.has(stat_key):
+			return str(ft_tracks[stat_key])
 	var parents: Array[String] = get_parent_base_keys(tower_type)
 	if parents.is_empty():
 		return stat_key.capitalize()
@@ -226,44 +247,62 @@ static func get_track_name(tower_type: String, stat_key: String) -> String:
 
 
 static func get_tier_info(tower_type: String, stat_key: String, tier_1_based: int) -> Dictionary:
+	var idx: int = clampi(tier_1_based - 1, 0, 4)
+	var ft: Dictionary = _get_fusion_tree(tower_type)
+	if not ft.is_empty():
+		var farr: Array = ft.get(stat_key, [])
+		if idx < farr.size():
+			return farr[idx]
 	var parents: Array[String] = get_parent_base_keys(tower_type)
 	if parents.is_empty():
 		return {}
-	var idx: int = clampi(tier_1_based - 1, 0, 4)
 	var p0: String = parents[0]
 	var arr0: Array = ABILITIES.get(p0, {}).get(stat_key, [])
 	if arr0.is_empty() or idx >= arr0.size():
 		return {}
-	var base_entry: Dictionary = arr0[idx]
-	if parents.size() == 1:
-		return base_entry
-	var p1: String = parents[1]
-	var arr1: Array = ABILITIES.get(p1, {}).get(stat_key, [])
-	if arr1.is_empty() or idx >= arr1.size():
-		return base_entry
-	var e1: Dictionary = arr1[idx]
-	return {
-		"name": "%s / %s" % [str(base_entry["name"]), str(e1["name"])],
-		"desc": "%s + %s" % [str(base_entry["desc"]), str(e1["desc"])],
-		"mods": _merge_mod_dicts(base_entry.get("mods", {}), e1.get("mods", {})),
-	}
+	return arr0[idx]
+
+
+static func get_tier_icon_key(tower_type: String, stat_key: String, tier_1_based: int) -> String:
+	var tier_clamped: int = clampi(tier_1_based, 1, 5)
+	var info: Dictionary = get_tier_info(tower_type, stat_key, tier_clamped)
+	var custom_ic: String = str(info.get("icon", ""))
+	if custom_ic != "":
+		return custom_ic.replace("_dmg_", "_damage_").replace("_spd_", "_fire_rate_").replace("_rng_", "_range_")
+	var base_key: String = tower_type.split("+")[0] if tower_type.contains("+") else tower_type
+	return "%s_%s_%d" % [base_key, stat_key, tier_clamped]
+
+
+static func get_tier_icon_path(tower_type: String, stat_key: String, tier_1_based: int) -> String:
+	return "res://assets/sprites/icons/upgrades/%s.png" % get_tier_icon_key(tower_type, stat_key, tier_1_based)
 
 
 static func get_active_mods(tower_type: String, levels: Dictionary) -> Dictionary:
-	var parents: Array[String] = get_parent_base_keys(tower_type)
-	if parents.is_empty():
-		return {}
-	var combined: Dictionary = {}
-	for pk in parents:
-		var t_tracks: Dictionary = ABILITIES.get(pk, {})
+	var ft: Dictionary = _get_fusion_tree(tower_type)
+	if not ft.is_empty():
+		var combined_f: Dictionary = {}
 		for sk in ["damage", "fire_rate", "range"]:
 			var lv: int = clampi(int(levels.get(sk, 0)), 0, 5)
 			if lv <= 0:
 				continue
-			var arr: Array = t_tracks.get(sk, [])
+			var arr: Array = ft.get(sk, [])
 			if lv - 1 < arr.size():
 				var m: Dictionary = arr[lv - 1].get("mods", {})
-				combined = _merge_mod_dicts(combined, m)
+				combined_f = _merge_mod_dicts(combined_f, m)
+		return combined_f
+	var parents: Array[String] = get_parent_base_keys(tower_type)
+	if parents.is_empty():
+		return {}
+	var combined: Dictionary = {}
+	var t_tracks: Dictionary = ABILITIES.get(parents[0], {})
+	for sk in ["damage", "fire_rate", "range"]:
+		var lv: int = clampi(int(levels.get(sk, 0)), 0, 5)
+		if lv <= 0:
+			continue
+		var arr: Array = t_tracks.get(sk, [])
+		if lv - 1 < arr.size():
+			var m: Dictionary = arr[lv - 1].get("mods", {})
+			combined = _merge_mod_dicts(combined, m)
 	return combined
 
 

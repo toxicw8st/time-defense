@@ -2505,20 +2505,69 @@ static func get_upgrade_investment_value(tower_type: String, lvls: Dictionary, c
 	return total
 
 
+const CROSSPATH_SECONDARY_MAX_LEVEL: int = 2
+const CROSSPATH_PRIMARY_LOCK_THRESHOLD: int = 3
+const UPGRADE_TRACK_KEYS: Array[String] = ["damage", "fire_rate", "range"]
+
+
+static func get_crosspath_max_level(levels: Dictionary, stat_key: String) -> int:
+	var cur: int = clampi(int(levels.get(stat_key, 0)), 0, TOWER_UPGRADE_MAX_LEVEL)
+	var other_active: int = 0
+	var other_has_primary: bool = false
+	for k in UPGRADE_TRACK_KEYS:
+		if k == stat_key:
+			continue
+		var lv: int = int(levels.get(k, 0))
+		if lv > 0:
+			other_active += 1
+		if lv >= CROSSPATH_PRIMARY_LOCK_THRESHOLD:
+			other_has_primary = true
+	if cur == 0 and other_active >= 2:
+		return 0
+	if other_has_primary:
+		return CROSSPATH_SECONDARY_MAX_LEVEL
+	return TOWER_UPGRADE_MAX_LEVEL
+
+
+static func get_crosspath_block_reason(levels: Dictionary, stat_key: String) -> String:
+	var cur: int = clampi(int(levels.get(stat_key, 0)), 0, TOWER_UPGRADE_MAX_LEVEL)
+	var max_lv: int = get_crosspath_max_level(levels, stat_key)
+	if max_lv == 0 and cur == 0:
+		return "PATH CLOSED"
+	if cur >= TOWER_UPGRADE_MAX_LEVEL:
+		return "MAX"
+	if cur >= max_lv:
+		return "PATH CLOSED"
+	return ""
+
+
+static func get_tower_buy_cost(tower_type: String) -> int:
+	if not TOWERS.has(tower_type):
+		return 0
+	var cfg: Dictionary = TOWERS[tower_type]
+	if bool(cfg.get("is_combo", false)):
+		var rec: Array = cfg.get("recipe", [])
+		if rec.size() == 2 and TOWERS.has(str(rec[0])) and TOWERS.has(str(rec[1])):
+			return int(TOWERS[str(rec[0])]["cost"]) + int(TOWERS[str(rec[1])]["cost"]) + get_merge_surcharge(str(rec[0]), str(rec[1]))
+	return int(cfg.get("cost", 0))
+
+
 static func convert_upgrade_dollars_to_track(
 	combo_type: String,
 	stat_key: String,
-	dollar_budget: int
+	dollar_budget: int,
+	max_level_cap: int = TOWER_UPGRADE_MAX_LEVEL
 ) -> Dictionary:
+	var cap: int = clampi(max_level_cap, 0, TOWER_UPGRADE_MAX_LEVEL)
 	var remaining: int = maxi(0, dollar_budget)
 	var unlocked: int = 0
-	while unlocked < TOWER_UPGRADE_MAX_LEVEL:
+	while unlocked < cap:
 		var step_cost: int = get_tower_upgrade_cost(stat_key, unlocked, combo_type)
 		if step_cost <= 0 or remaining < step_cost:
 			break
 		remaining -= step_cost
 		unlocked += 1
-	if unlocked >= TOWER_UPGRADE_MAX_LEVEL:
+	if unlocked >= cap:
 		remaining = 0
 	return {"level": unlocked, "credit": remaining}
 
@@ -2534,14 +2583,28 @@ static func compute_merged_upgrade_tracks(
 ) -> Dictionary:
 	var out_levels: Dictionary = {"damage": 0, "range": 0, "fire_rate": 0}
 	var out_credits: Dictionary = {"damage": 0, "range": 0, "fire_rate": 0}
+	var budgets: Dictionary = {}
 	var total_dollars: int = 0
-	for k in ["damage", "range", "fire_rate"]:
+	for k in UPGRADE_TRACK_KEYS:
 		var budget: int = get_stat_upgrade_investment_value(type_a, k, int(levels_a.get(k, 0)), int(credit_a.get(k, 0)))
 		budget += get_stat_upgrade_investment_value(type_b, k, int(levels_b.get(k, 0)), int(credit_b.get(k, 0)))
+		budgets[k] = budget
 		total_dollars += budget
-		var conv: Dictionary = convert_upgrade_dollars_to_track(combo_type, k, budget)
-		out_levels[k] = int(conv["level"])
-		out_credits[k] = int(conv["credit"])
+	# Rank tracks by invested dollars descending so BTD6 5-2-0 crosspathing keeps the 2 highest paths
+	# and rolls any 3rd-track investment into the primary track without losing player dollars.
+	var ranked: Array[String] = ["damage", "fire_rate", "range"]
+	ranked.sort_custom(func(x: String, y: String) -> bool: return int(budgets[x]) > int(budgets[y]))
+	var primary_k: String = ranked[0]
+	var secondary_k: String = ranked[1]
+	var dropped_k: String = ranked[2]
+	var primary_budget: int = int(budgets[primary_k]) + int(budgets[dropped_k])
+	var conv_p: Dictionary = convert_upgrade_dollars_to_track(combo_type, primary_k, primary_budget, TOWER_UPGRADE_MAX_LEVEL)
+	out_levels[primary_k] = int(conv_p["level"])
+	out_credits[primary_k] = int(conv_p["credit"])
+	var sec_cap: int = CROSSPATH_SECONDARY_MAX_LEVEL if int(out_levels[primary_k]) >= CROSSPATH_PRIMARY_LOCK_THRESHOLD else TOWER_UPGRADE_MAX_LEVEL
+	var conv_s: Dictionary = convert_upgrade_dollars_to_track(combo_type, secondary_k, int(budgets[secondary_k]), sec_cap)
+	out_levels[secondary_k] = int(conv_s["level"])
+	out_credits[secondary_k] = int(conv_s["credit"])
 	return {
 		"levels": out_levels,
 		"credits": out_credits,

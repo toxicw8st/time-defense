@@ -719,7 +719,7 @@ func get_staged_placement_cost() -> int:
 		return 0
 	if staged_merge_target != null and is_instance_valid(staged_merge_target) and staged_merge_cost > 0:
 		return staged_merge_cost
-	return int(Balance.TOWERS.get(staged_tower_type, {}).get("cost", 0))
+	return Balance.get_tower_buy_cost(staged_tower_type)
 
 
 func stage_drag_placement(tower_type: String, global_screen_pos: Vector2) -> bool:
@@ -1574,7 +1574,7 @@ func build_tower_on_pad(pad_idx: int, tower_type: String) -> TowerUnit:
 		return null
 	if pad_occupancy[pad_idx] != null:
 		return null
-	var cost: int = int(Balance.TOWERS[tower_type]["cost"])
+	var cost: int = Balance.get_tower_buy_cost(tower_type)
 	if not GameState.spend_money(cost, true):
 		return null
 
@@ -1605,7 +1605,7 @@ func build_tower_in_zone(drop_pos: Vector2, tower_type: String, zone_idx: int = 
 	if p_idx >= 0 and pad_occupancy[p_idx] == null:
 		return build_tower_on_pad(p_idx, tower_type)
 
-	var cost: int = int(Balance.TOWERS[tower_type]["cost"])
+	var cost: int = Balance.get_tower_buy_cost(tower_type)
 	if not GameState.spend_money(cost, true):
 		return null
 
