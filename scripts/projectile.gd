@@ -23,6 +23,7 @@ var splash_radius: float = 70.0
 var splash_edge_ratio: float = 0.5
 var map_ref: GameMap = null
 var _exploded: bool = false
+static var _mortar_sfx_last_ms: int = -999999
 var _explosion_flash_timer: float = 0.0
 
 # Mortar combo extras
@@ -451,7 +452,10 @@ func _detonate() -> void:
 	_explosion_flash_timer = 0.36
 	position = target_pos
 	if SfxManager != null:
-		SfxManager.play("mortar", 0.08, 0.0)
+		var now_ms: int = Time.get_ticks_msec()
+		if now_ms - _mortar_sfx_last_ms >= 95:
+			_mortar_sfx_last_ms = now_ms
+			SfxManager.play("mortar", 0.08, 0.0)
 	var src_t: Node = _get_source_tower()
 	if map_ref != null:
 		var active: Array[EnemyUnit] = map_ref.get_active_enemies()

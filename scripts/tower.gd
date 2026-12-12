@@ -83,6 +83,17 @@ var _last_drawn_apex: int = -1
 var _last_drawn_type: String = ""
 var _last_drawn_sel: bool = false
 var _last_drawn_hl: bool = false
+static var _combat_sfx_last_ms: Dictionary = {}
+
+func _play_combat_sfx(sfx_name: String, min_gap_ms: int, pitch_var: float = 0.08, vol_db: float = 0.0) -> void:
+	if SfxManager == null:
+		return
+	var now_ms: int = Time.get_ticks_msec()
+	var last_ms: int = int(_combat_sfx_last_ms.get(sfx_name, -999999))
+	if now_ms - last_ms < min_gap_ms:
+		return
+	_combat_sfx_last_ms[sfx_name] = now_ms
+	SfxManager.play(sfx_name, pitch_var, vol_db)
 
 # v3.2 Zero-cost event-driven Command Relay aura cache (recomputed ONLY on tower state change!)
 var aura_dmg_bonus: float = 0.0
@@ -1253,8 +1264,7 @@ func _fire_radial_time_wave() -> void:
 		_fire_anim_duration = clampf(shot_period * 0.50, 0.14, max_dur)
 		_fire_anim_timer = _fire_anim_duration
 	queue_redraw()
-	if SfxManager != null:
-		SfxManager.play("bubble")
+	_play_combat_sfx("bubble", 130)
 	if map_ref == null:
 		return
 	var cfg: Dictionary = Balance.TOWERS[tower_type]
@@ -1441,8 +1451,7 @@ func _fire_at(target: EnemyUnit) -> void:
 	var splash_r: float = float(cfg.get("splash_radius", 0.0)) * get_apex_mod_float("splash_mult", 1.0) * ab_splash_m * (1.0 + aura_splash_bonus)
 	if splash_r > 0.0:
 		# Mortar & mortar-hybrid shell delivery
-		if SfxManager != null:
-			SfxManager.play("blaster", 0.12, -1.5)
+		_play_combat_sfx("blaster", 90, 0.12, -1.5)
 		if map_ref != null:
 			var shell: ProjectileEffect = map_ref.spawn_projectile()
 			shell.setup_mortar_shell(
@@ -1491,15 +1500,14 @@ func _fire_at(target: EnemyUnit) -> void:
 		return
 
 	# Direct beam / rail / tracer / bubble-projector fire
-	if SfxManager != null:
-		if creates_bubble:
-			SfxManager.play("bubble")
-		elif tower_type.contains("railgun") or tower_type.contains("annihilator"):
-			SfxManager.play("railgun")
-		elif tower_type.contains("laser"):
-			SfxManager.play("laser")
-		else:
-			SfxManager.play("blaster")
+	if creates_bubble:
+		_play_combat_sfx("bubble", 130)
+	elif tower_type.contains("railgun") or tower_type.contains("annihilator"):
+		_play_combat_sfx("railgun", 110)
+	elif tower_type.contains("laser"):
+		_play_combat_sfx("laser", 95)
+	else:
+		_play_combat_sfx("blaster", 85)
 
 	var pierce_cnt: int = maxi(1, int(cfg.get("pierce_count", 1)) + get_apex_mod_int("bonus_pierce", 0) + int(ab.get("bonus_pierce", 0)))
 	var hit_targets: Array[EnemyUnit] = [target]

@@ -6,6 +6,7 @@ extends Node
 ## b$ = bounty (player $ earned for killing an enemy unit)
 ## $  = player money (starting $, tower $, refinery $, base-attack $)
 
+signal before_mission_reset
 signal mission_reset
 signal mission_ended(outcome: String, reason: String)
 signal lives_changed(new_lives: int)
@@ -468,6 +469,8 @@ func _sync_mission_research_mirror() -> void:
 
 
 func reset_mission() -> void:
+	if mission != null:
+		before_mission_reset.emit()
 	mission = MissionState.new()
 	if is_sandbox_mode:
 		mission.economy["money"] = 999999

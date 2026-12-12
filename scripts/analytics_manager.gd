@@ -292,6 +292,8 @@ func _init_player_id() -> void:
 
 
 func _connect_signals() -> void:
+	if not GameState.before_mission_reset.is_connected(_on_before_mission_reset):
+		GameState.before_mission_reset.connect(_on_before_mission_reset)
 	if not GameState.mission_reset.is_connected(_on_mission_reset):
 		GameState.mission_reset.connect(_on_mission_reset)
 	if not GameState.wave_started.is_connected(_on_wave_started):
@@ -431,6 +433,7 @@ func _start_new_run() -> void:
 		"powers_used": {"rewind": 0, "pause": 0, "haste": 0},
 		"kills_by_enemy": {},
 		"leaks_by_enemy": {},
+		"lives_lost_by_enemy": {},
 		"tower_stats": {},
 		"perf_summary": {},
 		"wave_log": [],
@@ -654,7 +657,7 @@ func _close_active_wave(completed: bool) -> void:
 
 # --- Signal Handlers ---
 
-func _on_mission_reset() -> void:
+func _finalize_abandoned_run_if_active() -> void:
 	if not current_run.is_empty() and str(current_run.get("outcome", "")) == "in_progress" and _is_run_meaningful(current_run):
 		_close_active_wave(false)
 		current_run["outcome"] = "abandoned"
@@ -664,6 +667,14 @@ func _on_mission_reset() -> void:
 		save_analytics()
 		if not snap.is_empty():
 			sync_run_to_supabase(snap)
+
+
+func _on_before_mission_reset() -> void:
+	_finalize_abandoned_run_if_active()
+
+
+func _on_mission_reset() -> void:
+	_finalize_abandoned_run_if_active()
 	_start_new_run()
 
 
@@ -694,6 +705,7 @@ func _on_wave_started(wave_num: int) -> void:
 		"_kill_prog_sum": 0.0,
 		"_kill_prog_cnt": 0,
 		"leaks_by_enemy": {},
+		"lives_lost_by_enemy": {},
 		"kills_by_enemy": {},
 		"powers_used": {"rewind": 0, "pause": 0, "haste": 0},
 		"surges": 0,
@@ -738,10 +750,16 @@ func _on_enemy_leaked(enemy_type: String, lives_lost: int, _world_pos: Vector2) 
 		return
 	current_run["lives_lost_total"] = int(current_run.get("lives_lost_total", 0)) + lives_lost
 	var ldict: Dictionary = current_run["leaks_by_enemy"]
-	ldict[enemy_type] = int(ldict.get(enemy_type, 0)) + lives_lost
+	ldict[enemy_type] = int(ldict.get(enemy_type, 0)) + 1
+	var lldict: Dictionary = current_run.get("lives_lost_by_enemy", {})
+	lldict[enemy_type] = int(lldict.get(enemy_type, 0)) + lives_lost
+	current_run["lives_lost_by_enemy"] = lldict
 	if _active_wave_open:
 		var wl: Dictionary = _active_wave_rec["leaks_by_enemy"]
-		wl[enemy_type] = int(wl.get(enemy_type, 0)) + lives_lost
+		wl[enemy_type] = int(wl.get(enemy_type, 0)) + 1
+		var wll: Dictionary = _active_wave_rec.get("lives_lost_by_enemy", {})
+		wll[enemy_type] = int(wll.get(enemy_type, 0)) + lives_lost
+		_active_wave_rec["lives_lost_by_enemy"] = wll
 	record_enemy_progress(enemy_type, 100.0, true)
 	_log_event("leak", {
 		"enemy": enemy_type,

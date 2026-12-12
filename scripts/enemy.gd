@@ -12,6 +12,19 @@ signal leaked(enemy: EnemyUnit)
 signal died(enemy: EnemyUnit)
 
 var enemy_id: int = 0
+static var _kill_sfx_last_ms: Dictionary = {}
+
+func _play_kill_sfx(is_boss: bool) -> void:
+	if SfxManager == null:
+		return
+	var sfx_name: String = "boss_kill" if is_boss else "kill"
+	var gap_ms: int = 140 if is_boss else 95
+	var now_ms: int = Time.get_ticks_msec()
+	var last_ms: int = int(_kill_sfx_last_ms.get(sfx_name, -999999))
+	if now_ms - last_ms < gap_ms:
+		return
+	_kill_sfx_last_ms[sfx_name] = now_ms
+	SfxManager.play(sfx_name)
 var enemy_type: String = "crawler"
 var spawn_wave: int = 1
 var spawn_cost_s: int = 1 # s$
@@ -781,8 +794,7 @@ func apply_time_decay_tick(raw_flat_dmg: float) -> float:
 			var dsrc = _decay_source_ref.get_ref()
 			if dsrc != null and is_instance_valid(dsrc) and dsrc.has_method("get_aura_bounty_bonus"):
 				last_killer_bounty_bonus = maxf(last_killer_bounty_bonus, float(dsrc.get_aura_bounty_bonus()))
-		if SfxManager != null:
-			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth") else "kill")
+		_play_kill_sfx(enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "megala_moth")
 		if enemy_type == "megala_moth":
 			destroy_all_boss_wings(true)
 		elif enemy_type == "megala_moth_wing":
@@ -1048,8 +1060,7 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		killed = true
 		if source_tower != null and is_instance_valid(source_tower) and source_tower.has_method("get_aura_bounty_bonus"):
 			last_killer_bounty_bonus = maxf(last_killer_bounty_bonus, float(source_tower.get_aura_bounty_bonus()))
-		if SfxManager != null:
-			SfxManager.play("boss_kill" if (enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier" or enemy_type == "megala_moth" or enemy_type == "megala_moth_wing" or enemy_type == "scrap_barge_queen") else "kill")
+		_play_kill_sfx(enemy_type == "juggernaut" or enemy_type == "colossus" or enemy_type == "carrier" or enemy_type == "megala_moth" or enemy_type == "megala_moth_wing" or enemy_type == "scrap_barge_queen")
 		if enemy_type == "megala_moth":
 			destroy_all_boss_wings(true)
 		elif enemy_type == "megala_moth_wing":

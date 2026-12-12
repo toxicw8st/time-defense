@@ -3034,7 +3034,10 @@ func _build_wave_intel_ui() -> void:
 	wave_intel_tip_label = Label.new()
 	wave_intel_tip_label.name = "WaveIntelTipLabel"
 	wave_intel_tip_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wave_intel_tip_label.custom_minimum_size = Vector2(150.0, 0.0)
 	wave_intel_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wave_intel_tip_label.max_lines_visible = 3
+	wave_intel_tip_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	wave_intel_tip_label.add_theme_font_size_override("font_size", 11)
 	wave_intel_tip_label.add_theme_color_override("font_color", Color(0.92, 0.97, 1.0))
 	wave_intel_tip_label.text = ""
@@ -3064,7 +3067,10 @@ func _build_wave_intel_ui() -> void:
 	wave_intel_mut_label = Label.new()
 	wave_intel_mut_label.name = "WaveIntelMutLabel"
 	wave_intel_mut_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wave_intel_mut_label.custom_minimum_size = Vector2(150.0, 0.0)
 	wave_intel_mut_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wave_intel_mut_label.max_lines_visible = 2
+	wave_intel_mut_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	wave_intel_mut_label.add_theme_font_size_override("font_size", 10)
 	wave_intel_mut_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.34))
 	wave_intel_mut_label.visible = false
@@ -3388,6 +3394,9 @@ func _refresh_wave_intel_card() -> void:
 		wave_intel_roster_box.add_child(chip)
 
 	wave_intel_tip_label.text = _build_wave_intel_tactical_tip(target_w, counts)
+	var rp_w_now: float = right_panel.custom_minimum_size.x if (right_panel != null and right_panel.custom_minimum_size.x > 100.0) else (420.0 if is_wide else 320.0)
+	var tip_floor_w: float = clampf(rp_w_now - 170.0, 120.0, 200.0)
+	wave_intel_tip_label.custom_minimum_size = Vector2(tip_floor_w, 0.0)
 	wave_intel_tip_label.add_theme_font_size_override("font_size", 16 if is_port else (11 if is_wide else 10))
 	wave_intel_tip_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.98) if is_cloak_wave else Color(0.92, 0.97, 1.0))
 
@@ -7407,8 +7416,8 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		bg.size = vp_size
 
 	var use_touch_landscape: bool = (force_touch_ui or _seen_touch_input or DisplayServer.is_touchscreen_available())
-	# 1) Non-touch Desktop 16:9 (1280x720) — Floating Top/Bottom pills OVER full-height 960x720 map + full-height 320x720 RightPanel!
-	if vp_size.x <= 1285.0 and vp_size.y <= 725.0 and not use_touch_landscape:
+	# 1) Non-touch Desktop Landscape (1280x720, 1280x741, etc.) — Floating Top/Bottom pills OVER full-height map + fixed 320px RightPanel!
+	if vp_size.x >= vp_size.y and vp_size.x <= 1440.0 and not use_touch_landscape:
 		_apply_responsive_ergonomics("desktop")
 		_apply_bar_safe_margins(top_bar, 0.0)
 		_apply_bar_safe_margins(bottom_bar, 2.0)
@@ -7416,11 +7425,11 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		var d_top_h: float = 40.0
 		var d_bot_h: float = 54.0
 		var d_rp_w: float = 320.0
-		var d_avail_w: float = 1280.0 - d_rp_w # 960px full map width
-		var d_avail_h: float = 720.0 # Full vertical height under floating HUD pills!
+		var d_avail_w: float = maxf(640.0, vp_size.x - d_rp_w)
+		var d_avail_h: float = maxf(480.0, vp_size.y)
 		top_bar.position = Vector2(0.0, 2.0)
 		top_bar.size = Vector2(d_avail_w, d_top_h)
-		bottom_bar.position = Vector2(0.0, 720.0 - d_bot_h - 4.0)
+		bottom_bar.position = Vector2(0.0, d_avail_h - d_bot_h - 4.0)
 		bottom_bar.size = Vector2(d_avail_w, d_bot_h)
 		right_panel.custom_minimum_size = Vector2(d_rp_w, d_avail_h)
 		right_panel.position = Vector2(d_avail_w, 0.0)
@@ -7493,6 +7502,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		right_panel.custom_minimum_size = Vector2(rp_w, full_h)
 		right_panel.position = Vector2(vp_size.x - rp_w - safe_r, safe_t)
 		right_panel.size = Vector2(rp_w, full_h)
+		right_panel.set_deferred("size", Vector2(rp_w, full_h))
 
 		var avail_w: float = maxf(300.0, right_panel.position.x - safe_l)
 		var avail_h: float = full_h
