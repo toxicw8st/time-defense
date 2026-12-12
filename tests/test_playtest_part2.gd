@@ -74,7 +74,7 @@ func _ready() -> void:
 	assert(hud._citadel_selected and hud.citadel_panel_box != null and hud.citadel_panel_box.visible, "Citadel click must open inline panel")
 	assert(hud.citadel_panel_ascend_btn.text.contains("Defense Turret"), "Base Citadel upgrade must be Add Defense Turret")
 	assert(hud.citadel_panel_module_btns.size() == 5, "Citadel panel must list 5 paid Option C weapon modules")
-	assert(not hud.tower_panel_box.visible and not hud.build_menu_box.visible)
+	assert(not hud.tower_panel_box.visible and hud.build_menu_box.visible and hud.btd6_drawer.visible)
 	map.clear_selection()
 	assert(not hud._citadel_selected and not hud.citadel_panel_box.visible)
 

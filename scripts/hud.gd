@@ -2,6 +2,8 @@ extends CanvasLayer
 
 const GuidePortraitScript = preload("res://scripts/guide_portrait.gd")
 const TowerAbilitiesData = preload("res://data/tower_abilities.gd")
+const Btd6UpgradeDrawerScript = preload("res://scripts/btd6_upgrade_drawer.gd")
+const Btd6UpgradeCodexScript = preload("res://scripts/btd6_upgrade_codex.gd")
 
 signal restart_requested
 signal start_wave_requested
@@ -128,6 +130,14 @@ var _drag_start_screen_pos: Vector2 = Vector2.ZERO
 var _is_dragging_tower: bool = false
 var _suppress_build_press_until_ms: int = 0
 var _swallow_emulated_mouse_until_ms: int = 0
+var btd6_drawer: PanelContainer = null
+var btd6_codex: PanelContainer = null
+var btd6_upgrades_btn: Button = null
+var shop_filter_mode: String = "all" # "all" | "base" | "fusion"
+var shop_filter_btns: Dictionary = {}
+var fusion_divider_lbl: Label = null
+var fusion_buttons_grid: GridContainer = null
+var fusion_shop_buttons: Dictionary = {}
 
 var start_menu_overlay: PanelContainer = null
 var start_level_buttons: Array[Button] = []
@@ -555,6 +565,10 @@ func handle_back_request() -> bool:
 		map_ref.cancel_drag_placement()
 		_drag_candidate_type = ""
 		_is_dragging_tower = false
+		return true
+	if btd6_codex != null and btd6_codex.visible:
+		btd6_codex.visible = false
+		_hud_dirty = true
 		return true
 	if type_guide_popover != null and type_guide_popover.visible:
 		type_guide_popover.visible = false
@@ -2958,22 +2972,15 @@ func _build_wave_intel_ui() -> void:
 		# The briefing is always docked in the RightPanel now, so the TopBar toggle stays hidden.
 		wave_intel_button.visible = false
 
-	# Dock visual NextWaveIntelCard directly inside Top-Right RightPanel (replaces redundant plain-text preview
-	# and never blocks the battlefield or overflows downward!)
+	# Float visual NextWaveIntelCard cleanly along the bottom-center of the battlefield
+	# (always visible beside Time Powers without crowding the BTD6 far-right Tower Rail!)
 	wave_intel_card = PanelContainer.new()
 	wave_intel_card.name = "NextWaveIntelCard"
 	wave_intel_card.visible = false
-	wave_intel_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wave_intel_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	wave_intel_card.clip_contents = true
 	wave_intel_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	wave_intel_card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.09, 0.16, 0.96), Color(0.35, 0.82, 1.0), 8, 8.0, 5.0))
-	var right_vbox := get_node_or_null("RightPanel/Margin/VBox") as VBoxContainer
-	if right_vbox != null:
-		right_vbox.add_child(wave_intel_card)
-		right_vbox.move_child(wave_intel_card, 0)
-	else:
-		add_child(wave_intel_card)
+	wave_intel_card.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.05, 0.09, 0.16, 0.94), Color(0.35, 0.82, 1.0), 8, 8.0, 5.0))
+	add_child(wave_intel_card)
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3310,7 +3317,7 @@ func _refresh_wave_intel_card() -> void:
 	wave_intel_bounty_label.add_theme_font_size_override("font_size", 17 if is_port else (11 if is_wide else 10))
 
 	if wave_intel_vex_rect != null:
-		var vex_sz: float = 56.0 if is_port else (42.0 if is_wide else 36.0)
+		var vex_sz: float = 52.0 if is_port else (32.0 if is_wide else 28.0)
 		wave_intel_vex_rect.custom_minimum_size = Vector2(vex_sz, vex_sz)
 	if wave_intel_bubble != null:
 		wave_intel_bubble.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.10, 0.17, 0.27, 0.98), border_col.lightened(0.15), 9, 7.0, 3.0))
@@ -3415,7 +3422,7 @@ func _refresh_wave_intel_card() -> void:
 		wave_intel_mut_label.add_theme_font_size_override("font_size", 15 if is_port else 10)
 	if wave_intel_body_scroll != null:
 		wave_intel_body_scroll.scroll_vertical = 0
-		var est_body_h: float = 82.0 if is_port else (48.0 if is_wide else 42.0)
+		var est_body_h: float = 78.0 if is_port else (30.0 if is_wide else 28.0)
 		wave_intel_body_scroll.custom_minimum_size = Vector2(0.0, est_body_h)
 
 
@@ -4251,7 +4258,7 @@ func _on_citadel_ascend_pressed() -> void:
 
 
 func _is_any_blocking_overlay_visible() -> bool:
-	for ov in [start_menu_overlay, pause_overlay, between_levels_overlay, end_overlay, recipes_overlay, analytics_overlay, citadel_overlay, guide_panel]:
+	for ov in [start_menu_overlay, pause_overlay, between_levels_overlay, end_overlay, recipes_overlay, analytics_overlay, citadel_overlay, guide_panel, btd6_codex]:
 		if ov != null and ov.visible:
 			return true
 	return false
@@ -4265,7 +4272,7 @@ func _is_point_in_battlefield_open(screen_pos: Vector2) -> bool:
 	# Transparent floating TopBar/BottomBar let empty center clicks pass straight through;
 	# only block points directly over opaque panels, pills, or floating action buttons.
 	for hud_ctrl in [
-		right_panel, zoom_bar, wave_intel_card, sandbox_panel, debug_panel, enemy_inspector_panel,
+		right_panel, btd6_drawer, zoom_bar, wave_intel_card, sandbox_panel, debug_panel, enemy_inspector_panel,
 		top_left_pill, top_right_pill, top_controls_pill, placement_confirm_bar,
 		rewind_button, pause_button, haste_button, start_wave_button,
 	]:
@@ -4387,31 +4394,118 @@ func _setup_responsive_grids() -> void:
 						AnalyticsManager.record_ui_scroll()
 			)
 
-	# 1) Build shop 2-col weapons grid (7 base towers + Build Refinery in slot #8!)
+	# 1) BTD6-style Far-Right Tower Portrait Rail: Green UPGRADES button + All/Base/Fuse filter + 2-col Portrait Grid (7 Base + Refinery + 28 Fusions!)
+	var right_top_vb := get_node_or_null("RightPanel/Margin/VBox") as VBoxContainer
+	if right_top_vb != null and btd6_upgrades_btn == null:
+		btd6_upgrades_btn = Button.new()
+		btd6_upgrades_btn.name = "Btd6UpgradesButton"
+		btd6_upgrades_btn.text = "UPGRADES"
+		btd6_upgrades_btn.tooltip_text = "Open Full BTD6 3x5 Upgrade Trees for all 35 towers"
+		btd6_upgrades_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btd6_upgrades_btn.custom_minimum_size = Vector2(0.0, 32.0)
+		btd6_upgrades_btn.add_theme_font_size_override("font_size", 13)
+		btd6_upgrades_btn.add_theme_stylebox_override("normal", UIIcons.make_button_style(Color(0.16, 0.56, 0.22, 0.96), Color(0.46, 0.98, 0.52), 2))
+		btd6_upgrades_btn.add_theme_stylebox_override("hover", UIIcons.make_button_style(Color(0.22, 0.68, 0.28, 0.98), Color(0.65, 1.0, 0.70), 2))
+		btd6_upgrades_btn.add_theme_stylebox_override("pressed", UIIcons.make_button_style(Color(0.12, 0.44, 0.18, 0.98), Color(0.46, 0.98, 0.52), 2))
+		btd6_upgrades_btn.pressed.connect(func() -> void: open_btd6_upgrade_codex(""))
+		right_top_vb.add_child(btd6_upgrades_btn)
+		right_top_vb.move_child(btd6_upgrades_btn, 0)
+
+		var filt_row := HBoxContainer.new()
+		filt_row.name = "Btd6ShopFilterRow"
+		filt_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		filt_row.add_theme_constant_override("separation", 3)
+		right_top_vb.add_child(filt_row)
+		right_top_vb.move_child(filt_row, 2 if rp_cash_panel != null else 1)
+		for fspec in [["all", "All"], ["base", "Base"], ["fusion", "Fusions"]]:
+			var fb := Button.new()
+			fb.text = fspec[1]
+			fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			fb.custom_minimum_size = Vector2(0.0, 22.0)
+			fb.add_theme_font_size_override("font_size", 10)
+			var fk: String = fspec[0]
+			fb.pressed.connect(func() -> void: _set_shop_filter_mode(fk))
+			filt_row.add_child(fb)
+			shop_filter_btns[fk] = fb
+
 	if build_menu_box != null and build_buttons_grid == null:
 		build_buttons_grid = GridContainer.new()
 		build_buttons_grid.name = "BuildButtonsGrid"
 		build_buttons_grid.columns = 2
 		build_buttons_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		build_buttons_grid.add_theme_constant_override("h_separation", 6)
-		build_buttons_grid.add_theme_constant_override("v_separation", 4)
+		build_buttons_grid.add_theme_constant_override("h_separation", 5)
+		build_buttons_grid.add_theme_constant_override("v_separation", 5)
 		build_menu_box.add_child(build_buttons_grid)
 		var shop_btns: Array[Button] = [
 			build_blaster_button, build_mortar_button, build_laser_button,
 			build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button,
 		]
-		for b in shop_btns:
+		var shop_keys: Array[String] = ["blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay"]
+		for idx_b in range(shop_btns.size()):
+			var b: Button = shop_btns[idx_b]
 			if b != null and b.get_parent() != null:
 				b.reparent(build_buttons_grid)
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		# Slot #8 in the 2x4 shop grid: Build Refinery right alongside the weapons!
+				b.icon = SpriteLibrary.get_tower_portrait(shop_keys[idx_b], 40)
+				b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+				b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				b.custom_minimum_size = Vector2(0.0, 76.0)
+		# Slot #8 in the 2x4 Base grid: Build Refinery right alongside the base towers!
 		if refinery_button != null and refinery_button.get_parent() != null:
 			refinery_button.reparent(build_buttons_grid)
 			refinery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			refinery_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			refinery_button.icon = SpriteLibrary.get_tower_portrait("refinery", 40)
+			refinery_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			refinery_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			refinery_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			refinery_button.clip_text = false
 			refinery_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		# Compact clickable Damage Type icon legend neatly below the weapons grid
+			refinery_button.custom_minimum_size = Vector2(0.0, 76.0)
+
+		# Mount Refinery Tech button right below Base grid (visible only once >=1 Refinery is owned!)
+		if refinery_tech_button != null and refinery_tech_button.get_parent() != null:
+			refinery_tech_button.reparent(build_menu_box)
+			refinery_tech_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+		# Direct-Buy Fusion Section: All 28 Fusions with outright combined cost!
+		fusion_divider_lbl = Label.new()
+		fusion_divider_lbl.name = "FusionShopDividerLabel"
+		fusion_divider_lbl.text = "— FUSIONS (DIRECT BUY) —"
+		fusion_divider_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fusion_divider_lbl.add_theme_font_size_override("font_size", 10)
+		fusion_divider_lbl.add_theme_color_override("font_color", Color(0.84, 0.68, 1.0))
+		build_menu_box.add_child(fusion_divider_lbl)
+
+		fusion_buttons_grid = GridContainer.new()
+		fusion_buttons_grid.name = "FusionButtonsGrid"
+		fusion_buttons_grid.columns = 2
+		fusion_buttons_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fusion_buttons_grid.add_theme_constant_override("h_separation", 5)
+		fusion_buttons_grid.add_theme_constant_override("v_separation", 5)
+		build_menu_box.add_child(fusion_buttons_grid)
+		for tk_f in Balance.TOWERS.keys():
+			if not Balance.is_combo_tower(tk_f):
+				continue
+			var fbtn := Button.new()
+			fbtn.name = "BuildFusion_%s" % tk_f.replace("+", "_")
+			fbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			fbtn.custom_minimum_size = Vector2(0.0, 76.0)
+			fbtn.icon = SpriteLibrary.get_tower_portrait(tk_f, 40)
+			fbtn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fbtn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			fbtn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fbtn.add_theme_font_size_override("font_size", 10)
+			UIIcons.apply_right_button_theme(fbtn, Color(0.68, 0.48, 0.98), false)
+			var cap_fk: String = tk_f
+			fbtn.pressed.connect(func() -> void: _build_tower(cap_fk))
+			_connect_tower_drag(fbtn, cap_fk)
+			fusion_buttons_grid.add_child(fbtn)
+			fusion_shop_buttons[cap_fk] = fbtn
+
+		# Compact clickable Damage Type icon legend neatly below the shop
 		build_type_legend_box = HBoxContainer.new()
 		build_type_legend_box.name = "BuildDamageTypeLegend"
 		build_type_legend_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4425,12 +4519,9 @@ func _setup_responsive_grids() -> void:
 		leg_lbl.add_theme_color_override("font_color", Color(0.68, 0.80, 0.94))
 		build_type_legend_box.add_child(leg_lbl)
 		for dk in ["dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support"]:
-			build_type_legend_box.add_child(_create_type_icon_button(dk, 20, false))
+			build_type_legend_box.add_child(_create_type_icon_button(dk, 18, false))
 		build_menu_box.add_child(build_type_legend_box)
-		# Mount Refinery Tech button right inside BuildMenuBox (visible only once >=1 Refinery is owned!)
-		if refinery_tech_button != null and refinery_tech_button.get_parent() != null:
-			refinery_tech_button.reparent(build_menu_box)
-			refinery_tech_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_set_shop_filter_mode("all")
 
 	# 2) Selected tower header row (name + clickable Damage Type icon + Eye Cloak icon) & actions grid
 	if tower_panel_box != null and tower_header_row == null and tower_header_label != null:
@@ -4495,6 +4586,32 @@ func _setup_responsive_grids() -> void:
 		combine_partner_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		combine_partner_box.add_theme_constant_override("separation", 5)
 		tower_panel_box.add_child(combine_partner_box)
+
+	# 2c) Mount BTD6 Slide-Out Upgrade Drawer & Full-Screen 3x5 Upgrade Tree Codex!
+	if btd6_drawer == null:
+		btd6_drawer = Btd6UpgradeDrawerScript.new()
+		add_child(btd6_drawer)
+		btd6_drawer.build_drawer_ui(
+			upg_dmg_button, upg_spd_button, upg_rng_button, target_mode_button,
+			combine_button, sell_button, tower_dmg_type_btn, tower_cloak_eye_btn,
+			combine_partner_box, citadel_panel_box
+		)
+		btd6_drawer.close_requested.connect(func() -> void:
+			if map_ref != null:
+				map_ref.clear_selection()
+		)
+		btd6_drawer.info_codex_requested.connect(func(ttype: String) -> void:
+			open_btd6_upgrade_codex(ttype)
+		)
+		btd6_drawer.target_step_requested.connect(_step_selected_target_mode)
+		if tower_panel_box != null:
+			tower_panel_box.visible = false
+
+	if btd6_codex == null:
+		btd6_codex = Btd6UpgradeCodexScript.new()
+		add_child(btd6_codex)
+		btd6_codex.build_codex_ui()
+		btd6_codex.closed.connect(func() -> void: _hud_dirty = true)
 
 	# 3) Floating Bottom HUD over map: Time Ability buttons bottom-left + click-through spacer + Start Wave bottom-right
 	var bot_vbox := get_node_or_null("BottomBar/VBox") as VBoxContainer
@@ -4716,14 +4833,14 @@ func _setup_right_panel_buttons() -> void:
 	for k in icon_keys:
 		_icons[k] = UIIcons.create_icon(k)
 
-	_init_styled_button(build_blaster_button, _icons["blaster"], Color(0.28, 0.62, 0.95))
-	_init_styled_button(build_mortar_button, _icons["mortar"], Color(0.32, 0.78, 0.54))
-	_init_styled_button(build_laser_button, _icons["laser"], Color(0.85, 0.35, 0.82))
-	_init_styled_button(build_slow_button, _icons["slow"], Color(0.25, 0.82, 0.92))
-	_init_styled_button(build_railgun_button, _icons["railgun"], Color(0.68, 0.42, 0.95))
-	_init_styled_button(build_annihilator_button, _icons["annihilator"], Color(1.0, 0.72, 0.25))
-	_init_styled_button(build_relay_button, _icons["relay"], Color(0.30, 0.96, 0.86))
-	_init_styled_button(refinery_button, _icons["refinery"], Color(0.38, 0.88, 0.62))
+	_init_styled_button(build_blaster_button, SpriteLibrary.get_tower_portrait("blaster", 40), Color(0.28, 0.62, 0.95))
+	_init_styled_button(build_mortar_button, SpriteLibrary.get_tower_portrait("mortar", 40), Color(0.32, 0.78, 0.54))
+	_init_styled_button(build_laser_button, SpriteLibrary.get_tower_portrait("laser", 40), Color(0.85, 0.35, 0.82))
+	_init_styled_button(build_slow_button, SpriteLibrary.get_tower_portrait("slow", 40), Color(0.25, 0.82, 0.92))
+	_init_styled_button(build_railgun_button, SpriteLibrary.get_tower_portrait("railgun", 40), Color(0.68, 0.42, 0.95))
+	_init_styled_button(build_annihilator_button, SpriteLibrary.get_tower_portrait("annihilator", 40), Color(1.0, 0.72, 0.25))
+	_init_styled_button(build_relay_button, SpriteLibrary.get_tower_portrait("relay", 40), Color(0.30, 0.96, 0.86))
+	_init_styled_button(refinery_button, SpriteLibrary.get_tower_portrait("refinery", 40), Color(0.38, 0.88, 0.62))
 	_init_styled_button(target_mode_button, _icons["target"], Color(0.95, 0.85, 0.40))
 	_init_styled_button(upg_dmg_button, _icons["damage"], Color(0.92, 0.48, 0.35))
 	_init_styled_button(upg_rng_button, _icons["range"], Color(0.35, 0.82, 0.95))
@@ -5117,7 +5234,7 @@ func _connect_tower_drag(btn: Button, tower_type: String) -> void:
 	btn.gui_input.connect(func(ev: InputEvent) -> void:
 		if GameState.mission.is_over:
 			return
-		var cost: int = int(Balance.TOWERS[tower_type]["cost"])
+		var cost: int = Balance.get_tower_buy_cost(tower_type)
 		if not GameState.is_sandbox_mode and GameState.mission.economy["money"] < cost:
 			return
 		if ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
@@ -5887,25 +6004,85 @@ func _refresh_preview_panel() -> void:
 	wave_summary_label.text = ""
 	wave_summary_label.visible = false
 
-	# Eliminate redundant plain-text wave info whenever the docked visual NextWaveIntelCard is mounted in Top-Right
-	var intel_docked: bool = (wave_intel_card != null and wave_intel_card.get_parent() == preview_title_label.get_parent())
-	preview_title_label.visible = not intel_docked
-	preview_body_label.visible = not intel_docked
-	preview_mutations_label.visible = (not intel_docked) and (not muts.is_empty())
+	# Eliminate redundant plain-text wave info whenever the visual NextWaveIntelCard exists (always floating & visible)
+	var intel_active: bool = (wave_intel_card != null)
+	preview_title_label.visible = not intel_active
+	preview_body_label.visible = not intel_active
+	preview_mutations_label.visible = (not intel_active) and (not muts.is_empty())
+
+
+func open_btd6_upgrade_codex(tower_type: String = "") -> void:
+	if btd6_codex != null:
+		btd6_codex.open_for_tower(tower_type)
+		_hud_dirty = true
+
+
+func _set_shop_filter_mode(mode: String) -> void:
+	shop_filter_mode = mode
+	for fk in shop_filter_btns.keys():
+		var fb: Button = shop_filter_btns[fk]
+		UIIcons.apply_right_button_theme(fb, Color(0.36, 0.94, 0.62) if fk == mode else Color(0.45, 0.66, 0.90), fk == mode)
+	if build_buttons_grid != null:
+		build_buttons_grid.visible = (mode == "all" or mode == "base")
+	if fusion_divider_lbl != null:
+		fusion_divider_lbl.visible = (mode == "all" or mode == "fusion")
+	if fusion_buttons_grid != null:
+		fusion_buttons_grid.visible = (mode == "all" or mode == "fusion")
+
+
+func _step_selected_target_mode(dir: int) -> void:
+	if _selected_tower == null or not is_instance_valid(_selected_tower):
+		return
+	if _selected_tower.is_pure_support_tower() or _selected_tower.is_radial_time_wave():
+		return
+	var idx: int = Balance.TARGETING_MODES.find(_selected_tower.target_mode)
+	var next_idx: int = (idx + dir + Balance.TARGETING_MODES.size()) % Balance.TARGETING_MODES.size()
+	_selected_tower.set_target_mode(Balance.TARGETING_MODES[next_idx])
+	if AnalyticsManager != null:
+		AnalyticsManager.record_target_mode_change()
+	_refresh_selection_panel()
+
+
+func _refresh_btd6_shop_rail(money: int) -> void:
+	var pending: String = map_ref.pending_build_type if map_ref != null else ""
+	if build_pad_label != null:
+		if _is_dragging_tower and _drag_candidate_type != "":
+			build_pad_label.text = "DROP %s" % Balance.TOWERS[_drag_candidate_type]["name"].to_upper()
+		elif map_ref != null and map_ref.has_staged_placement():
+			build_pad_label.text = "DRAG TO MOVE"
+		elif pending != "":
+			build_pad_label.text = "TAP TO PLACE"
+		else:
+			build_pad_label.text = "TOWERS & FUSIONS"
+	_style_build_button(build_blaster_button, "blaster", money, pending == "blaster")
+	_style_build_button(build_mortar_button, "mortar", money, pending == "mortar")
+	_style_build_button(build_laser_button, "laser", money, pending == "laser")
+	_style_build_button(build_slow_button, "slow", money, pending == "slow")
+	_style_build_button(build_railgun_button, "railgun", money, pending == "railgun")
+	_style_build_button(build_annihilator_button, "annihilator", money, pending == "annihilator")
+	_style_build_button(build_relay_button, "relay", money, pending == "relay")
+	for fk in fusion_shop_buttons.keys():
+		var fbtn: Button = fusion_shop_buttons[fk]
+		if fbtn != null:
+			_style_build_button(fbtn, fk, money, pending == fk)
 
 
 func _refresh_selection_panel() -> void:
 	var money: int = GameState.mission.economy["money"]
 	var manip_box := get_node_or_null("RightPanel/Margin/VBox/Scroll/ContentVBox/ManipulatorBox") as Control
 	var meta_hint := get_node_or_null("RightPanel/Margin/VBox/Scroll/ContentVBox/MetaHintLabel") as Control
+	if manip_box != null:
+		manip_box.visible = false
+	if meta_hint != null:
+		meta_hint.visible = false
+	# BTD6 Layout: Right Build Rail stays live & visible even when a tower is selected!
+	build_menu_box.visible = true
+	tower_panel_box.visible = false
+	_refresh_btd6_shop_rail(money)
 	if _citadel_selected and citadel_panel_box != null:
-		build_menu_box.visible = false
-		tower_panel_box.visible = false
 		citadel_panel_box.visible = true
-		if manip_box != null:
-			manip_box.visible = false
-		if meta_hint != null:
-			meta_hint.visible = false
+		if btd6_drawer != null:
+			btd6_drawer.show_citadel()
 		if combine_partner_box != null:
 			combine_partner_box.visible = false
 			_last_combine_list_sig = ""
@@ -5914,12 +6091,6 @@ func _refresh_selection_panel() -> void:
 	if citadel_panel_box != null:
 		citadel_panel_box.visible = false
 	if _selected_tower != null and is_instance_valid(_selected_tower):
-		build_menu_box.visible = false
-		tower_panel_box.visible = true
-		if manip_box != null:
-			manip_box.visible = false
-		if meta_hint != null:
-			meta_hint.visible = false
 
 		var cfg: Dictionary = Balance.TOWERS[_selected_tower.tower_type]
 		var loc_tag: String = "Pad P%d" % (_selected_tower.pad_index + 1) if _selected_tower.pad_index >= 0 else "Tower Zone"
@@ -6002,16 +6173,16 @@ func _refresh_selection_panel() -> void:
 
 		var compact_2col: bool = (_current_layout_mode == "landscape_wide")
 		if is_pure_sup:
-			target_mode_button.text = "Passive Aura Hub" if compact_2col else "Mode: Passive Aura Hub (No Gun)"
+			target_mode_button.text = "AURA HUB"
 			target_mode_button.disabled = true
 			_set_button_description(target_mode_button, "Command Relays buff linked allies (highest aura only; never buffs other pure Relays).")
 		elif _selected_tower.is_radial_time_wave():
-			target_mode_button.text = "360° Time Wave" if compact_2col else "Mode: 360° Time Wave Sphere"
+			target_mode_button.text = "360° WAVE"
 			target_mode_button.disabled = true
 			_set_button_description(target_mode_button, "Pulses a radial Time Wave sphere around itself. Fuse with any weapon tower to shoot outward!")
 		else:
 			var tlabel: String = str(Balance.TARGETING_LABELS.get(_selected_tower.target_mode, "First"))
-			target_mode_button.text = ("Target: %s" % tlabel) if compact_2col else ("Target: %s (tap to cycle)" % tlabel)
+			target_mode_button.text = tlabel.to_upper()
 			target_mode_button.disabled = GameState.mission.is_over
 			_set_button_description(target_mode_button, "Targeting (%s): First/Last/Strongest/Weakest/Fastest/Slowest." % tlabel)
 
@@ -6106,58 +6277,17 @@ func _refresh_selection_panel() -> void:
 				sell_button.text = ("CONFIRM +$%d" % refund) if compact_2col else ("CONFIRM SELL (+$%d)" % refund)
 				UIIcons.set_button_state_accent(sell_button, Color(0.98, 0.42, 0.36), Color(1.0, 0.78, 0.72))
 			else:
-				sell_button.text = ("Sell +$%d" % refund) if compact_2col else ("Sell Tower (+$%d)" % refund)
-				UIIcons.set_button_state_accent(sell_button, Color(0.88, 0.72, 0.25), Color(0.98, 0.96, 0.90))
+				sell_button.text = "SELL"
+				UIIcons.set_button_state_accent(sell_button, Color(0.92, 0.30, 0.28), Color(1.0, 0.96, 0.94))
 		_refresh_combine_partner_list()
-	elif _selected_pad_idx >= 0 or (map_ref != null and map_ref.selected_drop_pos.x >= 0.0):
-		if combine_partner_box != null:
-			combine_partner_box.visible = false
-			_last_combine_list_sig = ""
-		build_menu_box.visible = true
-		tower_panel_box.visible = false
-		if manip_box != null:
-			manip_box.visible = false
-		if meta_hint != null:
-			meta_hint.visible = false
-		var zlabel: String = map_ref.get_zone_label_for_pad(_selected_pad_idx) if (map_ref != null and _selected_pad_idx >= 0) else "TOWER ZONE"
-		if map_ref != null and map_ref.selected_zone_index >= 0 and map_ref.selected_zone_index < map_ref.active_placement_zones.size():
-			zlabel = str(map_ref.active_placement_zones[map_ref.selected_zone_index]["label"])
-		build_pad_label.text = "BUILD IN %s%s" % [zlabel, (" - PAD P%d" % (_selected_pad_idx + 1)) if _selected_pad_idx >= 0 else ""]
-		_style_build_button(build_blaster_button, "blaster", money, false)
-		_style_build_button(build_mortar_button, "mortar", money, false)
-		_style_build_button(build_laser_button, "laser", money, false)
-		_style_build_button(build_slow_button, "slow", money, false)
-		_style_build_button(build_railgun_button, "railgun", money, false)
-		_style_build_button(build_annihilator_button, "annihilator", money, false)
-		_style_build_button(build_relay_button, "relay", money, false)
+		if btd6_drawer != null:
+			btd6_drawer.refresh_for_tower(_selected_tower, tower_ratings_label.text, tower_status_label.text, tower_status_label.modulate)
 	else:
 		if combine_partner_box != null:
 			combine_partner_box.visible = false
 			_last_combine_list_sig = ""
-		build_menu_box.visible = true
-		tower_panel_box.visible = false
-		if manip_box != null:
-			manip_box.visible = false
-		if meta_hint != null:
-			meta_hint.visible = false
-		var pending: String = map_ref.pending_build_type if map_ref != null else ""
-		var cur_lvl: int = map_ref.current_level_id if map_ref != null else GameState.selected_map_level
-		var z_rule: String = str(Balance.LEVELS.get(cur_lvl, Balance.LEVELS[1])["zone_type"]).to_upper()
-		if _is_dragging_tower and _drag_candidate_type != "":
-			build_pad_label.text = "DROP %s ANYWHERE OFF TRACK" % Balance.TOWERS[_drag_candidate_type]["name"].to_upper()
-		elif map_ref != null and map_ref.has_staged_placement():
-			build_pad_label.text = "ON TRACK — DRAG ANYWHERE TO MOVE"
-		elif pending != "":
-			build_pad_label.text = "TAP OR DROP OFF TRACK TO PLACE %s" % Balance.TOWERS[pending]["name"].to_upper()
-		else:
-			build_pad_label.text = "DRAG TOWER ANYWHERE OFF TRACK"
-		_style_build_button(build_blaster_button, "blaster", money, pending == "blaster")
-		_style_build_button(build_mortar_button, "mortar", money, pending == "mortar")
-		_style_build_button(build_laser_button, "laser", money, pending == "laser")
-		_style_build_button(build_slow_button, "slow", money, pending == "slow")
-		_style_build_button(build_railgun_button, "railgun", money, pending == "railgun")
-		_style_build_button(build_annihilator_button, "annihilator", money, pending == "annihilator")
-		_style_build_button(build_relay_button, "relay", money, pending == "relay")
+		if btd6_drawer != null:
+			btd6_drawer.hide_drawer()
 
 
 func _refresh_research_panel() -> void:
@@ -6296,7 +6426,7 @@ func _refresh_refinery_button() -> void:
 		return
 	var cost: int = economy_ref.get_next_refinery_cost()
 	var affordable: bool = (GameState.is_sandbox_mode or GameState.mission.economy["money"] >= cost) and not GameState.mission.is_over
-	refinery_button.text = ("Refinery %s" % _fmt_cash_short(cost)) if is_compact_desk else ("Refinery ($%d)" % cost)
+	refinery_button.text = "Refinery\n%s" % _fmt_cash_short(cost)
 	refinery_button.disabled = not affordable
 	refinery_button.modulate = Color.WHITE if affordable else Color(1.0, 0.65, 0.65)
 	_set_button_description(refinery_button, "Build Refinery #%d ($%d): generates +$%.2f/sec during waves (Tier %d)." % [owned_refs + 1, cost, r_rate, r_tier])
@@ -6304,27 +6434,32 @@ func _refresh_refinery_button() -> void:
 
 func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: bool = false) -> void:
 	var cfg: Dictionary = Balance.TOWERS[tower_type]
-	var cost: int = int(cfg["cost"])
+	var cost: int = Balance.get_tower_buy_cost(tower_type)
 	var affordable: bool = (GameState.is_sandbox_mode or money >= cost) and not GameState.mission.is_over
-	var is_2col: bool = (build_buttons_grid != null and build_buttons_grid.columns >= 2)
-	var is_compact_desk: bool = (is_2col and _current_layout_mode == "desktop")
 	var short_names := {
 		"blaster": "Blaster",
 		"mortar": "Mortar",
 		"laser": "Laser",
-		"slow": "Slow" if is_compact_desk else "Chrono Slow",
-		"railgun": "Railgun" if is_compact_desk else "Rail Gun",
-		"annihilator": "Gauss" if is_compact_desk else "Annihilator",
-		"relay": "Relay" if is_compact_desk else "Cmd Relay",
+		"slow": "Slow",
+		"railgun": "Railgun",
+		"annihilator": "Gauss",
+		"relay": "Relay",
 	}
-	var disp_name: String = str(short_names.get(tower_type, cfg["name"])) if is_2col else str(cfg["name"])
-	var armed_prefix: String = "[TAP] " if (is_armed and is_2col) else ("[CLICK PAD] " if is_armed else "")
-	btn.text = "%s%s $%d" % [armed_prefix, disp_name, cost] if is_compact_desk else ("%s%s ($%d)" % [armed_prefix, disp_name, cost])
+	var disp_name: String = str(short_names.get(tower_type, ""))
+	if disp_name == "":
+		var parts_n: PackedStringArray = str(cfg["name"]).split(" ")
+		disp_name = parts_n[0] if parts_n.size() == 1 else ("%s %s" % [parts_n[0], parts_n[1]])
+		if disp_name.length() > 13:
+			disp_name = parts_n[0]
+	var armed_tag: String = "[ARM] " if is_armed else ""
+	btn.text = "%s%s\n$%d" % [armed_tag, disp_name, cost]
 	btn.disabled = not affordable
 	if _armed_style_state.get(tower_type, false) != is_armed:
 		_armed_style_state[tower_type] = is_armed
 		var accent := Color(0.28, 0.62, 0.95)
-		if tower_type == "mortar":
+		if Balance.is_combo_tower(tower_type):
+			accent = Color(0.72, 0.50, 1.0)
+		elif tower_type == "mortar":
 			accent = Color(0.32, 0.78, 0.54)
 		elif tower_type == "laser":
 			accent = Color(0.85, 0.35, 0.82)
@@ -6339,131 +6474,85 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 		UIIcons.apply_right_button_theme(btn, accent, is_armed)
 
 	var build_tag: String = (" (%ds)" % int(cfg["build_time"])) if GameState.uses_construction_timers() else ""
-	var desc: String = ""
-	if tower_type == "mortar":
-		desc = "$%d%s Splash shells vs swarms and Mutated. %s" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
-	elif tower_type == "laser":
-		desc = "$%d%s Laser beam, Detects Cloaked. %s" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
-	elif tower_type == "slow":
-		desc = "$%d%s Slows packs + Decay, Detects Cloaked." % [cost, build_tag]
-	elif tower_type == "railgun":
-		desc = "$%d%s Long-range sniper + Decay, Detects Cloaked." % [cost, build_tag]
-	elif tower_type == "annihilator":
-		desc = "$%d%s Heavy Piercing boss-killer cannon." % [cost, build_tag]
-	elif tower_type == "relay":
-		desc = "$%d%s Boosts nearby towers; shares Cloak at Lv 2." % [cost, build_tag]
-	else:
-		desc = "$%d%s Piercing turret vs Armored & Bosses. %s" % [cost, build_tag, ComedyLines.get_tower_flavor(tower_type)]
+	var desc: String = "$%d%s %s — %s" % [cost, build_tag, str(cfg["name"]), str(cfg.get("role", ""))]
 	_set_button_description(btn, desc)
 
 	if is_armed:
 		btn.modulate = Color(0.75, 0.98, 1.0)
 	else:
-		btn.modulate = Color.WHITE if affordable else Color(1.0, 0.65, 0.65)
+		btn.modulate = Color.WHITE if affordable else Color(0.88, 0.60, 0.62)
 
 
 func _style_upgrade_button(btn: Button, title: String, key: String, tower: TowerUnit, money: int, desc_detail: String) -> void:
 	var lvl: int = int(tower.levels.get(key, 0))
-	var compact_lbl: bool = (_current_layout_mode == "landscape_wide")
-	var parents: Array[String] = TowerAbilitiesData.get_parent_base_keys(tower.tower_type)
-	var is_combo_t: bool = parents.size() > 1
+	var max_allowed: int = tower.get_crosspath_max_level(key)
 	var track_name: String = TowerAbilitiesData.get_track_name(tower.tower_type, key)
 	var display_tier: int = clampi(lvl + 1, 1, Balance.TOWER_UPGRADE_MAX_LEVEL)
-	var custom_upg_ic: ImageTexture = SpriteLibrary.get_upgrade_icon(tower.tower_type, key, display_tier, 24)
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var custom_upg_ic: ImageTexture = SpriteLibrary.get_upgrade_icon(tower.tower_type, key, display_tier, 32)
 	if custom_upg_ic != null:
 		btn.icon = custom_upg_ic
-	elif key == "range":
-		var has_or_unlocks_cloak: bool = false
-		if tower.is_pure_support_tower():
-			has_or_unlocks_cloak = bool(tower.get_provided_aura().get("camo", false)) or lvl == 1
-		else:
-			has_or_unlocks_cloak = tower.can_detect_cloaked() or lvl == 1
-		if _icons.has("eye") and _icons.has("range"):
-			btn.icon = _icons["eye"] if has_or_unlocks_cloak else _icons["range"]
 	elif _icons.has(key):
 		btn.icon = _icons[key]
+
 	if lvl >= Balance.TOWER_UPGRADE_MAX_LEVEL:
 		var max_info: Dictionary = TowerAbilitiesData.get_tier_info(tower.tower_type, key, Balance.TOWER_UPGRADE_MAX_LEVEL)
 		var max_ab_name: String = str(max_info.get("name", title))
-		if is_combo_t and parents.size() >= 1:
-			var p0_max: Dictionary = TowerAbilitiesData.get_tier_info(parents[0], key, Balance.TOWER_UPGRADE_MAX_LEVEL)
-			max_ab_name = str(p0_max.get("name", title)) + "+"
-		var max_label: String = ("%s: %s" % [title, max_ab_name]) if tower.is_pure_support_tower() else max_ab_name
-		var max_cloak: String = ""
-		if key == "range":
-			if tower.is_pure_support_tower() and bool(tower.get_provided_aura().get("camo", false)):
-				max_cloak = " • Shares Cloak" if not compact_lbl else " • Cloak"
-			elif tower.can_detect_cloaked():
-				max_cloak = " • Detects Cloaked" if not compact_lbl else " • Cloak"
-		btn.text = "%s MAX%s" % [max_label, max_cloak]
+		var max_cloak: String = " • Detects Cloaked" if (key == "range" and tower.can_detect_cloaked()) else ""
+		btn.text = "%s\nMAXED%s" % [max_ab_name, max_cloak]
 		btn.disabled = true
-		btn.modulate = Color(0.75, 0.92, 0.78)
-		_set_button_description(btn, "%s MAX (5/5): %s" % [str(max_info.get("name", title)), str(max_info.get("desc", desc_detail))])
+		btn.modulate = Color(1.0, 0.96, 0.72)
+		UIIcons.set_button_state_accent(btn, Color(1.0, 0.84, 0.28), Color(1.0, 0.96, 0.72))
+		_set_button_description(btn, "%s MAX (5/5): %s" % [max_ab_name, str(max_info.get("desc", desc_detail))])
 		return
+
+	if tower.is_upgrade_path_closed(key):
+		btn.icon = null
+		btn.text = "PATH CLOSED\n(5-2-0 Rule)"
+		btn.disabled = true
+		btn.modulate = Color(0.68, 0.56, 0.60)
+		UIIcons.set_button_state_accent(btn, Color(0.44, 0.24, 0.28), Color(0.84, 0.56, 0.60))
+		var lock_msg: String = "Third path locked (2 paths already active)." if max_allowed == 0 else "Secondary crosspath capped at Tier 2 once another path reaches Tier 3."
+		_set_button_description(btn, "%s — PATH CLOSED: %s" % [track_name, lock_msg])
+		return
+
 	var next_info: Dictionary = TowerAbilitiesData.get_tier_info(tower.tower_type, key, lvl + 1)
 	var next_ab_short: String = str(next_info.get("name", title))
-	if is_combo_t and parents.size() >= 1:
-		var p0_next: Dictionary = TowerAbilitiesData.get_tier_info(parents[0], key, lvl + 1)
-		next_ab_short = str(p0_next.get("name", title)) + "+"
 	var next_ab_desc: String = str(next_info.get("desc", desc_detail))
 	var cost: int = tower.get_upgrade_cost_effective(key)
 	var credit: int = tower.get_upgrade_credit(key)
 	var full_cost: int = tower.get_upgrade_full_cost_effective(key)
-	var btime: int = int(Balance.TOWER_UPGRADE_BUILD_TIMES[lvl])
 	var can_buy: bool = tower.can_start_upgrade(key)
 	var cloak_suffix: String = ""
-	var is_cloak_unlock_step: bool = false
 	if key == "range":
 		if tower.is_pure_support_tower():
 			var shares_now: bool = bool(tower.get_provided_aura().get("camo", false))
 			if shares_now:
-				cloak_suffix = " • Shares Cloak" if not compact_lbl else " • Cloak"
+				cloak_suffix = " • Shares Cloak"
 			elif lvl == 1:
-				cloak_suffix = " • +Shares Cloak" if not compact_lbl else " • +Cloak"
-				is_cloak_unlock_step = true
+				cloak_suffix = " • +Shares Cloak"
 			elif lvl == 0:
 				cloak_suffix = " • Cloak Lv 2"
 		elif tower.can_detect_cloaked():
-			cloak_suffix = " • Detects Cloaked" if not compact_lbl else " • Cloak"
+			cloak_suffix = " • Detects Cloaked"
 		elif lvl == 1:
-			cloak_suffix = " • +Detects Cloaked" if not compact_lbl else " • +Cloak"
-			is_cloak_unlock_step = true
+			cloak_suffix = " • +Detects Cloaked"
 		elif lvl == 0:
 			cloak_suffix = " • Cloak Lv 2"
 	var price_tag: String = "FREE" if cost <= 0 else ("$%d" % cost)
-	var disp_name: String = ("%s: %s" % [title, next_ab_short]) if tower.is_pure_support_tower() else next_ab_short
-	btn.text = ("%s L%d/5 (%s)%s" % [disp_name, lvl, price_tag, cloak_suffix]) if compact_lbl else ("%s [%d/5] (%s)%s" % [disp_name, lvl, price_tag, cloak_suffix])
+	btn.text = "%s%s\n%s" % [next_ab_short, cloak_suffix, price_tag]
 	btn.disabled = not can_buy
-	var credit_note: String = (" (fusion credit applied; base $%d)" % full_cost) if credit > 0 else ""
-	if GameState.uses_construction_timers():
-		_set_button_description(btn, "%s — %s Lv %d/5 ($%d, %ds%s): %s No fire while building." % [
-			track_name,
-			str(next_info.get("name", title)),
-			lvl + 1,
-			cost,
-			btime,
-			credit_note,
-			next_ab_desc,
-		])
-	else:
-		_set_button_description(btn, "%s — %s Lv %d/5 ($%d%s): %s" % [
-			track_name,
-			str(next_info.get("name", title)),
-			lvl + 1,
-			cost,
-			credit_note,
-			next_ab_desc,
-		])
-	if money < cost:
-		btn.modulate = Color(1.0, 0.65, 0.65)
-	elif not can_buy:
-		btn.modulate = Color(0.8, 0.8, 0.85)
-	elif is_cloak_unlock_step:
-		btn.modulate = Color(0.62, 1.0, 0.96)
-	elif credit > 0:
-		btn.modulate = Color(0.84, 1.0, 0.76)
-	else:
+	var credit_note: String = (" (fusion credit; base $%d)" % full_cost) if credit > 0 else ""
+	_set_button_description(btn, "%s — %s Lv %d/5 ($%d%s): %s" % [track_name, next_ab_short, lvl + 1, cost, credit_note, next_ab_desc])
+	if can_buy:
 		btn.modulate = Color.WHITE
+		UIIcons.set_button_state_accent(btn, Color(0.28, 0.92, 0.44), Color(0.98, 1.0, 0.96))
+	else:
+		btn.modulate = Color(0.92, 0.72, 0.74)
+		UIIcons.set_button_state_accent(btn, Color(0.36, 0.44, 0.56), Color(0.82, 0.86, 0.92))
 
 
 func _refresh_start_wave_button() -> void:
@@ -7208,16 +7297,65 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 			bgrid_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bgrid_btn.custom_minimum_size.x = 0.0
 
-	var shop_btn_h: float = 104.0 if is_port else (48.0 if is_wide else 36.0)
-	var shop_btn_fs: int = 22 if is_port else (13 if is_wide else 10)
-	var shop_lbl_fs: int = 22 if is_port else (13 if is_wide else 11)
-	for sb in [build_blaster_button, build_mortar_button, build_laser_button, build_slow_button, build_railgun_button, build_annihilator_button, build_relay_button, refinery_button, build_recipes_button, target_mode_button, upg_dmg_button, upg_rng_button, upg_spd_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
+	var shop_btn_h: float = 112.0 if is_port else (44.0 if is_wide else 36.0)
+	var shop_btn_fs: int = 18 if is_port else (12 if is_wide else 10)
+	var shop_lbl_fs: int = 20 if is_port else (12 if is_wide else 11)
+	for sb in [build_recipes_button, target_mode_button, combine_button, sell_button, manip_upgrade_button, refinery_tech_button]:
 		if sb != null:
-			sb.custom_minimum_size = Vector2(0.0, shop_btn_h)
+			sb.custom_minimum_size = Vector2(0.0, 56.0 if is_port else (34.0 if is_wide else 30.0))
 			sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sb.clip_text = false
 			sb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sb.add_theme_font_size_override("font_size", shop_btn_fs)
+	var upg_card_h: float = 96.0 if is_port else (66.0 if is_wide else 62.0)
+	var upg_card_fs: int = 15 if is_port else (11 if is_wide else 10)
+	for ub in [upg_dmg_button, upg_rng_button, upg_spd_button]:
+		if ub != null:
+			ub.custom_minimum_size = Vector2(0.0, upg_card_h)
+			ub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ub.clip_text = false
+			ub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ub.add_theme_font_size_override("font_size", upg_card_fs)
+	# Unified BTD6 Portrait Shop Tiles (all 7 Base + Refinery + all 28 Fusions!)
+	var tile_icon_sz: int = 52 if is_port else (40 if is_wide else 38)
+	var tile_h: float = 114.0 if is_port else (78.0 if is_wide else 74.0)
+	var tile_fs: int = 15 if is_port else (11 if is_wide else 10)
+	var base_tile_pairs := [
+		[build_blaster_button, "blaster"], [build_mortar_button, "mortar"], [build_laser_button, "laser"],
+		[build_slow_button, "slow"], [build_railgun_button, "railgun"], [build_annihilator_button, "annihilator"],
+		[build_relay_button, "relay"], [refinery_button, "refinery"],
+	]
+	for pair_b in base_tile_pairs:
+		var tb_btn: Button = pair_b[0]
+		if tb_btn != null:
+			tb_btn.icon = SpriteLibrary.get_tower_portrait(pair_b[1], tile_icon_sz)
+			tb_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tb_btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			tb_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tb_btn.custom_minimum_size = Vector2(0.0, tile_h)
+			tb_btn.add_theme_font_size_override("font_size", tile_fs)
+	for fk_e in fusion_shop_buttons.keys():
+		var fb_btn: Button = fusion_shop_buttons[fk_e]
+		if fb_btn != null:
+			fb_btn.icon = SpriteLibrary.get_tower_portrait(fk_e, tile_icon_sz)
+			fb_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fb_btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			fb_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			fb_btn.custom_minimum_size = Vector2(0.0, tile_h)
+			fb_btn.add_theme_font_size_override("font_size", tile_fs)
+	if btd6_upgrades_btn != null:
+		btd6_upgrades_btn.custom_minimum_size = Vector2(0.0, 52.0 if is_port else 32.0)
+		btd6_upgrades_btn.add_theme_font_size_override("font_size", 20 if is_port else 12)
+	for sfk in shop_filter_btns.keys():
+		var sfb: Button = shop_filter_btns[sfk]
+		sfb.custom_minimum_size = Vector2(0.0, 42.0 if is_port else 24.0)
+		sfb.add_theme_font_size_override("font_size", 16 if is_port else 10)
+	if fusion_divider_lbl != null:
+		fusion_divider_lbl.add_theme_font_size_override("font_size", 16 if is_port else 10)
+	if btd6_drawer != null and btd6_drawer.has_method("apply_responsive_scale"):
+		btd6_drawer.apply_responsive_scale(is_port, is_wide)
+	if btd6_codex != null and btd6_codex.has_method("apply_responsive_scale"):
+		btd6_codex.apply_responsive_scale(is_port)
 	var cit_btn_h: float = 76.0 if is_port else (36.0 if is_wide else 34.0)
 	var cit_ab_fs: int = 20 if is_port else (11 if is_wide else 10)
 	if citadel_panel_modules_grid != null:
@@ -7297,7 +7435,7 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 	hover_info_panel.visible = false
 	hover_info_panel.custom_minimum_size = Vector2.ZERO
 	if wave_intel_body_scroll != null:
-		wave_intel_body_scroll.custom_minimum_size = Vector2(0.0, 156.0 if is_port else (96.0 if is_wide else 88.0))
+		wave_intel_body_scroll.custom_minimum_size = Vector2(0.0, 78.0 if is_port else (30.0 if is_wide else 28.0))
 
 	# BottomBar labels & Surge bar
 	var bot_lbl_fs: int = 19 if is_port else (13 if is_wide else 12)
@@ -7441,7 +7579,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		bg.size = vp_size
 
 	var use_touch_landscape: bool = (force_touch_ui or _seen_touch_input or DisplayServer.is_touchscreen_available())
-	# 1) Non-touch Desktop Landscape (1280x720, 1280x741, etc.) — Floating Top/Bottom pills OVER full-height map + fixed 320px RightPanel!
+	# 1) Non-touch Desktop Landscape (1280x720, 1280x741, etc.) — Compact BTD6 Far-Right Tower Rail (224px) + Slide-Out Upgrade Drawer + Floating Briefing!
 	if vp_size.x >= vp_size.y and vp_size.x <= 1440.0 and not use_touch_landscape:
 		_apply_responsive_ergonomics("desktop")
 		_apply_bar_safe_margins(top_bar, 0.0)
@@ -7449,7 +7587,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_set_bottom_button_widths(1.0, 42.0, 10, false)
 		var d_top_h: float = 40.0
 		var d_bot_h: float = 54.0
-		var d_rp_w: float = 320.0
+		var d_rp_w: float = 224.0
 		var d_avail_w: float = maxf(640.0, vp_size.x - d_rp_w)
 		var d_avail_h: float = maxf(480.0, vp_size.y)
 		top_bar.position = Vector2(0.0, 2.0)
@@ -7460,6 +7598,22 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		right_panel.position = Vector2(d_avail_w, 0.0)
 		right_panel.size = Vector2(d_rp_w, d_avail_h)
 		right_panel.set_deferred("size", Vector2(d_rp_w, d_avail_h))
+		if build_buttons_grid != null:
+			build_buttons_grid.columns = 2
+		if fusion_buttons_grid != null:
+			fusion_buttons_grid.columns = 2
+		var d_drawer_w: float = 292.0
+		var d_drawer_x: float = right_panel.position.x - d_drawer_w - 4.0
+		if btd6_drawer != null:
+			_place_overlay_exact(btd6_drawer, Vector2(d_drawer_x, d_top_h + 6.0), Vector2(d_drawer_w, d_avail_h - d_top_h - d_bot_h - 14.0))
+		if btd6_codex != null:
+			_place_overlay_exact(btd6_codex, Vector2(20.0, 16.0), Vector2(vp_size.x - 40.0, vp_size.y - 32.0))
+		if wave_intel_card != null:
+			var wic_x: float = 242.0
+			var wic_w: float = maxf(300.0, d_drawer_x - wic_x - 8.0)
+			var wic_h: float = 110.0
+			wave_intel_card.custom_minimum_size = Vector2.ZERO
+			_place_overlay_exact(wave_intel_card, Vector2(wic_x, d_avail_h - wic_h - 6.0), Vector2(wic_w, wic_h))
 		if map_ref != null:
 			var d_scale: float = minf(d_avail_w / GameMap.MAP_WIDTH, d_avail_h / GameMap.MAP_HEIGHT)
 			var d_ex_w: float = maxf(0.0, (d_avail_w / d_scale) - GameMap.MAP_WIDTH)
@@ -7488,8 +7642,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 			_refresh_wave_intel_card()
 		surge_banner.position = Vector2(150.0, d_top_h + 6.0)
 		surge_banner.size = Vector2(410.0, 42.0)
-		prompt_banner.position = Vector2(572.0, d_top_h + 6.0)
-		prompt_banner.size = Vector2(362.0, 54.0)
+		_place_overlay_exact(prompt_banner, Vector2(572.0, d_top_h + 4.0), Vector2(362.0, 48.0))
 		_place_overlay_exact(pause_overlay, Vector2(240.0, 80.0), Vector2(800.0, 500.0))
 		_place_overlay_exact(between_levels_overlay, Vector2(220.0, 74.0), Vector2(840.0, 480.0))
 		_place_overlay_exact(end_overlay, Vector2(250.0, 74.0), Vector2(780.0, 560.0))
@@ -7518,7 +7671,7 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		var safe_b: float = float(hw_safe["bottom"])
 		var top_h: float = 48.0
 		var bot_h: float = 60.0
-		var rp_w: float = 420.0 if vp_size.x >= 1460.0 else (380.0 if vp_size.x >= 1360.0 else 348.0)
+		var rp_w: float = 248.0 if vp_size.x >= 1460.0 else 232.0
 		var safe_x: float = clampf((vp_size.x - 1280.0) * 0.04, 0.0, 16.0)
 		_apply_bar_safe_margins(top_bar, safe_x)
 		_apply_bar_safe_margins(bottom_bar, safe_x)
@@ -7528,6 +7681,22 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		right_panel.position = Vector2(vp_size.x - rp_w - safe_r, safe_t)
 		right_panel.size = Vector2(rp_w, full_h)
 		right_panel.set_deferred("size", Vector2(rp_w, full_h))
+		if build_buttons_grid != null:
+			build_buttons_grid.columns = 2
+		if fusion_buttons_grid != null:
+			fusion_buttons_grid.columns = 2
+		var w_drawer_w: float = 304.0
+		var w_drawer_x: float = right_panel.position.x - w_drawer_w - 4.0
+		if btd6_drawer != null:
+			_place_overlay_exact(btd6_drawer, Vector2(w_drawer_x, safe_t + top_h + 4.0), Vector2(w_drawer_w, full_h - top_h - bot_h - 12.0))
+		if btd6_codex != null:
+			_place_overlay_exact(btd6_codex, Vector2(safe_l + 20.0, safe_t + 14.0), Vector2(vp_size.x - safe_l - safe_r - 40.0, full_h - 28.0))
+		if wave_intel_card != null:
+			var wwic_x: float = safe_l + 266.0
+			var wwic_w: float = clampf(w_drawer_x - wwic_x - 10.0, 320.0, 620.0)
+			var wwic_h: float = 114.0
+			wave_intel_card.custom_minimum_size = Vector2.ZERO
+			_place_overlay_exact(wave_intel_card, Vector2(wwic_x, vp_size.y - safe_b - wwic_h - 6.0), Vector2(wwic_w, wwic_h))
 
 		var avail_w: float = maxf(300.0, right_panel.position.x - safe_l)
 		var avail_h: float = full_h
@@ -7538,14 +7707,16 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_set_bottom_button_widths(clampf(avail_w / 960.0, 0.92, 1.18), 48.0, 11, false)
 		bottom_bar.size = Vector2(avail_w, bot_h)
 
-		var map_scale: float = minf(avail_w / GameMap.MAP_WIDTH, avail_h / GameMap.MAP_HEIGHT)
+		var playable_h: float = maxf(320.0, avail_h - top_h - bot_h)
+		var map_scale: float = minf(avail_w / GameMap.MAP_WIDTH, playable_h / GameMap.MAP_HEIGHT)
 		var extra_w: float = maxf(0.0, (avail_w / map_scale) - GameMap.MAP_WIDTH)
 		var extra_left: float = floorf(extra_w * 0.5)
 		var extra_right: float = extra_w - extra_left
-		var extra_h: float = maxf(0.0, (avail_h / map_scale) - GameMap.MAP_HEIGHT)
-		var extra_top: float = floorf(extra_h * 0.5)
-		var extra_bot: float = extra_h - extra_top
-		var map_y: float = safe_t + extra_top * map_scale
+		var map_screen_h: float = GameMap.MAP_HEIGHT * map_scale
+		var map_top_px: float = top_h + floorf(maxf(0.0, (playable_h - map_screen_h) * 0.5))
+		var extra_top: float = map_top_px / map_scale
+		var extra_bot: float = maxf(0.0, (avail_h - map_top_px - map_screen_h) / map_scale)
+		var map_y: float = safe_t + map_top_px
 		if map_ref != null:
 			map_ref.set_viewport_margins(extra_left, extra_right, extra_top, extra_bot)
 			map_ref.set_base_layout(Rect2(safe_l, safe_t, avail_w, avail_h), Vector2(safe_l + extra_left * map_scale, map_y), map_scale)
@@ -7627,11 +7798,25 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_last_wave_intel_sig = ""
 		_refresh_wave_intel_card()
 
-	var rp_top: float = map_bottom_y
+	var wic_port_h: float = 176.0
+	if wave_intel_card != null:
+		_place_overlay_exact(wave_intel_card, Vector2(8.0, map_bottom_y + 4.0), Vector2(vp_size.x - 16.0, wic_port_h))
+
+	var rp_top: float = map_bottom_y + wic_port_h + 8.0
 	var rp_h: float = maxf(400.0, vp_size.y - safe_bot - rp_top)
 	right_panel.custom_minimum_size = Vector2(0.0, 400.0)
 	right_panel.position = Vector2(0.0, rp_top)
 	right_panel.size = Vector2(vp_size.x, rp_h)
+	if build_buttons_grid != null:
+		build_buttons_grid.columns = 4
+	if fusion_buttons_grid != null:
+		fusion_buttons_grid.columns = 4
+	if btd6_drawer != null:
+		_place_overlay_exact(btd6_drawer, Vector2(12.0, rp_top), Vector2(vp_size.x - 24.0, rp_h))
+	if btd6_codex != null:
+		var codex_h: float = minf(840.0, vp_size.y - safe_top - safe_bot - 80.0)
+		var codex_y: float = safe_top + floorf(maxf(40.0, (vp_size.y - safe_top - safe_bot - codex_h) * 0.5))
+		_place_overlay_exact(btd6_codex, Vector2(16.0, codex_y), Vector2(vp_size.x - 32.0, codex_h))
 
 	surge_banner.position = Vector2(20.0, safe_top + p_top_h + 10.0)
 	surge_banner.size = Vector2(minf(480.0, vp_size.x * 0.42), 56.0)
@@ -7680,7 +7865,7 @@ func audit_ui_bounds(context_tag: String = "runtime", report_to_analytics: bool 
 	var overflows: Array[Dictionary] = []
 	var vp: Vector2 = _last_layout_vp_size if (_last_layout_vp_size.x > 0.0 and _last_layout_vp_size.y > 0.0) else _get_effective_viewport_size()
 	var tol: float = 3.0
-	var primary_ctrls: Array = [right_panel, top_bar, bottom_bar, comms_toast_panel, wave_intel_card]
+	var primary_ctrls: Array = [right_panel, btd6_drawer, top_bar, bottom_bar, comms_toast_panel, wave_intel_card]
 	for c in primary_ctrls:
 		if c == null or not (c is Control) or not (c as Control).is_visible_in_tree():
 			continue
@@ -7696,10 +7881,8 @@ func audit_ui_bounds(context_tag: String = "runtime", report_to_analytics: bool 
 	if right_panel != null and right_panel.is_visible_in_tree():
 		var rpr: Rect2 = right_panel.get_global_rect()
 		var rp_btns: Array = [
-			upg_dmg_button, upg_spd_button, upg_rng_button, target_mode_button, combine_button, sell_button,
 			build_blaster_button, build_mortar_button, build_laser_button, build_slow_button,
-			build_railgun_button, build_annihilator_button, build_relay_button, refinery_button, build_recipes_button,
-			citadel_panel_ascend_btn, citadel_panel_close_btn,
+			build_railgun_button, build_annihilator_button, build_relay_button, refinery_button,
 		]
 		for b in rp_btns:
 			if b == null or not (b is Control) or not (b as Control).is_visible_in_tree():
@@ -7713,6 +7896,20 @@ func audit_ui_bounds(context_tag: String = "runtime", report_to_analytics: bool 
 				overflows.append({"node": bc.name, "rect": br, "vp": vp, "overflow_px": ov_b, "ctx": context_tag})
 				if report_to_analytics and AnalyticsManager != null:
 					AnalyticsManager.record_ui_overflow(bc.name, _current_layout_mode, vp, br, ov_b, context_tag)
+	if btd6_drawer != null and btd6_drawer.is_visible_in_tree():
+		var dr_r: Rect2 = btd6_drawer.get_global_rect()
+		for db in [upg_dmg_button, upg_spd_button, upg_rng_button, target_mode_button, combine_button, sell_button]:
+			if db == null or not (db is Control) or not (db as Control).is_visible_in_tree():
+				continue
+			var dbc: Control = db as Control
+			var dbr: Rect2 = dbc.get_global_rect()
+			if dbr.size.x <= 0.0:
+				continue
+			var ov_d: float = maxf(dbr.end.x - minf(vp.x, dr_r.end.x), -dbr.position.x)
+			if ov_d > tol:
+				overflows.append({"node": dbc.name, "rect": dbr, "vp": vp, "overflow_px": ov_d, "ctx": context_tag})
+				if report_to_analytics and AnalyticsManager != null:
+					AnalyticsManager.record_ui_overflow(dbc.name, _current_layout_mode, vp, dbr, ov_d, context_tag)
 	return overflows
 
 

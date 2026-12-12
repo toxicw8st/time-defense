@@ -213,15 +213,15 @@ static func get_hud_icon(kind: String, icon_size: int = 24) -> ImageTexture:
 
 
 ## Loads a custom painted die-cut tower upgrade icon from
-## res://assets/sprites/icons/upgrades/<base_tower>_<track>_<1..5>.png.
-## Fusion towers inherit their primary parent tower's track upgrade icons.
+## res://assets/sprites/icons/upgrades/<icon_key>.png (base towers + bespoke fusion icons).
 static func get_upgrade_icon(tower_type: String, track_key: String, tier: int, icon_size: int = 24) -> ImageTexture:
-	var base_key: String = tower_type.split("+")[0] if tower_type.contains("+") else tower_type
 	var clamped_tier: int = clampi(tier, 1, 5)
-	var cache_key: String = "upg:%s:%s:%d:%d" % [base_key, track_key, clamped_tier, icon_size]
+	var ab_script = load("res://data/tower_abilities.gd")
+	var icon_key: String = ab_script.get_tier_icon_key(tower_type, track_key, clamped_tier) if ab_script != null else ("%s_%s_%d" % [tower_type.split("+")[0], track_key, clamped_tier])
+	var cache_key: String = "upg:%s:%d" % [icon_key, icon_size]
 	if _icon_cache.has(cache_key):
 		return _icon_cache[cache_key]
-	var tex: Texture2D = _load_tex("%sicons/upgrades/%s_%s_%d.png" % [ROOT, base_key, track_key, clamped_tier])
+	var tex: Texture2D = _load_tex("%sicons/upgrades/%s.png" % [ROOT, icon_key])
 	if tex == null:
 		_icon_cache[cache_key] = null
 		return null
@@ -234,6 +234,41 @@ static func get_upgrade_icon(tower_type: String, track_key: String, tier: int, i
 	if copy_img.get_width() != icon_size or copy_img.get_height() != icon_size:
 		copy_img.resize(icon_size, icon_size, Image.INTERPOLATE_LANCZOS)
 	var out_tex := ImageTexture.create_from_image(copy_img)
+	_icon_cache[cache_key] = out_tex
+	return out_tex
+
+
+## Crisp transparent square portrait for BTD6 shop tiles, Upgrade Drawer, and Upgrade Tree Codex.
+static func get_tower_portrait(kind: String, icon_size: int = 64) -> ImageTexture:
+	var cache_key: String = "portrait:%s:%d" % [kind, icon_size]
+	if _icon_cache.has(cache_key):
+		return _icon_cache[cache_key]
+	var tex: Texture2D = null
+	if kind == "refinery":
+		tex = get_structure_texture("refinery")
+	elif Balance.TOWERS.has(kind):
+		tex = get_tower_texture(kind)
+	if tex == null:
+		_icon_cache[cache_key] = null
+		return null
+	var src_img: Image = tex.get_image()
+	if src_img == null or src_img.is_empty():
+		_icon_cache[cache_key] = null
+		return null
+	var copy_img: Image = src_img.duplicate()
+	copy_img.convert(Image.FORMAT_RGBA8)
+	var sw: int = copy_img.get_width()
+	var sh: int = copy_img.get_height()
+	var pad: int = maxi(2, int(round(float(icon_size) * 0.06)))
+	var inner: float = float(icon_size - pad * 2)
+	var sc: float = inner / float(maxi(1, maxi(sw, sh)))
+	var nw: int = maxi(1, int(round(float(sw) * sc)))
+	var nh: int = maxi(1, int(round(float(sh) * sc)))
+	copy_img.resize(nw, nh, Image.INTERPOLATE_LANCZOS)
+	var out_img := Image.create(icon_size, icon_size, false, Image.FORMAT_RGBA8)
+	out_img.fill(Color(0, 0, 0, 0))
+	out_img.blend_rect(copy_img, Rect2i(0, 0, nw, nh), Vector2i((icon_size - nw) / 2, (icon_size - nh) / 2))
+	var out_tex := ImageTexture.create_from_image(out_img)
 	_icon_cache[cache_key] = out_tex
 	return out_tex
 

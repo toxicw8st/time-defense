@@ -17,17 +17,17 @@ Locked design rulings live in `DECISIONS.md` (2026-12-12 section).
   - Enable outright purchase of all 28 fusions in `scripts/map.gd` (`build_tower_in_zone` / `build_tower_on_pad` / drag placement) while keeping drag-to-fuse & 2-tower combine intact.
   - Update affected tests & verify `test_step0..8` + `test_step9` (40-wave balance sanity).
 
-- [ ] **Part 3 — BTD6 In-Game Layout: Far-Right 2-Column Tower Rail (All 35 Towers) + Floating Next Wave Briefing Strip**
+- [x] **Part 3 — BTD6 In-Game Layout: Far-Right 2-Column Tower Rail (All 35 Towers) + Floating Next Wave Briefing Strip**
   - Restyle `RightPanel` into the compact BTD6 far-right 2-column square tower portrait rail (`UPGRADES` button top, Cash, Base + Refinery + all 28 Fusions with outright prices, `Start Wave / Speed / Auto` bottom).
   - Relocate `NextWaveIntelCard` into a sleek fixed-height floating briefing strip along the top/bottom of the battlefield (zero overflow, always visible).
   - Adapt cleanly across Desktop (`1280×720`), Phone Wide (`1608×720`), and Portrait (`540×960`); visually verify screenshots.
 
-- [ ] **Part 4 — BTD6 Slide-Out Tower Upgrade Drawer**
+- [x] **Part 4 — BTD6 Slide-Out Tower Upgrade Drawer**
   - Build the BTD6 slide-out Upgrade Drawer docked beside the right rail whenever a tower is selected (keeps shop rail open for dragging/fusing).
   - Include Tower Name, Kills/Damage counter, `(i)` Codex jump button, large Tower Portrait, `< FIRST >` targeting stepper, 3 horizontal 5-pip upgrade rows with painted icon cards (`PATH CLOSED` / `MAX` / affordable green / locked slate states), Apex Capstone bar, Fuse shortcut, Sell row, and `X` close button.
   - Visually verify base tower, `3-2-0` crosspath lock, `5-2-0` maxed fusion + Apex, and Citadel across Desktop, Wide, and Portrait.
 
-- [ ] **Part 5 — Full-Screen BTD6 `UPGRADES` Tree Codex Screen**
+- [x] **Part 5 — Full-Screen BTD6 `UPGRADES` Tree Codex Screen**
   - Build the full-screen BTD6 Upgrade Tree viewer accessible from the top `UPGRADES` button and any tower's `(i)` button.
   - Left column: tower sprite, name, description, outright cost, `< >` prev/next arrows, Base/Fusions filter.
   - Center: `3 × 5` connected upgrade icon nodes (`Tier 1–4` badges + glowing gold `Tier 5` star frames) with clickable detail footer.

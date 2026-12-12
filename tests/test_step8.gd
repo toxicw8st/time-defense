@@ -100,10 +100,12 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	assert(int(Balance.TOWERS["slow"]["cost"]) == 100 and is_equal_approx(float(Balance.TOWERS["slow"]["range"]), 115.0))
 	assert(int(Balance.TOWERS["railgun"]["cost"]) == 375 and is_equal_approx(float(Balance.TOWERS["railgun"]["range"]), 230.0))
 
-	# Verify rigid full-height RightPanel (320x720 desktop), HoverInfoPanel removed, and buttons wrap inside RightPanel width!
+	# Verify rigid full-height BTD6 Right Build Rail (224x720 desktop), HoverInfoPanel removed, and buttons wrap inside rail width!
 	var base_right_size: Vector2 = hud.right_panel.size
-	assert(base_right_size == Vector2(320, 720), "RightPanel must stay full-height 320x720, got %s" % str(base_right_size))
+	assert(base_right_size == Vector2(224, 720), "BTD6 RightPanel must stay full-height 224x720, got %s" % str(base_right_size))
 	assert(not hud.hover_info_panel.visible, "HoverInfoPanel ('Hover or tap any button...') must be removed")
+	assert(hud.fusion_shop_buttons.size() == 28, "BTD6 Right Build Rail must list all 28 direct-buy fusions, got %d" % hud.fusion_shop_buttons.size())
+	assert(hud.btd6_drawer != null and hud.btd6_codex != null and hud.btd6_upgrades_btn != null, "BTD6 Drawer, Codex, and UPGRADES button must be mounted")
 
 	# Verify floating TopBar controls fit cleanly over the map width (<=960px) and work without a keyboard
 	assert(hud.menu_button.visible and hud.top_recipes_button.visible and not hud.fullscreen_button.visible)
@@ -263,8 +265,8 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
 	assert(is_equal_approx(hud.top_bar.size.x, hud.right_panel.position.x) and hud.top_bar.size.y <= 52.0, "Touch 1280x720 TopBar must float over map width (%.0fx<=52), got %s" % [hud.right_panel.position.x, str(hud.top_bar.size)])
 	assert(hud.speed_cycle_button.custom_minimum_size.x >= 54.0 and hud.speed_cycle_button.custom_minimum_size.y >= 34.0, "Touch speed cycle button must be thumb-friendly (>=54x34)")
-	assert(hud.build_buttons_grid.columns == 2 and hud.tower_buttons_grid.columns == 2, "Touch 1280x720 must use 2-col shop & upgrades")
-	assert(hud.upg_dmg_button.get_index() == 0 and hud.target_mode_button.get_index() > hud.upg_rng_button.get_index(), "Upgrades must sit above TargetMode so thumbs never fat-finger TargetMode")
+	assert(hud.build_buttons_grid.columns == 2 and hud.fusion_buttons_grid.columns == 2, "Touch 1280x720 must use 2-col BTD6 shop & fusion grids")
+	assert(hud.btd6_drawer != null and hud.btd6_drawer.is_ancestor_of(hud.upg_dmg_button) and hud.btd6_drawer.is_ancestor_of(hud.target_mode_button), "Upgrades and TargetMode must be hosted inside BTD6 Slide-Out Upgrade Drawer")
 	for ctrl_name in ["TopBar", "RightPanel", "BottomBar"]:
 		var ctrl: Control = hud.get_node(ctrl_name)
 		var r := Rect2(ctrl.position, ctrl.size)
@@ -275,11 +277,11 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 
 	# Verify Pixel 11 Pro responsive aspect modes: 20:9 Landscape (1600x720) & 9:20 Portrait Phone (1280x2844)
 	hud.apply_responsive_layout(Vector2(1600.0, 720.0))
-	assert(is_equal_approx(hud.top_bar.size.x, 1180.0) and is_equal_approx(hud.bottom_bar.size.x, 1180.0), "Wide phone floating Top/Bottom HUD must span map width 1180px, got top=%s bot=%s" % [str(hud.top_bar.size), str(hud.bottom_bar.size)])
+	assert(is_equal_approx(hud.top_bar.size.x, 1352.0) and is_equal_approx(hud.bottom_bar.size.x, 1352.0), "Wide phone floating Top/Bottom HUD must span map width 1352px, got top=%s bot=%s" % [str(hud.top_bar.size), str(hud.bottom_bar.size)])
 	assert(is_equal_approx(hud.bottom_bar.size.y, 60.0), "Phone Landscape floating BottomBar must be 60px, got %.1f" % hud.bottom_bar.size.y)
-	assert(hud.right_panel.position == Vector2(1180.0, 0.0) and hud.right_panel.size == Vector2(420.0, 720.0), "Wide phone RightPanel must be full-height 420x720, got pos=%s size=%s" % [str(hud.right_panel.position), str(hud.right_panel.size)])
-	assert(hud.build_buttons_grid.columns == 2 and hud.tower_buttons_grid.columns == 2, "Phone Landscape must use 2-col shop & tower grids")
-	assert(hud.build_blaster_button.custom_minimum_size.y >= 44.0, "Phone landscape shop buttons must be >=44px")
+	assert(hud.right_panel.position == Vector2(1352.0, 0.0) and hud.right_panel.size == Vector2(248.0, 720.0), "Wide phone BTD6 RightPanel must be full-height 248x720, got pos=%s size=%s" % [str(hud.right_panel.position), str(hud.right_panel.size)])
+	assert(hud.build_buttons_grid.columns == 2 and hud.fusion_buttons_grid.columns == 2, "Phone Landscape must use 2-col BTD6 shop & fusion grids")
+	assert(hud.build_blaster_button.custom_minimum_size.y >= 64.0, "Phone landscape BTD6 portrait shop tiles must be >=64px")
 	assert(hud.start_wave_button.custom_minimum_size.y >= 46.0, "Phone landscape bottom action buttons must be >=46px")
 	assert(map.scale.x >= 1.24, "20:9 Phone Landscape map must zoom UP (>=1.24x) with floating HUD (got %.3f)" % map.scale.x)
 	for ctrl_name in ["TopBar", "RightPanel", "BottomBar"]:
@@ -294,10 +296,9 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 	assert(is_equal_approx(hud.top_bar.size.y, 108.0), "Portrait TopBar must use compact 2-row height (108px), got %.1f" % hud.top_bar.size.y)
 	assert(map.scale.x > 1.35 and is_equal_approx(map.position.y, 148.0), "Portrait map must start under safe area + top margin, got pos=%s scale=%s" % [str(map.position), str(map.scale)])
 	assert(hud.top_controls_row.visible, "Portrait TopBar must split controls onto dedicated Row 2")
-	assert(hud.build_buttons_grid.columns == 2, "Portrait shop must use 2-column grid")
-	assert(hud.tower_buttons_grid.columns == 2, "Portrait tower upgrades must use 2-column grid")
+	assert(hud.build_buttons_grid.columns == 4 and hud.fusion_buttons_grid.columns == 4, "Portrait BTD6 shop tray must use 4-column portrait tile grid")
 	assert(hud.bottom_actions_grid.columns == 4, "Portrait bottom bar must use 1-row 4-button icon bar")
-	assert(hud.build_blaster_button.custom_minimum_size.y >= 84.0, "Portrait shop buttons must be chunky thumb targets (>=84px)")
+	assert(hud.build_blaster_button.custom_minimum_size.y >= 100.0, "Portrait shop buttons must be chunky thumb targets (>=100px)")
 	assert(hud.start_wave_button.custom_minimum_size.y >= 90.0, "Portrait bottom buttons must be chunky thumb targets (>=90px)")
 	assert(hud.right_panel.position.x == 0.0 and is_equal_approx(hud.right_panel.size.x, 1280.0))
 	assert(hud.right_panel.position.y >= map.position.y + GameMap.MAP_HEIGHT * map.scale.y - 1.0)
@@ -311,8 +312,8 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
 	assert(hud.build_buttons_grid.columns == 2 and hud.bottom_actions_grid.columns == 5)
-	assert(hud.right_panel.size == Vector2(320.0, 720.0), "Desktop restore mismatch: rp=%s rp_min=%s" % [str(hud.right_panel.size), str(hud.right_panel.get_combined_minimum_size())])
-	assert(map.scale.x >= 1.02 and map.get_viewport_rect_screen().size == Vector2(960.0, 720.0))
+	assert(hud.right_panel.size == Vector2(224.0, 720.0), "Desktop restore mismatch: rp=%s rp_min=%s" % [str(hud.right_panel.size), str(hud.right_panel.get_combined_minimum_size())])
+	assert(map.scale.x >= 1.10 and map.get_viewport_rect_screen().size == Vector2(1056.0, 720.0))
 
 	# Verify Start Menu + Startup Full-Screen Guide Vex greeting & Dismiss button fit inside all 3 viewports!
 	hud.open_start_menu()
@@ -1909,8 +1910,8 @@ func _test_j_v2_btd5_evolution() -> void:
 	hud._last_wave_intel_sig = ""
 	hud._refresh_wave_intel_card()
 	assert(hud.wave_intel_card != null and hud.wave_intel_card.visible, "NextWaveIntelCard must stay visible during BUILD phase")
-	assert(hud.wave_intel_card.get_parent() == hud.get_node("RightPanel/Margin/VBox"), "NextWaveIntelCard must be docked inside Top-Right RightPanel (never floating over battlefield)")
-	assert(not hud.preview_body_label.visible, "Redundant plain-text PreviewBodyLabel must stay hidden when docked visual Wave Intel is mounted")
+	assert(hud.wave_intel_card.get_parent() == hud, "NextWaveIntelCard must float cleanly on HUD in BTD6 layout")
+	assert(not hud.preview_body_label.visible and not hud.preview_title_label.visible, "Redundant plain-text preview labels must stay hidden when visual Wave Intel is active")
 	assert(not hud.zoom_bar.visible, "Zoom buttons bar must stay hidden")
 	assert(hud.wave_intel_title_label.text.contains("CLOAKED") and not hud.wave_intel_title_label.text.contains("WAVE 11"), "Wave 11 NextWaveIntelCard must warn about Cloaked without repeating the wave number: %s" % hud.wave_intel_title_label.text)
 	assert(hud.wave_intel_bounty_label.text.begins_with("Approx. Income: $"), "Wave bounty must say Approx. Income: $X, got: %s" % hud.wave_intel_bounty_label.text)
@@ -2001,7 +2002,7 @@ func _test_j_v2_btd5_evolution() -> void:
 	assert(not rel_b.can_detect_cloaked(), "Lv0 Relay must not grant [CAMO] before Range Lv2")
 	map.select_tower_unit(rel_1)
 	hud._refresh_all()
-	assert(hud.upg_dmg_button.text.contains("Amp") and hud.upg_rng_button.text.contains("Radius") and hud.upg_spd_button.text.contains("Overdrive"), "Relay inspector must show Amp/Radius/Overdrive labels")
+	assert(hud.btd6_drawer.visible and hud.btd6_drawer.track_rows["damage"]["track_lbl"].text.contains("Fire Control") and hud.btd6_drawer.track_rows["fire_rate"]["track_lbl"].text.contains("Logistics Hub") and hud.btd6_drawer.track_rows["range"]["track_lbl"].text.contains("Radar Network"), "Relay BTD6 drawer must show Fire Control/Logistics Hub/Radar Network track labels")
 	assert(rel_1.start_upgrade("range") and rel_1.start_upgrade("range"), "Relay Range Lv2 upgrade must succeed")
 	assert(rel_b.can_detect_cloaked(), "Relay Range Lv2 must share [CAMO] to all linked towers!")
 	map.select_tower_unit(rel_b)
@@ -2037,8 +2038,8 @@ func _test_j_v2_btd5_evolution() -> void:
 	assert(hud.tower_status_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART, "TowerStatusLabel must word-wrap!")
 	assert(not hud.tower_status_label.text.contains("[CAMO]") and not hud.tower_status_label.text.contains("MIB"), "Relay buff label must use plain terms, got: %s" % hud.tower_status_label.text)
 	for vp_case in [
-		{"sz": Vector2(1280.0, 720.0), "max_w": 321.0, "tag": "desk_relay"},
-		{"sz": Vector2(1600.0, 720.0), "max_w": 421.0, "tag": "wide_relay"},
+		{"sz": Vector2(1280.0, 720.0), "max_w": 225.0, "tag": "desk_relay"},
+		{"sz": Vector2(1600.0, 720.0), "max_w": 249.0, "tag": "wide_relay"},
 		{"sz": Vector2(1280.0, 2844.0), "max_w": 1281.0, "tag": "port_relay"},
 	]:
 		hud.apply_responsive_layout(vp_case["sz"])
@@ -2047,6 +2048,11 @@ func _test_j_v2_btd5_evolution() -> void:
 		assert(hud.right_panel.size.x <= float(vp_case["max_w"]), "RightPanel blew out in %s: size=%s" % [str(vp_case["tag"]), str(hud.right_panel.size)])
 		var ov_list: Array[Dictionary] = hud.audit_ui_bounds(str(vp_case["tag"]), false)
 		assert(ov_list.is_empty(), "HUD overflow detected in %s: %s" % [str(vp_case["tag"]), str(ov_list)])
+	# Verify BTD6 Codex opens & navigates cleanly across all 35 towers
+	hud.open_btd6_upgrade_codex("blaster+mortar")
+	await get_tree().process_frame
+	assert(hud.btd6_codex.visible and hud.btd6_codex.header_title.text.contains("FLAK BARRAGE"), "BTD6 Codex must open directly to requested fusion tree")
+	assert(hud.handle_back_request() and not hud.btd6_codex.visible, "Back request must cleanly close BTD6 Codex")
 	hud.apply_responsive_layout(Vector2(1280.0, 720.0))
 	await get_tree().process_frame
 	# Verify AnalyticsManager UI overflow telemetry records & deduplicates cleanly
