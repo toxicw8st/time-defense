@@ -44,7 +44,7 @@ const WAVES: Array[Dictionary] = [
 		"note": "20 Rushers (s$40, b$120)",
 		"target_s_dollars": 40,
 		"tracks": [
-			{"type": "rusher", "count": 20, "interval": 0.70, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "rusher", "count": 20, "interval": 0.84, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
 		],
 	},
 	{
@@ -112,7 +112,7 @@ const WAVES: Array[Dictionary] = [
 		"note": "BOSS WAVE: 4 Juggernauts, 8 Crawlers, 14 Rushers (s$196, b$300)",
 		"target_s_dollars": 196,
 		"tracks": [
-			{"type": "juggernaut", "count": 4, "interval": 12.0, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
+			{"type": "juggernaut", "count": 4, "interval": 13.5, "group_size": 0, "group_delay": 0.0, "start_delay": 0.0},
 			{"type": "crawler", "count": 8, "interval": 0.45, "group_size": 4, "group_delay": 3.5, "start_delay": 1.5},
 			{"type": "rusher", "count": 14, "interval": 2.20, "group_size": 0, "group_delay": 0.0, "start_delay": 2.5},
 		],

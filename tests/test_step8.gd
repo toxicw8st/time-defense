@@ -1769,8 +1769,8 @@ func _test_j_v2_btd5_evolution() -> void:
 	GameState.mission.economy["money"] = 4000
 	wm._lives_at_wave_start = GameState.mission.lives
 	wm._complete_current_wave()
-	# Expected: W20 stipend ($40 + 6*20 = $160) + Clean-wave 12% of W20 b$ + Bank 10% of $4,000 ($400) > $560!
-	assert(GameState.mission.economy["money"] >= 4560, "T3 Temporal Bank + W20 stipend must grant compound bank interest + clear bonus (got $%d)" % GameState.mission.economy["money"])
+	# Expected: W20 stipend ($40 + 6*20 = $160) + Clean-wave 12% of W20 b$ + Bank 8% of $4,000 ($320) > $480!
+	assert(GameState.mission.economy["money"] >= 4480, "T3 Temporal Bank + W20 stipend must grant compound bank interest + clear bonus (got $%d)" % GameState.mission.economy["money"])
 
 	# Verify BTD5 kill-bounty brackets
 	GameState.mission.wave_number = 10

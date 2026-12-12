@@ -1715,7 +1715,7 @@ const ENEMIES: Dictionary = {
 		"name": "Megala-Moth",
 		"spawn_cost_s": 420,
 		"bounty_b": 1000,
-		"base_hp": 135000.0, # Armored central body (Strongest); each intact wing adds +15% speed & +10% Body DR!
+		"base_hp": 185000.0, # Armored central body (Strongest); each intact wing adds +15% speed & +10% Body DR!
 		"speed_mult": 0.90,
 		"speed": BASE_UNIT_SPEED_PX * 0.90,
 		"armour_label": "FINAL BOSS • 5 Hit Zones",
@@ -1731,7 +1731,7 @@ const ENEMIES: Dictionary = {
 		"name": "Megala-Moth Wing",
 		"spawn_cost_s": 0,
 		"bounty_b": 250,
-		"base_hp": 22000.0, # Mutated wing hit-zone (First = Front Wings, Last = Rear Wings)
+		"base_hp": 30000.0, # Mutated wing hit-zone (First = Front Wings, Last = Rear Wings)
 		"speed_mult": 0.90,
 		"speed": BASE_UNIT_SPEED_PX * 0.90,
 		"armour_label": "Mutated • Boss Wing",
@@ -2026,23 +2026,23 @@ const REFINERY_TIERS: Dictionary = {
 		"name": "Temporal Bank",
 		"cost": 1150,
 		"build_time": 10.0,
-		"income_per_tick": 6,   # $1.50/s per refinery (6x!)
-		"rate_per_sec": 1.50,
+		"income_per_tick": 5,   # $1.25/s per refinery (5x)
+		"rate_per_sec": 1.25,
 		"clean_wave_bonus_pct": 0.12,
-		"bank_interest_pct": 0.10,
-		"bank_interest_cap": 650,
-		"desc": "6x Refinery income ($1.50/s) plus wave-end Bank interest (up to +$650/wave).",
+		"bank_interest_pct": 0.08,
+		"bank_interest_cap": 450,
+		"desc": "5x Refinery income ($1.25/s) plus wave-end Bank interest (up to +$450/wave).",
 	},
 	4: {
 		"name": "Singularity Mint",
 		"cost": 2900,
 		"build_time": 13.0,
-		"income_per_tick": 9,   # $2.25/s per refinery (9x!)
-		"rate_per_sec": 2.25,
-		"clean_wave_bonus_pct": 0.15,
-		"bank_interest_pct": 0.12,
-		"bank_interest_cap": 1100,
-		"desc": "9x Refinery income ($2.25/s) plus big Bank interest (up to +$1,100/wave) to fund Apex towers.",
+		"income_per_tick": 7,   # $1.75/s per refinery (7x)
+		"rate_per_sec": 1.75,
+		"clean_wave_bonus_pct": 0.12,
+		"bank_interest_pct": 0.10,
+		"bank_interest_cap": 700,
+		"desc": "7x Refinery income ($1.75/s) plus strong Bank interest (up to +$700/wave) to fund Apex towers.",
 	},
 }
 

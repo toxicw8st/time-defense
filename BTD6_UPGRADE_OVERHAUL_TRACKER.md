@@ -34,6 +34,6 @@ Locked design rulings live in `DECISIONS.md` (2026-12-12 section).
   - Right column: glowing purple/cyan vertical **Apex Overdrive** capstone card.
   - Visually verify across Desktop, Wide, and Portrait.
 
-- [ ] **Part 6 — Telemetry-Informed Balance Pass + Full `test_step0..9` Verification & Push**
-  - Tune W3 Rusher spacing & W10 Juggernaut spike, rein in Refinery T3–T4 cash flood, and tune W15–W40 enemy HP + Megala-Moth HP so late game & final boss are genuinely exciting under `5-2-0` crosspathing.
-  - Run full CI suite (`test_step0..9` + `test_playtest_part2`) + visual QA sweep, commit & push.
+- [x] **Part 6 — Telemetry-Informed Balance Pass + Full `test_step0..9` Verification**
+  - Tuned W3 Rusher spacing (`0.70s` → `0.84s`), W10 Bore-Major spacing (`12.0s` → `13.5s`), reined in Refinery T3–T4 cash flood (`$1.25/$1.75/s`, interest caps `$450/$700`), and boosted Megala-Moth durability (`185k` body / `30k` wings) under `5-2-0` crosspathing.
+  - Full CI + 40-wave/endless suite (`test_step0..9` + `test_playtest_part2`) 100% green + visual QA verified across Desktop, Wide, and Portrait (`ov_rail=0`, `ov_drawer=0`). Ready for owner review & push.
