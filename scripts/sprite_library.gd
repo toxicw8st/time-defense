@@ -212,6 +212,32 @@ static func get_hud_icon(kind: String, icon_size: int = 24) -> ImageTexture:
 	return out_tex
 
 
+## Loads a custom painted die-cut tower upgrade icon from
+## res://assets/sprites/icons/upgrades/<base_tower>_<track>_<1..5>.png.
+## Fusion towers inherit their primary parent tower's track upgrade icons.
+static func get_upgrade_icon(tower_type: String, track_key: String, tier: int, icon_size: int = 24) -> ImageTexture:
+	var base_key: String = tower_type.split("+")[0] if tower_type.contains("+") else tower_type
+	var clamped_tier: int = clampi(tier, 1, 5)
+	var cache_key: String = "upg:%s:%s:%d:%d" % [base_key, track_key, clamped_tier, icon_size]
+	if _icon_cache.has(cache_key):
+		return _icon_cache[cache_key]
+	var tex: Texture2D = _load_tex("%sicons/upgrades/%s_%s_%d.png" % [ROOT, base_key, track_key, clamped_tier])
+	if tex == null:
+		_icon_cache[cache_key] = null
+		return null
+	var src_img: Image = tex.get_image()
+	if src_img == null or src_img.is_empty():
+		_icon_cache[cache_key] = null
+		return null
+	var copy_img: Image = src_img.duplicate()
+	copy_img.convert(Image.FORMAT_RGBA8)
+	if copy_img.get_width() != icon_size or copy_img.get_height() != icon_size:
+		copy_img.resize(icon_size, icon_size, Image.INTERPOLATE_LANCZOS)
+	var out_tex := ImageTexture.create_from_image(copy_img)
+	_icon_cache[cache_key] = out_tex
+	return out_tex
+
+
 ## Builds a crisp cached UI badge thumbnail from any custom sprite texture.
 static func get_ui_badge_icon(kind: String, icon_size: int = 28) -> ImageTexture:
 	var hud_icon: ImageTexture = get_hud_icon(kind, icon_size)

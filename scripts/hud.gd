@@ -2691,15 +2691,31 @@ func _populate_codex_towers(q: String, is_port: bool) -> void:
 			th.add_theme_color_override("font_color", scol)
 			tv.add_child(th)
 			var tiers: Array = ab_tracks.get(sk, [])
+			var upg_ic_px: int = 26 if is_port else 22
 			for ti in range(tiers.size()):
 				var td: Dictionary = tiers[ti]
 				var tcost: int = Balance.get_tower_upgrade_cost(sk, ti, tk)
+				var row_h := HBoxContainer.new()
+				row_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row_h.add_theme_constant_override("separation", 5)
+				var u_tex: Texture2D = SpriteLibrary.get_upgrade_icon(tk, sk, ti + 1, upg_ic_px)
+				if u_tex == null:
+					u_tex = UIIcons.create_icon(sk, upg_ic_px)
+				var u_pic := TextureRect.new()
+				u_pic.texture = u_tex
+				u_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				u_pic.custom_minimum_size = Vector2(upg_ic_px, upg_ic_px)
+				u_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				u_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+				row_h.add_child(u_pic)
 				var tl := Label.new()
+				tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				tl.add_theme_font_size_override("font_size", 10)
 				tl.add_theme_color_override("font_color", Color(0.90, 0.95, 1.0))
 				tl.text = "%d. %s ($%d): %s" % [ti + 1, str(td["name"]), tcost, str(td["desc"])]
-				tv.add_child(tl)
+				row_h.add_child(tl)
+				tv.add_child(row_h)
 			tracks_box.add_child(tpanel)
 		recipes_list_box.add_child(card)
 
@@ -6106,7 +6122,11 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 	var parents: Array[String] = TowerAbilitiesData.get_parent_base_keys(tower.tower_type)
 	var is_combo_t: bool = parents.size() > 1
 	var track_name: String = TowerAbilitiesData.get_track_name(tower.tower_type, key)
-	if key == "range":
+	var display_tier: int = clampi(lvl + 1, 1, Balance.TOWER_UPGRADE_MAX_LEVEL)
+	var custom_upg_ic: ImageTexture = SpriteLibrary.get_upgrade_icon(tower.tower_type, key, display_tier, 24)
+	if custom_upg_ic != null:
+		btn.icon = custom_upg_ic
+	elif key == "range":
 		var has_or_unlocks_cloak: bool = false
 		if tower.is_pure_support_tower():
 			has_or_unlocks_cloak = bool(tower.get_provided_aura().get("camo", false)) or lvl == 1
@@ -6114,6 +6134,8 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 			has_or_unlocks_cloak = tower.can_detect_cloaked() or lvl == 1
 		if _icons.has("eye") and _icons.has("range"):
 			btn.icon = _icons["eye"] if has_or_unlocks_cloak else _icons["range"]
+	elif _icons.has(key):
+		btn.icon = _icons[key]
 	if lvl >= Balance.TOWER_UPGRADE_MAX_LEVEL:
 		var max_info: Dictionary = TowerAbilitiesData.get_tier_info(tower.tower_type, key, Balance.TOWER_UPGRADE_MAX_LEVEL)
 		var max_ab_name: String = str(max_info.get("name", title))
