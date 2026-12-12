@@ -126,6 +126,8 @@ var _armed_style_state: Dictionary = {"blaster": false, "mortar": false, "laser"
 var _drag_candidate_type: String = ""
 var _drag_start_screen_pos: Vector2 = Vector2.ZERO
 var _is_dragging_tower: bool = false
+var _suppress_build_press_until_ms: int = 0
+var _swallow_emulated_mouse_until_ms: int = 0
 
 var start_menu_overlay: PanelContainer = null
 var start_level_buttons: Array[Button] = []
@@ -5290,6 +5292,11 @@ func _input(event: InputEvent) -> void:
 				else:
 					# Brief tap elsewhere without dragging leaves the red ghost right where it was (never teleports!)
 					map_ref.cancel_drag_placement()
+				_suppress_build_press_until_ms = Time.get_ticks_msec() + 280
+				if event is InputEventScreenTouch:
+					_swallow_emulated_mouse_until_ms = Time.get_ticks_msec() + 280
+				if get_viewport() != null:
+					get_viewport().gui_release_focus()
 				_refresh_all()
 				get_viewport().set_input_as_handled()
 				return
@@ -5380,6 +5387,10 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION and Time.get_ticks_msec() < _swallow_emulated_mouse_until_ms:
+		get_viewport().set_input_as_handled()
+		return
+
 	if _drag_candidate_type != "":
 		var is_emulated_drag_mouse: bool = (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)
 		if is_emulated_drag_mouse:
@@ -5395,6 +5406,9 @@ func _input(event: InputEvent) -> void:
 				if _drag_is_touch and _drag_started_in_right_panel and _current_layout_mode != "portrait" and absf(delta_v.y) > absf(delta_v.x) * 1.25:
 					_drag_candidate_type = ""
 					_is_dragging_tower = false
+					_suppress_build_press_until_ms = Time.get_ticks_msec() + 280
+					if map_ref != null:
+						map_ref.set_pending_build_type("")
 					return
 				_is_dragging_tower = true
 				if map_ref != null:
@@ -5408,16 +5422,23 @@ func _input(event: InputEvent) -> void:
 				return
 		elif (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) or (event is InputEventScreenTouch and not event.pressed):
 			var was_dragging: bool = _is_dragging_tower
+			var was_touch_drag: bool = _drag_is_touch
 			if was_dragging and map_ref != null:
 				var dropped_in_shop: bool = (right_panel != null and right_panel.visible and right_panel.get_global_rect().has_point(event.position))
 				if dropped_in_shop:
 					map_ref.cancel_drag_placement()
 					map_ref.cancel_staged_placement()
+					map_ref.set_pending_build_type("")
 				else:
 					# Instant drop-to-place when valid; invalid/track drops stay parked in RED (no popup buttons!) so player can drag anywhere to slide off-track!
 					map_ref.stage_drag_placement(_drag_candidate_type, event.position)
 					if map_ref.is_staged_placement_valid():
 						map_ref.confirm_staged_placement()
+				_suppress_build_press_until_ms = Time.get_ticks_msec() + 280
+				if was_touch_drag:
+					_swallow_emulated_mouse_until_ms = Time.get_ticks_msec() + 280
+				if get_viewport() != null:
+					get_viewport().gui_release_focus()
 				_refresh_placement_confirm_ui()
 				_refresh_all()
 			_drag_candidate_type = ""
@@ -6570,6 +6591,10 @@ func _on_refinery_tech_pressed() -> void:
 func _build_tower(tower_type: String) -> void:
 	if map_ref == null:
 		return
+	if Time.get_ticks_msec() < _suppress_build_press_until_ms:
+		return
+	if get_viewport() != null:
+		get_viewport().gui_release_focus()
 	map_ref.cancel_staged_placement()
 	if _selected_pad_idx >= 0 and _selected_pad_idx < map_ref.pad_occupancy.size() and map_ref.pad_occupancy[_selected_pad_idx] == null:
 		map_ref.build_tower_on_pad(_selected_pad_idx, tower_type)

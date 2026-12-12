@@ -690,6 +690,7 @@ func cancel_drag_placement() -> void:
 	drag_merge_target = null
 	drag_merge_combo_type = ""
 	hovered_pad_index = -1
+	pending_build_type = ""
 	queue_redraw()
 
 
@@ -815,6 +816,7 @@ func cancel_staged_placement() -> void:
 	staged_merge_cost = 0
 	staged_valid = false
 	staged_status_reason = ""
+	pending_build_type = ""
 	if was_staged:
 		staged_placement_changed.emit(false)
 		queue_redraw()
@@ -1408,6 +1410,15 @@ func _on_map_gui_input(event: InputEvent) -> void:
 					GameState.event_logged.emit(rsn2)
 				map_click_area.accept_event()
 				return
+			# If player clicked directly on an existing non-combinable tower (e.g. combo tower or selecting a tower),
+			# select it & disarm cleanly instead of nudging a duplicate tower next to it!
+			var clicked_existing_armed: TowerUnit = _find_tower_at(local_pos)
+			if clicked_existing_armed != null:
+				pending_build_type = ""
+				inspect_enemy(null)
+				select_tower_unit(clicked_existing_armed)
+				map_click_area.accept_event()
+				return
 			var clicked_pad_armed: int = _find_pad_at(local_pos)
 			if clicked_pad_armed != -1 and pad_occupancy[clicked_pad_armed] == null:
 				build_tower_on_pad(clicked_pad_armed, pending_build_type)
@@ -1576,6 +1587,8 @@ func build_tower_on_pad(pad_idx: int, tower_type: String) -> TowerUnit:
 	GameState.record_tower_constructed(tower_type)
 	recompute_support_auras()
 	preview_tower_type = ""
+	pending_build_type = ""
+	selected_drop_pos = Vector2(-1.0, -1.0)
 	if AnalyticsManager != null:
 		AnalyticsManager.record_tower_build(tower_type, cost, get_zone_label_for_pad(pad_idx))
 	select_pad(pad_idx)
@@ -1609,6 +1622,8 @@ func build_tower_in_zone(drop_pos: Vector2, tower_type: String, zone_idx: int = 
 	GameState.record_tower_constructed(tower_type)
 	recompute_support_auras()
 	preview_tower_type = ""
+	pending_build_type = ""
+	selected_drop_pos = Vector2(-1.0, -1.0)
 	selected_zone_index = zone_idx
 	if AnalyticsManager != null:
 		var zlbl: String = str(active_placement_zones[zone_idx]["label"]) if (zone_idx >= 0 and zone_idx < active_placement_zones.size()) else str(eval.get("zone_label", ""))
