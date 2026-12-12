@@ -197,6 +197,9 @@ var pause_sfx_volume_slider: HSlider = null
 var pause_sfx_volume_label: Label = null
 var pause_music_volume_slider: HSlider = null
 var pause_music_volume_label: Label = null
+var pause_voice_volume_slider: HSlider = null
+var pause_voice_volume_label: Label = null
+var pause_voice_mute_check: CheckBox = null
 var pause_reduce_shake_check: CheckBox = null
 var pause_reduce_flashes_check: CheckBox = null
 var comms_toast_panel: PanelContainer = null
@@ -207,7 +210,11 @@ var _comms_timer: float = 0.0
 var _comms_cooldown: float = 0.0
 var _comms_last_wave_banter: int = -1
 var _vo_player: AudioStreamPlayer = null
+var _squelch_player: AudioStreamPlayer = null
 var _vo_cache: Dictionary = {}
+var _vo_queue: Array[Dictionary] = []
+var _vo_gap_timer: float = 0.0
+var _vo_allow_end_overlay: bool = false
 var _mid_wave_banter_timer: float = 0.0
 var _wave_had_leak: bool = false
 var citadel_overlay: PanelContainer = null
@@ -1280,6 +1287,54 @@ func _build_start_menu() -> void:
 			GameState.save_meta_progress()
 		)
 		audio_row.add_child(pause_music_volume_slider)
+
+		var voice_row := HBoxContainer.new()
+		voice_row.name = "PauseVoiceRow"
+		voice_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		voice_row.add_theme_constant_override("separation", 10)
+		audio_vb.add_child(voice_row)
+
+		pause_voice_volume_label = Label.new()
+		pause_voice_volume_label.name = "PauseVoiceVolumeLabel"
+		pause_voice_volume_label.text = "Voice: %d%%" % int(round(GameState.voice_volume * 100.0))
+		pause_voice_volume_label.custom_minimum_size = Vector2(78.0, 0.0)
+		pause_voice_volume_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		voice_row.add_child(pause_voice_volume_label)
+
+		pause_voice_volume_slider = HSlider.new()
+		pause_voice_volume_slider.name = "PauseVoiceVolumeSlider"
+		pause_voice_volume_slider.min_value = 0.0
+		pause_voice_volume_slider.max_value = 100.0
+		pause_voice_volume_slider.step = 5.0
+		pause_voice_volume_slider.value = round(GameState.voice_volume * 100.0)
+		pause_voice_volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pause_voice_volume_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pause_voice_volume_slider.custom_minimum_size = Vector2(120.0, 24.0)
+		pause_voice_volume_slider.value_changed.connect(func(v: float) -> void:
+			GameState.voice_volume = clampf(v / 100.0, 0.0, 1.0)
+			if pause_voice_volume_label != null:
+				pause_voice_volume_label.text = "Voice: %d%%" % int(round(v))
+			_apply_voice_volume()
+		)
+		pause_voice_volume_slider.drag_ended.connect(func(_changed: bool) -> void:
+			GameState.save_meta_progress()
+			_play_radio_squelch(true)
+		)
+		voice_row.add_child(pause_voice_volume_slider)
+
+		pause_voice_mute_check = CheckBox.new()
+		pause_voice_mute_check.name = "PauseVoiceMuteCheck"
+		pause_voice_mute_check.text = "Mute Voices"
+		pause_voice_mute_check.button_pressed = GameState.voice_muted
+		UIIcons.style_checkbox(pause_voice_mute_check, Color(1.0, 0.80, 0.36))
+		pause_voice_mute_check.toggled.connect(func(on: bool) -> void:
+			GameState.voice_muted = on
+			_apply_voice_volume()
+			if on:
+				_stop_voice_playback()
+			GameState.save_meta_progress()
+		)
+		voice_row.add_child(pause_voice_mute_check)
 
 		var gp_card := PanelContainer.new()
 		gp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3406,11 +3461,83 @@ func _build_comms_toast_ui() -> void:
 	if _vo_player == null:
 		_vo_player = AudioStreamPlayer.new()
 		_vo_player.name = "CommsVoicePlayer"
-		_vo_player.bus = &"SFX"
-		_vo_player.volume_db = 1.5
+		_vo_player.bus = &"Master"
 		_vo_player.max_polyphony = 1
-		_vo_player.process_mode = Node.PROCESS_MODE_PAUSABLE
+		_vo_player.process_mode = Node.PROCESS_MODE_ALWAYS
+		_vo_player.finished.connect(_on_vo_finished)
 		add_child(_vo_player)
+	if _squelch_player == null:
+		_squelch_player = AudioStreamPlayer.new()
+		_squelch_player.name = "CommsRadioSquelchPlayer"
+		_squelch_player.bus = &"Master"
+		_squelch_player.max_polyphony = 2
+		_squelch_player.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(_squelch_player)
+	_apply_voice_volume()
+
+
+func _apply_voice_volume() -> void:
+	var g: float = clampf(GameState.voice_volume, 0.0, 1.0)
+	var muted: bool = GameState.voice_muted or g <= 0.001
+	var lin: float = 0.0 if muted else (g * g)
+	if _vo_player != null:
+		_vo_player.volume_db = -80.0 if muted else (linear_to_db(lin) + 1.5)
+	if _squelch_player != null:
+		_squelch_player.volume_db = -80.0 if muted else (linear_to_db(lin) - 4.5)
+
+
+func _stop_voice_playback() -> void:
+	_vo_queue.clear()
+	_vo_gap_timer = 0.0
+	_vo_allow_end_overlay = false
+	if _vo_player != null:
+		_vo_player.stop()
+	if _squelch_player != null:
+		_squelch_player.stop()
+
+
+func _play_radio_squelch(is_open: bool) -> void:
+	if DisplayServer.get_name() == "headless" or _squelch_player == null:
+		return
+	if GameState.voice_muted or GameState.voice_volume <= 0.001:
+		return
+	var st: AudioStream = _load_vo_stream("radio_open" if is_open else "radio_close")
+	if st != null:
+		_squelch_player.stream = st
+		_squelch_player.play()
+
+
+func _on_vo_finished() -> void:
+	_play_radio_squelch(false)
+	if not _vo_queue.is_empty():
+		_vo_gap_timer = 0.28
+
+
+func play_comms_sequence(beats: Array, allow_during_end: bool = false) -> void:
+	if beats.is_empty():
+		return
+	_stop_voice_playback()
+	_vo_allow_end_overlay = allow_during_end
+	for b in beats:
+		if b is Dictionary:
+			_vo_queue.append(b)
+	_play_next_queued_beat()
+
+
+func _play_next_queued_beat() -> void:
+	if _vo_queue.is_empty():
+		_vo_allow_end_overlay = false
+		return
+	var beat: Dictionary = _vo_queue.pop_front()
+	var vid: String = str(beat.get("id", ""))
+	var spk: String = str(beat.get("speaker", "earl"))
+	var txt: String = str(beat.get("text", ""))
+	if _vo_allow_end_overlay:
+		_play_vo_clip(vid, true)
+	elif txt != "":
+		show_custom_comms(spk, txt, 5.4, true, vid)
+	else:
+		_play_vo_clip(vid, true)
 
 
 func _load_vo_stream(vo_id: String) -> AudioStream:
@@ -3435,17 +3562,19 @@ func _play_vo_clip(vo_id: String, force_priority: bool) -> float:
 		return 0.0
 	if DisplayServer.get_name() == "headless":
 		return 0.0
-	if SfxManager != null and SfxManager.muted:
+	if GameState.voice_muted or GameState.voice_volume <= 0.001:
 		return 0.0
 	if _vo_player.playing and not force_priority:
 		return 0.0
 	var st: AudioStream = _load_vo_stream(vo_id)
 	if st == null:
 		return 0.0
+	_apply_voice_volume()
 	_vo_player.stop()
+	_play_radio_squelch(true)
 	_vo_player.stream = st
 	_vo_player.play()
-	var dur: float = maxf(1.5, st.get_length())
+	var dur: float = maxf(1.2, st.get_length())
 	if SfxManager != null and SfxManager.has_method("duck_music"):
 		SfxManager.duck_music(-5.5, dur, 0.45)
 	return dur
@@ -3539,6 +3668,21 @@ func _on_lives_lost_comms(_enemy_type: String, _amount: int, _world_pos: Vector2
 	_wave_had_leak = true
 	if not GameState.mission.is_over:
 		var cat: String = "low_lives" if GameState.mission.lives <= 8 else "leak"
+		show_chrono_comms(cat, false)
+
+
+func _on_tower_placed_comms(tower_type: String) -> void:
+	if GameState.mission.is_over or tower_type.contains("+"):
+		return
+	var cat: String = "build_" + tower_type
+	if not ComedyLines.BANTER.has(cat):
+		return
+	var beats: Dictionary = GameState.mission.seen_radio_beats
+	var first_key: String = "first_" + cat
+	if not beats.get(first_key, false):
+		beats[first_key] = true
+		show_chrono_comms(cat, false)
+	elif randf() < 0.25:
 		show_chrono_comms(cat, false)
 
 
@@ -4939,6 +5083,7 @@ func set_references(
 		map_ref.enemy_inspected.connect(_on_enemy_inspected)
 		map_ref.citadel_clicked.connect(_on_citadel_selected)
 		map_ref.staged_placement_changed.connect(_on_staged_placement_changed)
+	map_ref.tower_placed.connect(_on_tower_placed_comms)
 	if wave_manager_ref != null:
 		wave_manager_ref.wave_summary_updated.connect(_on_wave_summary_updated)
 		wave_manager_ref.state_changed.connect(_on_wave_state_changed)
@@ -5306,6 +5451,14 @@ func _has_active_hud_timers() -> bool:
 
 
 func _process(delta: float) -> void:
+	var real_dt_all: float = delta / maxf(0.1, Engine.time_scale)
+	var pause_vo_now: bool = get_tree().paused and not _vo_allow_end_overlay
+	if _vo_player != null and _vo_player.playing:
+		_vo_player.stream_paused = pause_vo_now
+	if _vo_gap_timer > 0.0 and not pause_vo_now:
+		_vo_gap_timer = maxf(0.0, _vo_gap_timer - real_dt_all)
+		if _vo_gap_timer <= 0.0:
+			_play_next_queued_beat()
 	if not get_tree().paused:
 		_pulse_accum += delta
 		if _banner_timer > 0.0:
@@ -7572,7 +7725,7 @@ func _on_wave_state_changed(new_state: int) -> void:
 				pass
 			elif w_now == 1 and not beats.get("sector_log", false):
 				beats["sector_log"] = true
-				show_custom_comms("helper", ComedyLines.get_level_lore(GameState.selected_map_level), 7.2, true)
+				play_comms_sequence(ComedyLines.get_sector_intro(GameState.selected_map_level), false)
 			elif Balance.get_rift_surge_tier(w_now) > 0 and ((w_now - Balance.ENDLESS_RIFT_START_WAVE) % Balance.ENDLESS_RIFT_SURGE_INTERVAL) == 0:
 				show_chrono_comms("rift_surge", true)
 			elif cnts.has("stalker") and w_now == 11:
@@ -7815,6 +7968,12 @@ func _toggle_pause_menu() -> void:
 			pause_music_volume_slider.set_value_no_signal(round(GameState.music_volume * 100.0))
 		if pause_music_volume_label != null:
 			pause_music_volume_label.text = "Music: %d%%" % int(round(GameState.music_volume * 100.0))
+		if pause_voice_volume_slider != null:
+			pause_voice_volume_slider.set_value_no_signal(round(GameState.voice_volume * 100.0))
+		if pause_voice_volume_label != null:
+			pause_voice_volume_label.text = "Voice: %d%%" % int(round(GameState.voice_volume * 100.0))
+		if pause_voice_mute_check != null:
+			pause_voice_mute_check.set_pressed_no_signal(GameState.voice_muted)
 		if pause_reduce_shake_check != null:
 			pause_reduce_shake_check.set_pressed_no_signal(GameState.reduce_screen_shake)
 		if pause_reduce_flashes_check != null:
@@ -7838,8 +7997,7 @@ func _on_mission_ended(outcome: String, reason: String) -> void:
 		move_child(end_overlay, get_child_count() - 1)
 	if comms_toast_panel != null:
 		comms_toast_panel.visible = false
-	if _vo_player != null:
-		_vo_player.stop()
+	_stop_voice_playback()
 	if enemy_inspector_panel != null:
 		enemy_inspector_panel.visible = false
 	end_overlay.visible = true
@@ -7871,6 +8029,9 @@ func _on_mission_ended(outcome: String, reason: String) -> void:
 
 	var best_w: int = GameState.get_level_best_wave(GameState.selected_map_level)
 	var review: Dictionary = ComedyLines.get_end_of_run_review(outcome, m)
+	var end_vo_beats: Array = review.get("vo_beats", [])
+	if not end_vo_beats.is_empty():
+		play_comms_sequence(end_vo_beats, true)
 	var endless_hint: String = ""
 	if outcome == "won":
 		endless_hint = "Endless Milestones: W45 (+15R) • W50 (+25R) • W60 (+40R) • W75 (+60R)"
@@ -7969,13 +8130,19 @@ func _on_mission_reset() -> void:
 	_last_wave_intel_sig = ""
 	if comms_toast_panel != null:
 		comms_toast_panel.visible = false
-	if _vo_player != null:
-		_vo_player.stop()
+	_stop_voice_playback()
 	_comms_timer = 0.0
 	_comms_cooldown = 0.0
 	_mid_wave_banter_timer = 0.0
 	_wave_had_leak = false
 	_comms_last_wave_banter = -1
+	if pause_voice_volume_slider != null:
+		pause_voice_volume_slider.value = round(GameState.voice_volume * 100.0)
+	if pause_voice_volume_label != null:
+		pause_voice_volume_label.text = "Voice: %d%%" % int(round(GameState.voice_volume * 100.0))
+	if pause_voice_mute_check != null:
+		pause_voice_mute_check.button_pressed = GameState.voice_muted
+	_apply_voice_volume()
 	_selected_pad_idx = -1
 	_selected_tower = null
 	_citadel_selected = false

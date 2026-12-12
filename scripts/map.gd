@@ -7,6 +7,7 @@ signal enemy_inspected(enemy: EnemyUnit)
 signal citadel_clicked
 signal selection_cleared
 signal staged_placement_changed(active: bool)
+signal tower_placed(tower_type: String)
 
 const MAP_WIDTH: float = 940.0
 const MAP_HEIGHT: float = 480.0
@@ -1579,6 +1580,7 @@ func build_tower_on_pad(pad_idx: int, tower_type: String) -> TowerUnit:
 		AnalyticsManager.record_tower_build(tower_type, cost, get_zone_label_for_pad(pad_idx))
 	select_pad(pad_idx)
 	queue_redraw()
+	tower_placed.emit(tower_type)
 	return tower
 
 
@@ -1613,6 +1615,7 @@ func build_tower_in_zone(drop_pos: Vector2, tower_type: String, zone_idx: int = 
 		AnalyticsManager.record_tower_build(tower_type, cost, zlbl)
 	select_tower_unit(tower)
 	queue_redraw()
+	tower_placed.emit(tower_type)
 	return tower
 
 

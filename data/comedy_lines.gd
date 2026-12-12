@@ -92,6 +92,30 @@ const LEVEL_LORE: Dictionary = {
 	5: "LOG 05 // PARADOX CORE. Ambient lunchbox runoff accelerated hive evolution (+15% HP, +10% salvage). Purge lower shaft.",
 }
 
+# --- 2-Beat Voiced Sector Opening Exchanges (Earl + H.E.L.P.E.R.) ---
+const SECTOR_INTROS: Dictionary = {
+	1: [
+		{"id": "intro_s1_helper", "speaker": "helper", "text": "Sector one, Outer Surface. Termites breached the outer airlock. Workshop blast door locked for human safety."},
+		{"id": "intro_s1_earl", "speaker": "earl", "text": "Hey, open the door, I've got my good wrench! Wait... did they head straight for the breakroom?"},
+	],
+	2: [
+		{"id": "intro_s2_helper", "speaker": "helper", "text": "Sector two, Utility Decks. Pests entered the breakroom and consumed your Stasis Lunchbox. Corridor speed elevated."},
+		{"id": "intro_s2_earl", "speaker": "earl", "text": "Wait, they ate my whole lunchbox?! Power coil and tuna melt? Alright, now it's personal!"},
+	],
+	3: [
+		{"id": "intro_s3_helper", "speaker": "helper", "text": "Sector three, Cryo-Coolant. Sub-zero air improves turret optics by eight percent. Workshop heater disabled to conserve power."},
+		{"id": "intro_s3_earl", "speaker": "earl", "text": "Brrr! Helper, turn the heater back on! I'm wearing a flannel shirt in here!"},
+	],
+	4: [
+		{"id": "intro_s4_helper", "speaker": "helper", "text": "Sector four, Smelting Tunnels. Termites ingested furnace slag and gained extra armor. Petty-cash hopper opened."},
+		{"id": "intro_s4_earl", "speaker": "earl", "text": "Great, fireproof bugs. Take the forty bucks out of the coffee jar and build something heavy!"},
+	],
+	5: [
+		{"id": "intro_s5_earl", "speaker": "earl", "text": "Hold on... wiring my lunchbox into the main core supercharged the whole hive! Unplug it right now!"},
+		{"id": "intro_s5_helper", "speaker": "helper", "text": "Negative, Earl. Core removal would halt instant turret fabrication. Recommending higher firepower instead."},
+	],
+}
+
 # --- Meta-Research Workshop Notes ---
 const RESEARCH_FLAVOR: Dictionary = {
 	"rapid_cycling": "Workshop Note: Greased the ammo belts with leftover breakroom cooking spray.",
@@ -284,6 +308,35 @@ const BANTER: Dictionary = {
 	"absurd_combo_annihilator": [
 		{"id": "absurd_combo_annihilator_earl_01", "speaker": "earl", "text": "Did the asteroid just shift three millimeters? ...I mean, yeah! Calculated recoil! Totally meant to do that."},
 	],
+	# --- Snappy Tower-Placement Barks (StarCraft-style Earl unit responses) ---
+	"build_blaster": [
+		{"id": "build_blaster_01", "speaker": "earl", "text": "Blaster bolted down! Classic asteroid rock-chipper."},
+		{"id": "build_blaster_02", "speaker": "earl", "text": "Two barrels, zero fancy math. Let 'em rip!"},
+	],
+	"build_mortar": [
+		{"id": "build_mortar_01", "speaker": "earl", "text": "Parcel cannon's live! Special delivery for the swarm."},
+		{"id": "build_mortar_02", "speaker": "earl", "text": "Short-range freight launcher online. Mind the blast radius."},
+	],
+	"build_laser": [
+		{"id": "build_laser_01", "speaker": "earl", "text": "Mining laser's hot! Do not stare straight into the beam."},
+		{"id": "build_laser_02", "speaker": "earl", "text": "Cranked the rock-cutter past safety limits. Burns through cloaked bugs too!"},
+	],
+	"build_slow": [
+		{"id": "build_slow_01", "speaker": "earl", "text": "Lunchbox cooler's humming! That'll slow 'em down."},
+		{"id": "build_slow_02", "speaker": "earl", "text": "Scaled-up stasis coil online. Keeps pests and sandwiches fresh!"},
+	],
+	"build_railgun": [
+		{"id": "build_railgun_01", "speaker": "earl", "text": "Mail rail's charged! Stand clear of the hallway."},
+		{"id": "build_railgun_02", "speaker": "earl", "text": "Express railgun ready. Hits so hard their front half arrives tomorrow."},
+	],
+	"build_annihilator": [
+		{"id": "build_annihilator_01", "speaker": "earl", "text": "Heavy MAC cannon bolted down! Mind your fillings."},
+		{"id": "build_annihilator_02", "speaker": "earl", "text": "Mach-twenty parcel launcher online. Point it at the big ugly ones."},
+	],
+	"build_relay": [
+		{"id": "build_relay_01", "speaker": "earl", "text": "Intercom hub's live! Sharing aim math with nearby turrets."},
+		{"id": "build_relay_02", "speaker": "earl", "text": "Command Relay online. Push Range to level two and everybody sees cloaked bugs!"},
+	],
 }
 
 static var _banter_decks: Dictionary = {}
@@ -337,6 +390,10 @@ static func pick_banter(category: String) -> Dictionary:
 	}
 
 
+static func get_sector_intro(level_id: int) -> Array:
+	return SECTOR_INTROS.get(level_id, SECTOR_INTROS[1])
+
+
 static func get_end_of_run_review(outcome: String, m: Object) -> Dictionary:
 	var rew: int = int(m.stats["powers_used"].get("rewind", 0))
 	var pau: int = int(m.stats["powers_used"].get("pause", 0))
@@ -347,47 +404,60 @@ static func get_end_of_run_review(outcome: String, m: Object) -> Dictionary:
 			return {
 				"badge": "ACHIEVEMENT UNLOCKED: COLD LUNCH",
 				"note": "EARL: Wait, we beat all 40 waves without touching my lunchbox—so why were the bugs still glowing?\nH.E.L.P.E.R.: Main fabricator core wired to stasis coil at shift start. Surplus runoff vented down waste chute. Tuna melt remains fresh.",
+				"vo_beats": [
+					{"id": "end_cold_lunch_earl", "speaker": "earl"},
+					{"id": "end_cold_lunch_helper", "speaker": "helper"},
+				],
 			}
 		if c_stage >= 3:
 			return {
 				"badge": "100% PEST-FREE TIMELINE",
 				"note": "H.E.L.P.E.R.: Core overdrive maximum. Sector cleared. Workshop door remains locked.",
+				"vo_beats": [{"id": "end_victory_overdrive_helper", "speaker": "helper"}],
 			}
 		if m.lives >= Balance.PLAYER_STARTING_LIVES:
 			return {
 				"badge": "SPOTLESS SHIFT ON ROCK 42",
 				"note": "EARL: 40 waves, zero leaks! I knew my napkin plans were gold. Ready for Endless?",
+				"vo_beats": [{"id": "end_victory_spotless_earl", "speaker": "earl"}],
 			}
 		return {
 			"badge": "SECTOR CLEARED - ENDLESS UNLOCKED",
 			"note": "EARL: We held the shaft! Tap Continue Endless if you want to see how weird these bugs get.",
+			"vo_beats": [{"id": "end_victory_standard_earl", "speaker": "earl"}],
 		}
 	if m.wave_number >= 60:
 		return {
 			"badge": "LEGENDARY OVERTIME (WAVE %d)" % m.wave_number,
 			"note": "H.E.L.P.E.R.: Wave %d logged. Emergency coffee reserve depleted." % m.wave_number,
+			"vo_beats": [{"id": "end_defeat_w60_helper", "speaker": "helper"}],
 		}
 	if c_stage >= 3:
 		return {
 			"badge": "OVERCLOCKED MAIN CORE (WAVE %d)" % m.wave_number,
 			"note": "EARL: Okay, maybe we overdid it with the lunchbox, but Wave %d was awesome." % m.wave_number,
+			"vo_beats": [{"id": "end_defeat_overclock_earl", "speaker": "earl"}],
 		}
 	if m.wave_number == 10:
 		return {
 			"badge": "FLATTENED BY A DOZER-BUG",
 			"note": "EARL: My bad, forgot to mention the huge armored ones! Stack Piercing, Slow, and Time Freeze.",
+			"vo_beats": [{"id": "end_defeat_w10_earl", "speaker": "earl"}],
 		}
 	if m.wave_number == 11:
 		return {
 			"badge": "MISSED THE FLICKER-BUGS",
 			"note": "EARL: Sorry, those cloaked termites glitched right past my monitor. Push Range to Lv 2 or use Lasers and Slow!",
+			"vo_beats": [{"id": "end_defeat_w11_earl", "speaker": "earl"}],
 		}
 	if (rew + pau + has) >= 8:
 		return {
 			"badge": "CERTIFIED LUNCHBOX PHYSICIST",
 			"note": "H.E.L.P.E.R.: %d time powers logged. Breakroom wall clock no longer linear." % (rew + pau + has),
+			"vo_beats": [{"id": "end_defeat_time_helper", "speaker": "helper"}],
 		}
 	return {
 		"badge": "MINOR WORKPLACE SETBACK (WAVE %d)" % m.wave_number,
 		"note": "EARL: Hey, don't look at me, I only drew the sketch. You kept your Research, so tune up and run it back!",
+		"vo_beats": [{"id": "end_defeat_generic_earl", "speaker": "earl"}],
 	}

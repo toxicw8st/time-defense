@@ -109,7 +109,9 @@ var auto_wave_enabled: bool = false
 var show_damage_numbers: bool = true
 var sfx_volume: float = 0.85
 var music_volume: float = 0.45
+var voice_volume: float = 0.90
 var saved_sfx_muted: bool = false
+var voice_muted: bool = false
 var reduce_screen_shake: bool = false
 var reduce_flashes: bool = false
 var is_sandbox_mode: bool = false
@@ -148,6 +150,8 @@ func save_meta_progress(path: String = SAVE_FILE_PATH) -> bool:
 	cfg.set_value("prefs", "auto_wave", auto_wave_enabled)
 	cfg.set_value("prefs", "sfx_volume", sfx_volume)
 	cfg.set_value("prefs", "music_volume", music_volume)
+	cfg.set_value("prefs", "voice_volume", voice_volume)
+	cfg.set_value("prefs", "voice_muted", voice_muted)
 	cfg.set_value("prefs", "reduce_screen_shake", reduce_screen_shake)
 	cfg.set_value("prefs", "reduce_flashes", reduce_flashes)
 	if SfxManager != null:
@@ -181,7 +185,9 @@ func load_meta_progress(path: String = SAVE_FILE_PATH) -> bool:
 	auto_wave_enabled = bool(cfg.get_value("prefs", "auto_wave", false))
 	sfx_volume = clampf(float(cfg.get_value("prefs", "sfx_volume", 0.85)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("prefs", "music_volume", 0.45)), 0.0, 1.0)
+	voice_volume = clampf(float(cfg.get_value("prefs", "voice_volume", 0.90)), 0.0, 1.0)
 	saved_sfx_muted = bool(cfg.get_value("prefs", "sfx_muted", false))
+	voice_muted = bool(cfg.get_value("prefs", "voice_muted", false))
 	reduce_screen_shake = bool(cfg.get_value("prefs", "reduce_screen_shake", false))
 	reduce_flashes = bool(cfg.get_value("prefs", "reduce_flashes", false))
 	if SfxManager != null:
