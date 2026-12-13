@@ -506,7 +506,7 @@ func can_detect_cloaked() -> bool:
 	if spawner_creates_bubble() or is_radial_time_wave():
 		return true
 	var dt: String = get_damage_type()
-	return dt == "Time" or dt == "Laser"
+	return dt == "Time" or dt == "Laser" or dt == "Shock"
 
 
 func get_estimated_dps() -> float:
@@ -1237,7 +1237,7 @@ func _pick_target() -> EnemyUnit:
 	var min_r2: float = min_r * min_r
 	var can_see_cloak: bool = can_detect_cloaked()
 	var dmg_type: String = str(Balance.TOWERS.get(tower_type, {}).get("damage_type", "Normal"))
-	var use_smart: bool = smart_targeting_active and dmg_type in ["Normal", "Piercing", "Laser", "Time"]
+	var use_smart: bool = smart_targeting_active and dmg_type in ["Normal", "Piercing", "Laser", "Time", "Shock"]
 	var ignore_refl: bool = aura_ignore_reflective or has_ability_mod("ignore_reflective")
 	var best: EnemyUnit = null
 	var best_spd: float = 0.0
@@ -1567,7 +1567,10 @@ func _fire_at(target: EnemyUnit) -> void:
 		var seg: Vector2 = target.position - position
 		var seg_len: float = maxf(1.0, seg.length())
 		var dir: Vector2 = seg / seg_len
-		var max_ray_len: float = get_effective_range()
+		var full_map_rail: bool = bool(cfg.get("full_map_rail_pierce", false))
+		var max_ray_len: float = 1200.0 if full_map_rail else get_effective_range()
+		if full_map_rail:
+			beam_end = position + dir * 1080.0
 		var candidates: Array = []
 		for cand in map_ref.get_active_enemies():
 			if cand == target or not is_instance_valid(cand) or not cand.is_alive():

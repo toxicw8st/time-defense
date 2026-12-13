@@ -1030,7 +1030,7 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 	elif enemy_type == "megala_moth_wing":
 		_notify_parent_moth_wing(false, dmg >= 120.0)
 	# Time/Laser/Reveal impacts strip Phase Stalker cloak
-	if is_cloaked_type and (damage_type == "Time" or damage_type == "Laser" or (source_tower != null and source_tower.has_method("has_apex_mod") and source_tower.has_apex_mod("reveals_cloaked"))):
+	if is_cloaked_type and (damage_type == "Time" or damage_type == "Laser" or damage_type == "Shock" or (source_tower != null and source_tower.has_method("has_apex_mod") and source_tower.has_apex_mod("reveals_cloaked"))):
 		reveal_cloak(4.0)
 	var dealt: float = minf(hp, dmg)
 	hp -= dmg

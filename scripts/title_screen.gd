@@ -14,7 +14,7 @@ const RESEARCH_ORDER: Array[String] = [
 	"hive_breaker",
 ]
 const MATCHUP_KEYS: Array[String] = [
-	"dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support",
+	"dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_shock", "dmg_support",
 	"def_standard", "def_armored", "def_reflective", "def_mutated", "def_cloaked",
 ]
 
@@ -1048,7 +1048,7 @@ func _combo_detects_cloaked(cfg: Dictionary) -> bool:
 	if bool(cfg.get("reveals_cloaked_on_hit", false)) or bool(cfg.get("aura_camo_grant", false)) or bool(cfg.get("spawns_bubble", false)) or bool(cfg.get("radial_time_wave", false)):
 		return true
 	var dt: String = str(cfg.get("damage_type", ""))
-	return dt == "Time" or dt == "Laser"
+	return dt == "Time" or dt == "Laser" or dt == "Shock"
 
 
 func _dtype_icon_key(dtype: String) -> String:
@@ -1056,6 +1056,7 @@ func _dtype_icon_key(dtype: String) -> String:
 		"piercing": return "dmg_piercing"
 		"laser": return "dmg_laser"
 		"time": return "dmg_time"
+		"shock": return "dmg_shock"
 		"support": return "dmg_support"
 		_: return "dmg_normal"
 

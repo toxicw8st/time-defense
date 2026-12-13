@@ -2298,11 +2298,20 @@ const TYPE_GUIDE_DATA: Dictionary = {
 	"dmg_time": {
 		"title": "Time Damage",
 		"accent": Color(0.42, 0.96, 1.0),
-		"desc": "Slow bubbles and Time Decay (Chrono Slow, Railgun). Tears into Reflective and Armored foes, but Mutated flesh resists it.",
+		"desc": "Slow bubbles and Time Decay (Chrono Slow). Tears into Reflective and Armored foes, but Mutated flesh resists it.",
 		"strong_label": "Strong Against:",
 		"strong": ["def_reflective", "def_armored"],
 		"weak_label": "Weak Against:",
 		"weak": ["def_mutated"],
+	},
+	"dmg_shock": {
+		"title": "Shock (EMP) Damage",
+		"accent": Color(1.0, 0.92, 0.36),
+		"desc": "High-voltage magnetic EMP rails (EMP Rail Gun). Shreds Reflective plating (+60%), Mutated bugs (+25%), and breaks Conduit Energy Shields; weaker against cheap Standard swarms.",
+		"strong_label": "Strong Against:",
+		"strong": ["def_reflective", "def_mutated", "def_armored"],
+		"weak_label": "Weak Against:",
+		"weak": ["def_standard"],
 	},
 	"dmg_support": {
 		"title": "Support Aura",
@@ -2336,7 +2345,7 @@ const TYPE_GUIDE_DATA: Dictionary = {
 		"accent": Color(0.55, 0.86, 1.0),
 		"desc": "Mirror-polished shells (Blitzers, Stalkers, Conduits, Juggernauts). Bounce Laser beams right off.",
 		"strong_label": "Weak Against (Use):",
-		"strong": ["dmg_time", "dmg_piercing", "dmg_normal"],
+		"strong": ["dmg_shock", "dmg_time", "dmg_piercing", "dmg_normal"],
 		"weak_label": "Resists:",
 		"weak": ["dmg_laser"],
 	},
@@ -2345,7 +2354,7 @@ const TYPE_GUIDE_DATA: Dictionary = {
 		"accent": Color(0.42, 0.98, 0.54),
 		"desc": "Bio-mutated tissue (Bio-Menders, Colossus). Regenerates health and shrugs off Time slowing, so burn it with Mortars and Lasers.",
 		"strong_label": "Weak Against (Use):",
-		"strong": ["dmg_normal", "dmg_laser"],
+		"strong": ["dmg_normal", "dmg_laser", "dmg_shock"],
 		"weak_label": "Resists:",
 		"weak": ["dmg_time"],
 	},
@@ -2365,6 +2374,7 @@ const TYPE_SHORT_NAMES: Dictionary = {
 	"dmg_piercing": "Piercing",
 	"dmg_laser": "Laser",
 	"dmg_time": "Time",
+	"dmg_shock": "Shock",
 	"dmg_support": "Support",
 	"def_standard": "Standard",
 	"def_armored": "Armored",
@@ -2384,6 +2394,8 @@ func _damage_type_to_icon_key(dtype: String) -> String:
 			return "dmg_laser"
 		"time":
 			return "dmg_time"
+		"shock":
+			return "dmg_shock"
 		"support":
 			return "dmg_support"
 		_:
@@ -4525,7 +4537,7 @@ func _setup_responsive_grids() -> void:
 		leg_lbl.add_theme_font_size_override("font_size", 10)
 		leg_lbl.add_theme_color_override("font_color", Color(0.68, 0.80, 0.94))
 		build_type_legend_box.add_child(leg_lbl)
-		for dk in ["dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support"]:
+		for dk in ["dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_shock", "dmg_support"]:
 			build_type_legend_box.add_child(_create_type_icon_button(dk, 18, false))
 		build_menu_box.add_child(build_type_legend_box)
 		_set_shop_filter_mode("all")
@@ -4833,7 +4845,7 @@ func _setup_right_panel_buttons() -> void:
 	var icon_keys: Array[String] = [
 		"blaster", "mortar", "laser", "slow", "railgun", "annihilator", "relay", "target", "damage", "range", "fire_rate", "sell", "manipulator",
 		"rapid_cycling", "reinforced_shots", "extended_optics", "efficient_manipulator", "hive_breaker",
-		"book", "eye", "dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_support",
+		"book", "eye", "dmg_normal", "dmg_piercing", "dmg_laser", "dmg_time", "dmg_shock", "dmg_support",
 		"def_standard", "def_armored", "def_reflective", "def_mutated", "def_cloaked",
 		"menu", "time_freeze", "time_overclock", "time_rewind", "refinery", "fuse", "save",
 	]
@@ -7411,8 +7423,8 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		citadel_panel_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		citadel_panel_status.custom_minimum_size.x = 0.0
 	if build_type_legend_box != null:
-		var leg_sz: float = 52.0 if is_port else (30.0 if is_wide else 24.0)
-		build_type_legend_box.add_theme_constant_override("separation", 10 if is_port else (5 if is_wide else 3))
+		var leg_sz: float = 48.0 if is_port else (24.0 if is_wide else 20.0)
+		build_type_legend_box.add_theme_constant_override("separation", 8 if is_port else (3 if is_wide else 2))
 		for ch in build_type_legend_box.get_children():
 			if ch is Button:
 				(ch as Button).custom_minimum_size = Vector2(leg_sz, leg_sz)

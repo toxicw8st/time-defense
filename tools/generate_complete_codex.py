@@ -183,7 +183,7 @@ def main():
     enemies = sorted(data["enemies"], key=lambda x: (int(x.get("first_wave", 99)), float(x.get("base_hp", 0))))
     dm = data["damage_matrix"]
     dm_rows = ""
-    for dt in ["Normal", "Piercing", "Laser", "Time"]:
+    for dt in ["Normal", "Piercing", "Laser", "Time", "Shock"]:
         cells = "".join(f"<td>{float(dm[dt][at]):.2f}x</td>" for at in ["Standard", "Armored", "Reflective", "Mutated"])
         dm_rows += f"<tr><th>{dt}</th>{cells}</tr>"
     ref_rows = "".join(

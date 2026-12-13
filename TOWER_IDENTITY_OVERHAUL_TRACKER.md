@@ -4,7 +4,7 @@ Locked design rulings live in `DECISIONS.md` (2026-12-13 Tower Identity section)
 
 ## Parts
 
-- [ ] **Part 1 — 5th Damage Type (`Shock` / EMP) & Railgun Rework**
+- [x] **Part 1 — 5th Damage Type (`Shock` / EMP) & Railgun Rework**
   - Add `"Shock"` to `Balance.DAMAGE_MATRIX` (`Standard: 0.75`, `Armored: 1.15`, `Reflective: 1.60`, `Mutated: 1.25`), native shield-pierce bonus, and line-piercing rail shots on `railgun` / `railgun+railgun`.
   - Generate & import painted `assets/sprites/icons/dmg_shock.png`; wire `"dmg_shock"` across `UIIcons`, `SpriteLibrary`, `HUD` (`TYPE_GUIDE_DATA`, Damage Legend), `TitleScreen`, `Omniscience Core Smart Fire Control`, and `Codex`.
   - Update affected tests & verify `test_step0..8` + `test_title_screen`.

@@ -266,6 +266,11 @@ static func create_icon(kind: String, icon_size: int = 24) -> ImageTexture:
 			_fill_rect(img, 9, 9, 15, 12, Color(0.45, 0.92, 1.0))
 			_fill_rect(img, 9, 12, 15, 15, Color(0.72, 0.52, 1.0))
 			_fill_rect(img, 7, 15, 17, 18, Color(0.45, 0.92, 1.0))
+		"dmg_shock":
+			# Electric yellow-cyan EMP bolt (Shock damage)
+			_fill_rect(img, 11, 4, 16, 11, Color(1.0, 0.94, 0.34))
+			_fill_rect(img, 8, 10, 17, 13, Color(0.42, 0.96, 1.0))
+			_fill_rect(img, 9, 13, 14, 20, Color(1.0, 0.94, 0.34))
 		"dmg_support":
 			# Emerald-teal command signal waves (Support aura)
 			_draw_ring(img, 12, 12, 8, Color(0.30, 0.96, 0.78))
