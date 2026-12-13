@@ -3125,8 +3125,8 @@ func _draw_battlefield_fx_overlay() -> void:
 				# Drop shadow beneath airborne drone
 				ov.draw_circle(dp + Vector2(3.5, 6.0), 7.5, Color(0.0, 0.0, 0.0, 0.28))
 				if drone_tex != null:
-					ov.draw_set_transform(dp, da + PI * 0.5, Vector2.ONE)
-					ov.draw_texture_rect(drone_tex, Rect2(-13.0, -13.0, 26.0, 26.0), false)
+					ov.draw_set_transform(dp, da, Vector2.ONE)
+					ov.draw_texture_rect(drone_tex, Rect2(-15.0, -15.0, 30.0, 30.0), false)
 					ov.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				else:
 					# Gritty industrial quad-rotor mining drone silhouette

@@ -33,7 +33,7 @@ Locked design rulings live in `DECISIONS.md` (2026-12-13 Tower Identity section)
     - `annihilator+relay`: **Salvage Sweep** (bonus salvage cash drop + instant frost clear)
     - `mortar+relay`: **Target Paint Barrage** (carpet strike marking a pack with `+35%` damage taken)
 
-- [ ] **Part 5 — Custom Mining Drone Bay & Flying Drone Art Pass (`tower-sprite-animation`)**
+- [x] **Part 5 — Custom Mining Drone Bay & Flying Drone Art Pass (`tower-sprite-animation`)**
   - Generate painted stationary launch bays + animated radar/hatch sheets for Mining Drone Bay + 7 Drone fusions + flying Drone sprites in quota-safe batches of 4 towers.
 
 - [ ] **Part 6 — Cloak Rework, `slow+slow` Identity, Full `test_step0..9` Balance Pass & Complete Codex Rebuild**
