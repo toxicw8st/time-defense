@@ -30,7 +30,9 @@ h2{margin:20px 0 10px;color:var(--cyan);font-size:16px;border-bottom:1px solid v
 .b-normal{background:#1a3629;color:#73f2a9;border-color:#37875d}
 .b-laser{background:#3a1945;color:#f584ff;border-color:#9b45b8}
 .b-time{background:#123747;color:#5ae8ff;border-color:#2e8ba8}
+.b-shock{background:#0f2e48;color:#4af2ff;border-color:#29c6e8}
 .b-support{background:#183b36;color:#64f7dd;border-color:#339988}
+.act-box{margin-top:7px;padding:6px 10px;border-radius:7px;background:#102338;border:1px solid #3598d4;font-size:12px;color:#dff6ff}
 .b-gold{background:#382b0c;color:var(--gold);border-color:#9e7821}
 .b-purple{background:#2d1647;color:#d6a6ff;border-color:#7d47b8}
 .b-red{background:#3d161f;color:#ff8a8a;border-color:#9e3847}
@@ -106,13 +108,18 @@ def describe_enemy_abilities(e):
 
 def render_tower(t):
     is_c = t["is_combo"]
-    dps = t["damage"] * t["fire_rate"]
+    is_drone = bool(t.get("is_drone_bay", False))
+    d_cnt = int(t.get("drone_count", 0))
+    dps = t["damage"] * t["fire_rate"] * (max(1, d_cnt) if is_drone else 1)
     rec_html = ""
     if is_c and len(t["recipe"]) == 2:
-        rec_html = f'<span class="badge b-purple">{esc(t["recipe"][0].title())} + {esc(t["recipe"][1].title())}</span>'
+        r0_lbl = "Drone Bay" if t["recipe"][0] == "annihilator" else t["recipe"][0].title()
+        r1_lbl = "Drone Bay" if t["recipe"][1] == "annihilator" else t["recipe"][1].title()
+        rec_html = f'<span class="badge b-purple">{esc(r0_lbl)} + {esc(r1_lbl)}</span>'
         cost_html = f'<span class="badge b-gold">Outright ${t["buy_cost"]} | Fuse +${t["merge_fee"]}</span>'
     else:
         cost_html = f'<span class="badge b-gold">Build ${t["buy_cost"]}</span>'
+    drone_badge = f'<span class="badge b-time">{d_cnt}x Flying Drones</span>' if is_drone else ""
     if t["is_support_only"]:
         r0 = int(round((t["aura_rate"][0] if t["aura_rate"] else 0) * 100))
         r5 = int(round((t["aura_rate"][-1] if t["aura_rate"] else 0) * 100))
@@ -123,7 +130,9 @@ def render_tower(t):
         stat_html = f"<span><b>Aura Radius:</b> {int(t['range'])}px</span><span><b>Rate Aura:</b> +{r0}% to +{r5}%</span><span><b>Dmg Aura:</b> +{d0}% to +{d5}%</span><span><b>Rng Aura:</b> +{g0}% to +{g5}%</span>"
     else:
         sp = f"<span><b>Splash:</b> {int(t['splash_radius'])}px</span>" if t["splash_radius"] > 0 else ""
-        stat_html = f"<span><b>Dmg:</b> {t['damage']:.1f}</span><span><b>Fire Rate:</b> {t['fire_rate']:.2f}/s</span><span><b>Base DPS:</b> {dps:.1f}</span><span><b>Range:</b> {int(t['range'])}px</span>{sp}"
+        rng_txt = "Global (Map-Wide)" if float(t["range"]) >= 9000 else f"{int(t['range'])}px"
+        d_note = f"<span><b>Wing:</b> {d_cnt} Drones (Circle/Fig-8/Line -> Lock Spot -> Pursuit)</span>" if is_drone else ""
+        stat_html = f"<span><b>Dmg/Shot:</b> {t['damage']:.1f}</span><span><b>Fire Rate:</b> {t['fire_rate']:.2f}/s</span><span><b>Base DPS:</b> {dps:.1f}</span><span><b>Range:</b> {rng_txt}</span>{sp}{d_note}"
     paths_html = []
     for sk, pcls, plbl in [("damage", "p-dmg", "Path 1"), ("fire_rate", "p-spd", "Path 2"), ("range", "p-rng", "Path 3")]:
         tr = t["tracks"][sk]
@@ -143,17 +152,20 @@ def render_tower(t):
         b4 = f'<div class="evo t4"><b>Tier 4 Evo — {esc(t4.get("name",""))} (${t4.get("cost",0)}):</b> {esc(t4.get("desc",""))}</div>' if t4 else ""
         b5 = f'<div class="evo t5"><b>[APEX T5] {esc(t5.get("name",""))} (${t5.get("cost",0)}):</b> {esc(t5.get("desc",""))}</div>' if t5 else ""
         evo_html = f'<div class="evos">{b4}{b5}</div>'
+    act = t.get("active_ability") or {}
+    act_html = f'<div class="act-box"><b>ACTIVE ABILITY — {esc(act.get("name",""))} ({int(act.get("cooldown",30))}s CD):</b> {esc(act.get("desc",""))}</div>' if act else ""
+    d_img_html = f'<img class="spr" src="{esc(t["drone_sprite"])}" alt="Flying Drone" title="Flying Drone" />' if t.get("drone_sprite") else ""
     kind = "fusion" if is_c else "base"
-    search_blob = f"{t['key']} {t['name']} {t['damage_type']} {t['role']} {t['lore']} " + " ".join(
+    search_blob = f"{t['key']} {t['name']} {t['damage_type']} {t['role']} {t['lore']} {act.get('name','')} {act.get('desc','')} " + " ".join(
         u["name"] + " " + u["desc"] for sk in ["damage", "fire_rate", "range"] for u in t["tracks"][sk]["tiers"]
     ) + f" {t['t4'].get('name','')} {t['t4'].get('desc','')} {t['t5'].get('name','')} {t['t5'].get('desc','')}"
     return (
         f'<div class="card {kind}" data-cat="{kind}" data-search="{esc(search_blob.lower())}">'
-        f'<div class="head"><img class="spr" src="{esc(t["sprite"])}" alt="{esc(t["name"])}" />'
+        f'<div class="head"><img class="spr" src="{esc(t["sprite"])}" alt="{esc(t["name"])}" />{d_img_html}'
         f'<div><div class="title">{esc(t["name"])} <small style="color:var(--muted)">({esc(t["key"])})</small></div>'
-        f'<div style="margin-top:4px">{dtype_badge(t["damage_type"])}{cost_html}{rec_html}</div>'
+        f'<div style="margin-top:4px">{dtype_badge(t["damage_type"])}{cost_html}{rec_html}{drone_badge}</div>'
         f'<div class="role">{esc(t["role"])} {("— " + esc(t["lore"])) if t["lore"] else ""}</div></div></div>'
-        f'<div class="stats">{stat_html}</div>'
+        f'<div class="stats">{stat_html}</div>{act_html}'
         f'<div class="paths">{"".join(paths_html)}</div>{evo_html}</div>'
     )
 
@@ -224,7 +236,7 @@ def main():
 <section data-sec="base"><h2>1. Base Towers (7 Building Blocks — 5-2-0 Crosspath)</h2>{"".join(render_tower(t) for t in bases)}</section>
 <section data-sec="fusion"><h2>2. Combined Towers (All 28 Bespoke Fusion 3x5 Trees + T4 Evo + T5 Apex)</h2>{"".join(render_tower(t) for t in fusions)}</section>
 <section data-sec="alien"><h2>3. Rock 42 Alien Bestiary (All Space Termites, Ants &amp; Megala-Moth Boss)</h2><div class="grid-aliens">{"".join(render_alien(e) for e in enemies)}</div></section>
-<section data-sec="meta"><h2>4. 4x4 Damage Effectiveness Matrix &amp; Refinery Tech</h2>
+<section data-sec="meta"><h2>4. 5x4 Damage Effectiveness Matrix &amp; Refinery Tech</h2>
 <table><tr><th>Damage Type \\ Armor</th><th>Standard</th><th>Armored</th><th>Reflective</th><th>Mutated</th></tr>{dm_rows}</table>
 <table><tr><th>Refinery Tech</th><th>Cost</th><th>Income/Ref</th><th>Clean Wave</th><th>Bank Interest</th><th>Effect</th></tr>{ref_rows}</table>
 </section></main><script>{js}</script></body></html>"""

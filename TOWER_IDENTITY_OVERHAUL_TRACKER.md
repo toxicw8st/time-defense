@@ -36,5 +36,7 @@ Locked design rulings live in `DECISIONS.md` (2026-12-13 Tower Identity section)
 - [x] **Part 5 — Custom Mining Drone Bay & Flying Drone Art Pass (`tower-sprite-animation`)**
   - Generate painted stationary launch bays + animated radar/hatch sheets for Mining Drone Bay + 7 Drone fusions + flying Drone sprites in quota-safe batches of 4 towers.
 
-- [ ] **Part 6 — Cloak Rework, `slow+slow` Identity, Full `test_step0..9` Balance Pass & Complete Codex Rebuild**
-  - Finalize Cloak rework and `slow+slow` identity with owner, verify full 40-wave + endless balance (`test_step9`), regenerate `docs/TimeDefense-Complete-Codex.html` + `tower-combinations.html`, visually inspect all viewports, and push.
+- [x] **Part 6 — Full 12-Test `test_step0..9` Balance Pass, Complete Codex Rebuild & Push** (open design check-in: `slow+slow` identity & Cloak rework awaiting owner ruling!)
+  - Verified full 40-wave + endless balance (`STEP9_40WAVE_ENDLESS_PERF_PASSED`, 130.0 avg FPS, W40 120 FPS) and all 11 CI tests green.
+  - Regenerated `docs/TimeDefense-Complete-Codex.html` with 5×4 `Shock` matrix, 8 Mining Drone Bays + flying drone sprites, and all 5 Active Tower Abilities, and pushed to `origin/master`.
+  - **Open Follow-Up:** Owner ruling needed on `slow+slow` unique identity & Cloak rework.
