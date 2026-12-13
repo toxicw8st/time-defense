@@ -134,6 +134,95 @@ var mobile_aura_dmg: float = 0.0
 var mobile_aura_rate: float = 0.0
 var mobile_aura_timer: float = 0.0
 
+# Part 4: BTD6-style Active Tower Ability cooldown state
+var active_ability_cd: float = 0.0
+var active_ability_active_timer: float = 0.0
+
+
+func has_active_ability() -> bool:
+	return Balance.ACTIVE_TOWER_ABILITIES.has(tower_type)
+
+
+func get_active_ability_cfg() -> Dictionary:
+	return Balance.ACTIVE_TOWER_ABILITIES.get(tower_type, {})
+
+
+func is_active_ability_ready() -> bool:
+	if not has_active_ability() or not is_built or current_job != null or GameState.mission.is_over:
+		return false
+	if not GameState.is_wave_active and not GameState.is_sandbox_mode:
+		return false
+	return active_ability_cd <= 0.0
+
+
+func trigger_active_ability() -> bool:
+	if not is_active_ability_ready() or map_ref == null:
+		return false
+	var cfg: Dictionary = get_active_ability_cfg()
+	var cd_val: float = float(cfg.get("cooldown", 30.0))
+	var dur_val: float = float(cfg.get("duration", 0.0))
+	active_ability_cd = cd_val
+	active_ability_active_timer = dur_val
+	var col: Color = cfg.get("color", Color(0.42, 0.92, 1.0))
+	var ab_name: String = str(cfg.get("name", "Ability"))
+	match tower_type:
+		"annihilator+annihilator":
+			drone_swarm_bonus = 6
+			drone_swarm_timer = maxf(8.0, dur_val)
+			map_ref.spawn_apex_shockwave(position, col, 95.0, 0.50)
+			map_ref.spawn_floater(position + Vector2(-42.0, -32.0), "12-DRONE SWARM!", col)
+		"slow+relay":
+			var jam_d: float = maxf(6.0, dur_val)
+			for e in map_ref.get_active_enemies():
+				if is_instance_valid(e) and e.is_alive():
+					e.apply_ability_jam(jam_d)
+			map_ref.spawn_apex_shockwave(position, col, 360.0, 0.65)
+			map_ref.spawn_floater(position + Vector2(-44.0, -32.0), "SYSTEM JAMMED 8s!", col)
+		"relay+relay":
+			var rad: float = get_effective_aura_radius()
+			var r2: float = rad * rad
+			var surge_d: float = maxf(6.0, dur_val)
+			for t in map_ref.get_all_towers():
+				if is_instance_valid(t) and t.is_built and not t.is_pure_support_tower():
+					if t.position.distance_squared_to(position) <= r2 or t.aura_source_count > 0:
+						t.apply_mobile_relay_buff(0.15, 0.40, surge_d)
+			map_ref.spawn_apex_shockwave(position, col, maxf(160.0, rad), 0.55)
+			map_ref.spawn_floater(position + Vector2(-44.0, -32.0), "OVERDRIVE +40%!", col)
+		"annihilator+relay":
+			var bonus_cash: int = mini(450, 250 + GameState.mission.wave_number * 10)
+			GameState.add_money(bonus_cash, true)
+			for t in map_ref.get_all_towers():
+				if is_instance_valid(t) and t.frost_pause_timer > 0.0:
+					t.frost_pause_timer = 0.0
+					t.queue_redraw()
+			map_ref.spawn_apex_shockwave(position, col, 140.0, 0.50)
+			map_ref.spawn_floater(position + Vector2(-42.0, -32.0), "+$%d SALVAGE!" % bonus_cash, col)
+		"mortar+relay":
+			var enemies: Array[EnemyUnit] = map_ref.get_active_enemies()
+			var strike_pos: Vector2 = map_ref.get_nearest_track_point(position)
+			if not enemies.is_empty():
+				var best_e: EnemyUnit = enemies[0]
+				for e in enemies:
+					if is_instance_valid(e) and e.is_alive() and e.distance_along_path > best_e.distance_along_path:
+						best_e = e
+				strike_pos = best_e.position
+			var blast_r: float = 115.0
+			var blast_r2: float = blast_r * blast_r
+			var b_dmg: float = 95.0 + float(GameState.mission.wave_number) * 6.0
+			map_ref.spawn_citadel_beam(strike_pos + Vector2(0.0, -240.0), strike_pos, col, 7.5)
+			map_ref.spawn_apex_shockwave(strike_pos, col, blast_r, 0.55)
+			for e in enemies:
+				if is_instance_valid(e) and e.is_alive() and e.position.distance_squared_to(strike_pos) <= blast_r2:
+					e.take_damage(b_dmg, "Normal", self, true)
+					if e.is_alive():
+						e.apply_damage_mark(0.35, maxf(5.0, dur_val))
+			map_ref.spawn_floater(strike_pos + Vector2(-46.0, -28.0), "TARGET PAINT +35%!", col)
+	if SfxManager != null:
+		SfxManager.play("ability")
+	GameState.event_logged.emit("Activated %s (%s)!" % [ab_name, Balance.TOWERS[tower_type]["name"]])
+	queue_redraw()
+	return true
+
 
 func is_drone_bay() -> bool:
 	return bool(Balance.TOWERS.get(tower_type, {}).get("is_drone_bay", false))
@@ -1317,6 +1406,12 @@ func advance_tower(delta: float) -> void:
 		if mobile_aura_timer <= 0.0:
 			mobile_aura_dmg = 0.0
 			mobile_aura_rate = 0.0
+
+	if is_built and current_job == null and not GameState.mission.is_over and (GameState.is_wave_active or GameState.is_sandbox_mode):
+		if active_ability_cd > 0.0:
+			active_ability_cd = maxf(0.0, active_ability_cd - delta)
+		if active_ability_active_timer > 0.0:
+			active_ability_active_timer = maxf(0.0, active_ability_active_timer - delta)
 
 	if not can_fire():
 		continuous_beam_active = false

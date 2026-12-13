@@ -314,6 +314,8 @@ var bottom_spacer: Control = null
 var build_buttons_grid: GridContainer = null
 var tower_buttons_grid: GridContainer = null
 var bottom_actions_grid: GridContainer = null
+var tower_abilities_bar: HBoxContainer = null
+var _tower_ability_buttons: Dictionary = {} # tower_type -> Button
 var top_controls_row: HBoxContainer = null
 var top_left_pill: PanelContainer = null
 var top_left_box: HBoxContainer = null
@@ -3699,6 +3701,23 @@ func _reposition_comms_toast() -> void:
 	comms_toast_panel.size = Vector2(tw, toast_h)
 	# Dock cleanly at top-left right beneath TopBar so radio banter NEVER overlaps Next Wave Briefing, BottomBar, or Citadel Lives!
 	comms_toast_panel.position = Vector2(x_pos, top_safe_y)
+	_position_tower_abilities_bar()
+
+
+func _position_tower_abilities_bar() -> void:
+	if tower_abilities_bar == null or bottom_bar == null:
+		return
+	var is_port: bool = (_current_layout_mode == "portrait")
+	var vp_size: Vector2 = _last_layout_vp_size if (_last_layout_vp_size.x > 0.0 and _last_layout_vp_size.y > 0.0) else _get_effective_viewport_size()
+	if is_port:
+		tower_abilities_bar.position = Vector2(16.0, bottom_bar.position.y - 62.0)
+		tower_abilities_bar.size = Vector2(maxf(200.0, vp_size.x - 32.0), 56.0)
+	else:
+		var ab_x: float = bottom_bar.position.x + 286.0
+		var max_r: float = (btd6_drawer.position.x - 8.0) if (btd6_drawer != null and btd6_drawer.visible) else (bottom_bar.position.x + bottom_bar.size.x - 205.0)
+		var ab_w: float = maxf(160.0, max_r - ab_x)
+		tower_abilities_bar.position = Vector2(ab_x, bottom_bar.position.y + 4.0)
+		tower_abilities_bar.size = Vector2(ab_w, 46.0)
 
 
 func _on_lives_lost_comms(_enemy_type: String, _amount: int, _world_pos: Vector2) -> void:
@@ -4676,6 +4695,34 @@ func _setup_responsive_grids() -> void:
 		if charge_button != null:
 			charge_button.visible = false
 		old_row2.visible = false
+
+	if tower_abilities_bar == null:
+		tower_abilities_bar = HBoxContainer.new()
+		tower_abilities_bar.name = "TowerAbilitiesBar"
+		tower_abilities_bar.visible = false
+		tower_abilities_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tower_abilities_bar.add_theme_constant_override("separation", 6)
+		add_child(tower_abilities_bar)
+		for ab_tk in ["annihilator+annihilator", "slow+relay", "relay+relay", "annihilator+relay", "mortar+relay"]:
+			var ab_cfg: Dictionary = Balance.ACTIVE_TOWER_ABILITIES.get(ab_tk, {})
+			var ab_btn := Button.new()
+			ab_btn.name = "TowerAbilityBtn_" + ab_tk.replace("+", "_")
+			ab_btn.visible = false
+			ab_btn.custom_minimum_size = Vector2(76.0, 42.0)
+			ab_btn.icon = SpriteLibrary.get_tower_portrait(ab_tk, 26)
+			ab_btn.expand_icon = false
+			ab_btn.add_theme_font_size_override("font_size", 10)
+			ab_btn.tooltip_text = "%s: %s" % [str(ab_cfg.get("name", "")), str(ab_cfg.get("desc", ""))]
+			var ab_col: Color = ab_cfg.get("color", Color(0.42, 0.90, 1.0))
+			UIIcons.apply_right_button_theme(ab_btn, ab_col, true)
+			var captured_tk: String = ab_tk
+			ab_btn.pressed.connect(func() -> void:
+				if map_ref != null and map_ref.trigger_tower_ability_group(captured_tk):
+					_refresh_tower_abilities_bar()
+					_refresh_all()
+			)
+			tower_abilities_bar.add_child(ab_btn)
+			_tower_ability_buttons[ab_tk] = ab_btn
 
 	# 4) Floating Top HUD over map: transparent bar with sleek dark-glass pills left/right + click-through center
 	var top_vbox := get_node_or_null("TopBar/VBox") as VBoxContainer
@@ -5739,6 +5786,7 @@ func _refresh_all() -> void:
 	if Balance.SURGE_ENABLED:
 		_refresh_surge_bar()
 	_refresh_power_buttons()
+	_refresh_tower_abilities_bar()
 	_refresh_refinery_button()
 	_refresh_charge_button()
 	_refresh_start_wave_button()
@@ -5828,6 +5876,57 @@ func _refresh_surge_bar() -> void:
 	else:
 		surge_bar.modulate = Color(0.35, 0.78, 0.95)
 		surge_label.modulate = Color(0.85, 0.92, 1.0)
+
+
+func _refresh_tower_abilities_bar() -> void:
+	if tower_abilities_bar == null or map_ref == null:
+		return
+	var groups: Array[Dictionary] = map_ref.get_active_ability_groups()
+	var active_map: Dictionary = {}
+	for g in groups:
+		active_map[str(g["tower_type"])] = g
+	var any_shown: bool = not groups.is_empty()
+	tower_abilities_bar.visible = any_shown
+	if not any_shown:
+		return
+	for tk in _tower_ability_buttons.keys():
+		var btn: Button = _tower_ability_buttons[tk]
+		if btn == null:
+			continue
+		if not active_map.has(tk):
+			btn.visible = false
+			continue
+		btn.visible = true
+		var g: Dictionary = active_map[tk]
+		var cfg: Dictionary = g["cfg"]
+		var short_n: String = str(cfg.get("short", "ACT"))
+		var ready_n: int = int(g["ready"])
+		var tot_n: int = int(g["total"])
+		var min_cd: float = float(g["min_cd"])
+		var act_rem: float = float(g["active_rem"])
+		var col: Color = cfg.get("color", Color(0.42, 0.90, 1.0))
+		var cnt_tag: String = (" x%d" % ready_n) if ready_n > 1 else ""
+		if ready_n > 0:
+			btn.text = "%s%s" % [short_n, cnt_tag]
+			btn.disabled = false
+			btn.modulate = Color.WHITE
+			UIIcons.set_button_state_accent(btn, col, col.lightened(0.28))
+		elif act_rem > 0.1:
+			btn.text = "%s\nON %ds" % [short_n, int(ceil(act_rem))]
+			btn.disabled = true
+			btn.modulate = Color(1.0, 0.96, 0.72)
+			UIIcons.set_button_state_accent(btn, col.lightened(0.20), Color(1.0, 0.96, 0.68))
+		elif not GameState.is_wave_active and not GameState.is_sandbox_mode:
+			btn.text = "%s\nWAVE" % short_n
+			btn.disabled = true
+			btn.modulate = Color(0.75, 0.80, 0.88)
+			UIIcons.set_button_state_accent(btn, Color(0.32, 0.40, 0.52), Color(0.65, 0.72, 0.82))
+		else:
+			btn.text = "%s\n%ds" % [short_n, maxi(1, int(ceil(min_cd)))]
+			btn.disabled = true
+			btn.modulate = Color(0.76, 0.80, 0.86)
+			UIIcons.set_button_state_accent(btn, Color(0.32, 0.40, 0.52), Color(0.65, 0.72, 0.82))
+		btn.tooltip_text = "%s (%d/%d ready): %s" % [str(cfg.get("name", short_n)), ready_n, tot_n, str(cfg.get("desc", ""))]
 
 
 func _refresh_power_buttons() -> void:
@@ -7329,6 +7428,11 @@ func _apply_responsive_ergonomics(mode: String) -> void:
 		bottom_actions_grid.columns = 4 if is_port else 5
 		bottom_actions_grid.add_theme_constant_override("h_separation", 12 if is_port else 8)
 		bottom_actions_grid.add_theme_constant_override("v_separation", 8 if is_port else 4)
+	for ab_k in _tower_ability_buttons.keys():
+		var ab_b: Button = _tower_ability_buttons[ab_k]
+		if ab_b != null:
+			ab_b.custom_minimum_size = Vector2(104.0, 54.0) if is_port else (Vector2(86.0, 44.0) if is_wide else Vector2(76.0, 42.0))
+			ab_b.add_theme_font_size_override("font_size", 14 if is_port else 10)
 	var right_main_vb := get_node_or_null("RightPanel/Margin/VBox") as VBoxContainer
 	if right_main_vb != null:
 		right_main_vb.add_theme_constant_override("separation", 10 if is_port else 3)

@@ -1381,6 +1381,25 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	for _ds in range(25):
 		dr_t.advance_tower(0.1)
 	assert(nb_t.mobile_aura_timer > 0.0 and nb_t.frost_pause_timer <= 0.0, "Mobile Command Bay (annihilator+relay) drones must project moving relay aura & thaw frost")
+	# 4c.4) Part 4 Active Tower Abilities Bar & Cooldown Engine check (Scramble Swarm 6->12, System Jammer, Salvage Sweep, Target Paint, Overdrive)
+	var prev_wave_active: bool = GameState.is_wave_active
+	GameState.is_wave_active = true
+	var cash_before_salv: int = int(GameState.mission.economy["money"])
+	nb_t.frost_pause_timer = 3.0
+	assert(map.trigger_tower_ability_group("annihilator+relay"), "Salvage Sweep active ability must trigger")
+	assert(int(GameState.mission.economy["money"]) >= cash_before_salv + 250 and nb_t.frost_pause_timer <= 0.0, "Salvage Sweep must grant >=$250 and thaw frosted towers")
+	var cw_t: TowerUnit = map.build_tower_on_pad(2, "annihilator")
+	cw_t.current_job = null
+	cw_t.is_built = true
+	cw_t.transform_to_combo("annihilator+annihilator", 0, {}, 0.0, true)
+	hud._refresh_all()
+	assert(hud.tower_abilities_bar != null and hud.tower_abilities_bar.visible, "HUD Active Tower Abilities Bar must show when ability towers exist")
+	assert(map.trigger_tower_ability_group("annihilator+annihilator"), "Scramble Swarm must trigger")
+	cw_t.advance_tower(0.1)
+	assert(cw_t.drones.size() == 12, "Scramble Swarm must temporarily double Carrier Drone Wing from 6 -> 12 drones (got %d)" % cw_t.drones.size())
+	assert(not cw_t.is_active_ability_ready() and cw_t.active_ability_cd > 30.0, "Scramble Swarm must enter cooldown after use")
+	GameState.is_wave_active = prev_wave_active
+	map.sell_tower(cw_t)
 	map.sell_tower(nb_t)
 	map.sell_tower(dr_t)
 

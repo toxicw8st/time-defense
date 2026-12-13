@@ -24,7 +24,7 @@ Locked design rulings live in `DECISIONS.md` (2026-12-13 Tower Identity section)
   - Flight pathing progression: Lv 0 cycles **Circle / Figure-8 / Straight Line**; Range/Nav T2 unlocks **Lock Spot** (player-placed patrol anchor); T3 unlocks **Target Tracking** (active pursuit across track).
   - Implement all 7 Drone fusion behaviors (partner damage-type inheritance, Gunship, Bomber, Laser Sweeper, Stasis Patrol, EMP Spotter, Carrier Wing, and `drone+relay` **Mobile Command Relay** flying aura + tower frost-thaw + salvage cash pickup).
 
-- [ ] **Part 4 — BTD6-Style Active Tower Abilities HUD Bar & Cooldown Engine**
+- [x] **Part 4 — BTD6-Style Active Tower Abilities HUD Bar & Cooldown Engine**
   - Add compact clickable HUD Ability Bar showing owned tower abilities with icons and live cooldown timers (no overlap with Briefing, Time Powers, or Drawer across Desktop/Wide/Portrait).
   - Wire active abilities:
     - `annihilator+annihilator`: **Scramble Swarm** (`6 → 12` drones for `10s`)

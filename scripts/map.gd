@@ -1832,6 +1832,46 @@ func cancel_aim_pick() -> void:
 	queue_redraw()
 
 
+func get_active_ability_groups() -> Array[Dictionary]:
+	var by_type: Dictionary = {}
+	for t in get_all_towers():
+		if not is_instance_valid(t) or not t.is_built or t.current_job != null:
+			continue
+		if not t.has_active_ability():
+			continue
+		var tk: String = t.tower_type
+		if not by_type.has(tk):
+			by_type[tk] = {
+				"tower_type": tk,
+				"total": 0,
+				"ready": 0,
+				"min_cd": 9999.0,
+				"active_rem": 0.0,
+				"cfg": t.get_active_ability_cfg(),
+			}
+		var g: Dictionary = by_type[tk]
+		g["total"] = int(g["total"]) + 1
+		if t.is_active_ability_ready():
+			g["ready"] = int(g["ready"]) + 1
+			g["min_cd"] = 0.0
+		else:
+			g["min_cd"] = minf(float(g["min_cd"]), t.active_ability_cd)
+		g["active_rem"] = maxf(float(g["active_rem"]), t.active_ability_active_timer)
+	var ordered_keys: Array[String] = ["annihilator+annihilator", "slow+relay", "relay+relay", "annihilator+relay", "mortar+relay"]
+	var out: Array[Dictionary] = []
+	for ok in ordered_keys:
+		if by_type.has(ok):
+			out.append(by_type[ok])
+	return out
+
+
+func trigger_tower_ability_group(tower_type: String) -> bool:
+	for t in get_all_towers():
+		if is_instance_valid(t) and t.tower_type == tower_type and t.is_active_ability_ready():
+			return t.trigger_active_ability()
+	return false
+
+
 func get_nearest_track_point(pos: Vector2) -> Vector2:
 	if enemy_path != null and enemy_path.curve != null and enemy_path.curve.get_baked_length() > 1.0:
 		return enemy_path.curve.get_closest_point(pos)

@@ -1065,6 +1065,50 @@ const TOWERS: Dictionary = {
 }
 
 const TOWER_UPGRADE_MAX_LEVEL: int = 5
+
+# Part 4: BTD6-style Active Tower Abilities (clicked from the bottom Active Ability Bar!)
+const ACTIVE_TOWER_ABILITIES: Dictionary = {
+	"annihilator+annihilator": {
+		"name": "Scramble Swarm",
+		"short": "SWARM",
+		"cooldown": 35.0,
+		"duration": 10.0,
+		"color": Color(1.0, 0.78, 0.24),
+		"desc": "Launches +6 extra Carrier Drones (6 -> 12 drones!) for 10s.",
+	},
+	"slow+relay": {
+		"name": "System Jammer",
+		"short": "JAMMER",
+		"cooldown": 30.0,
+		"duration": 8.0,
+		"color": Color(0.72, 0.40, 1.0),
+		"desc": "Map-wide 8s EMP silence jamming all alien blinks, rewinds, regen, frost, and Conduit Shields!",
+	},
+	"relay+relay": {
+		"name": "Emergency Overdrive",
+		"short": "SURGE",
+		"cooldown": 32.0,
+		"duration": 8.0,
+		"color": Color(0.32, 0.98, 0.88),
+		"desc": "Surges all towers within link range (+40% fire speed, +15% damage) for 8s!",
+	},
+	"annihilator+relay": {
+		"name": "Salvage Sweep",
+		"short": "SALVAGE",
+		"cooldown": 30.0,
+		"duration": 0.0,
+		"color": Color(0.36, 1.0, 0.64),
+		"desc": "Drones haul instant bonus salvage cash (+$250..$450) and thaw every frozen tower!",
+	},
+	"mortar+relay": {
+		"name": "Target Paint Barrage",
+		"short": "PAINT",
+		"cooldown": 28.0,
+		"duration": 6.0,
+		"color": Color(1.0, 0.48, 0.22),
+		"desc": "Drops an explosive carpet strike on the densest pack, marking hit bugs +35% damage taken for 6s!",
+	},
+}
 const TOWER_UPGRADE_COSTS: Array[int] = [60, 95, 145, 220, 330] # Baseline fallback ($90 Blaster)
 const TOWER_UPGRADE_BASE_COSTS: Array[int] = [30, 50, 80, 120, 175]
 const TOWER_UPGRADE_COST_RATIOS: Array[float] = [0.35, 0.55, 0.85, 1.25, 1.80]
