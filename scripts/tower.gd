@@ -123,6 +123,81 @@ var continuous_beam_active: bool = false
 var _beam_tick_accum: float = 0.0
 var _beam_end_pos: Vector2 = Vector2.ZERO
 
+# Part 3: Mining Drone Bay & Flying Drone Engine state (annihilator + all 7 drone fusions)
+const DRONE_PATH_MODES: Array[String] = ["circle", "figure8", "line", "lock_spot", "pursuit"]
+var drones: Array[Dictionary] = []
+var drone_path_mode: String = "circle"
+var drone_swarm_bonus: int = 0
+var drone_swarm_timer: float = 0.0
+var _mobile_relay_accum: float = 0.0
+var mobile_aura_dmg: float = 0.0
+var mobile_aura_rate: float = 0.0
+var mobile_aura_timer: float = 0.0
+
+
+func is_drone_bay() -> bool:
+	return bool(Balance.TOWERS.get(tower_type, {}).get("is_drone_bay", false))
+
+
+func get_desired_drone_count() -> int:
+	if not is_drone_bay():
+		return 0
+	var base_n: int = int(Balance.TOWERS[tower_type].get("drone_count", 3))
+	var bonus_n: int = int(get_ability_mods().get("bonus_drones", 0))
+	var swarm_n: int = drone_swarm_bonus if drone_swarm_timer > 0.0 else 0
+	return maxi(1, base_n + bonus_n + swarm_n)
+
+
+func get_unlocked_drone_modes() -> Array[String]:
+	var modes: Array[String] = ["circle", "figure8", "line"]
+	var ab: Dictionary = get_ability_mods()
+	var rng_lv: int = int(levels.get("range", 0))
+	if rng_lv >= 2 or bool(ab.get("unlock_lock_spot", false)) or apex_tier >= 1:
+		modes.append("lock_spot")
+	if rng_lv >= 3 or bool(ab.get("unlock_pursuit", false)) or apex_tier >= 2:
+		modes.append("pursuit")
+	return modes
+
+
+func cycle_drone_path_mode(dir: int = 1) -> String:
+	var modes: Array[String] = get_unlocked_drone_modes()
+	var idx: int = modes.find(drone_path_mode)
+	if idx == -1:
+		idx = 0
+	var next_idx: int = (idx + dir + modes.size()) % modes.size()
+	drone_path_mode = modes[next_idx]
+	if drone_path_mode == "lock_spot":
+		ensure_default_aim_target()
+	queue_redraw()
+	return drone_path_mode
+
+
+func get_drone_mode_label() -> String:
+	match drone_path_mode:
+		"circle":
+			return "PATROL: CIRCLE"
+		"figure8":
+			return "PATROL: FIG-8"
+		"line":
+			return "PATROL: LINE"
+		"lock_spot":
+			return "LOCK SPOT"
+		"pursuit":
+			return "PURSUE TARGETS"
+		_:
+			return "PATROL: CIRCLE"
+
+
+func apply_mobile_relay_buff(dmg_b: float, rate_b: float, duration: float = 0.65) -> void:
+	if is_pure_support_tower():
+		return
+	mobile_aura_dmg = maxf(mobile_aura_dmg, dmg_b)
+	mobile_aura_rate = maxf(mobile_aura_rate, rate_b)
+	mobile_aura_timer = maxf(mobile_aura_timer, duration)
+	if frost_pause_timer > 0.0:
+		frost_pause_timer = 0.0
+		queue_redraw()
+
 
 func uses_aimed_beam() -> bool:
 	return bool(Balance.TOWERS.get(tower_type, {}).get("aimed_beam_mode", false))
@@ -139,7 +214,7 @@ func uses_ray_of_doom() -> bool:
 
 
 func needs_aim_pick_button() -> bool:
-	return uses_aimed_beam() or uses_aimed_artillery()
+	return uses_aimed_beam() or uses_aimed_artillery() or (is_drone_bay() and drone_path_mode == "lock_spot")
 
 
 func ensure_default_aim_target() -> void:
@@ -426,6 +501,11 @@ func record_damage(amount: float, killed: bool = false) -> void:
 		total_damage_dealt += amount
 	if killed:
 		total_kills += 1
+		var salv_cash: int = int(Balance.TOWERS.get(tower_type, {}).get("drone_salvage_cash", 0))
+		if salv_cash > 0 and not GameState.mission.is_over:
+			GameState.add_money(salv_cash, true)
+			if map_ref != null and map_ref.has_method("spawn_floater") and (total_kills % 2 == 1):
+				map_ref.spawn_floater(position + Vector2(-24.0, -28.0), "+$%d SALVAGE" % salv_cash, Color(0.36, 1.0, 0.72))
 	if AnalyticsManager != null and (amount > 0.0 or killed):
 		AnalyticsManager.record_tower_combat(tower_type, amount, killed)
 
@@ -564,6 +644,8 @@ func get_estimated_dps() -> float:
 	var dmg_scale: float = (1.0 + Balance.TOWER_DAMAGE_TOTAL_BONUSES[dmg_lvl]) * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0) * (1.0 + aura_dmg_bonus)
 	var sec: float = float(cfg.get("secondary_damage", 0.0)) * dmg_scale
 	var direct: float = (dmg + sec) * rate
+	if is_drone_bay():
+		direct *= float(get_desired_drone_count())
 	var decay: float = get_decay_flat_damage()
 	var burn: float = float(cfg.get("bubble_burn_dps", 0.0)) * dmg_scale * get_apex_mod_float("bubble_burn_mult", 1.0)
 	return direct + decay + burn
@@ -761,7 +843,8 @@ func get_effective_damage() -> float:
 	var base: float = float(Balance.TOWERS[tower_type]["damage"])
 	var dmg_lvl: int = clampi(int(levels["damage"]), 0, Balance.TOWER_DAMAGE_TOTAL_BONUSES.size() - 1)
 	var upg_mult: float = 1.0 + Balance.TOWER_DAMAGE_TOTAL_BONUSES[dmg_lvl]
-	return base * upg_mult * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0) * (1.0 + aura_dmg_bonus)
+	var tot_aura_dmg: float = maxf(aura_dmg_bonus, mobile_aura_dmg if mobile_aura_timer > 0.0 else 0.0)
+	return base * upg_mult * GameState.get_tower_damage_research_multiplier() * get_apex_mod_float("dmg_mult", 1.0) * (1.0 + tot_aura_dmg)
 
 
 func get_effective_fire_rate() -> float:
@@ -770,7 +853,8 @@ func get_effective_fire_rate() -> float:
 	var upg_mult: float = 1.0 + Balance.TOWER_FIRE_RATE_TOTAL_BONUSES[spd_lvl]
 	var spin_max: float = float(Balance.TOWERS[tower_type].get("spin_up_max_bonus", 0.0))
 	var spin_mult: float = 1.0 + (spin_up_charge * spin_max) if spin_max > 0.0 else 1.0
-	return base * upg_mult * spin_mult * GameState.get_tower_attack_speed_multiplier() * get_apex_mod_float("rate_mult", 1.0) * (1.0 + aura_rate_bonus)
+	var tot_aura_rate: float = maxf(aura_rate_bonus, mobile_aura_rate if mobile_aura_timer > 0.0 else 0.0)
+	return base * upg_mult * spin_mult * GameState.get_tower_attack_speed_multiplier() * get_apex_mod_float("rate_mult", 1.0) * (1.0 + tot_aura_rate)
 
 
 ## Total range progression per level: Lv0 = 1.0x, Lv1 = +25% (1.25x), Lv2 = +60% (1.60x), Lv3 = +100% (2.00x).
@@ -1228,9 +1312,25 @@ func advance_tower(delta: float) -> void:
 			if frost_pause_timer <= 0.0:
 				queue_redraw()
 
+	if mobile_aura_timer > 0.0:
+		mobile_aura_timer = maxf(0.0, mobile_aura_timer - delta)
+		if mobile_aura_timer <= 0.0:
+			mobile_aura_dmg = 0.0
+			mobile_aura_rate = 0.0
+
 	if not can_fire():
 		continuous_beam_active = false
 		spin_up_charge = maxf(0.0, spin_up_charge - delta * 0.45)
+		return
+
+	if drone_swarm_timer > 0.0:
+		drone_swarm_timer = maxf(0.0, drone_swarm_timer - delta)
+		if drone_swarm_timer <= 0.0:
+			drone_swarm_bonus = 0
+
+	if is_drone_bay():
+		aim_angle = wrapf(aim_angle + delta * 0.45, -PI, PI)
+		_step_drones(delta)
 		return
 
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
@@ -1394,6 +1494,124 @@ func _pick_target() -> EnemyUnit:
 				if enemy.distance_along_path > best.distance_along_path:
 					best = enemy
 	return best
+
+
+func _step_drones(delta: float) -> void:
+	if map_ref == null:
+		return
+	var cfg: Dictionary = Balance.TOWERS[tower_type]
+	var desired_n: int = get_desired_drone_count()
+	while drones.size() < desired_n:
+		var idx_n: int = drones.size()
+		drones.append({
+			"pos": position + Vector2.from_angle(float(idx_n) * 2.1) * 18.0,
+			"angle": 0.0,
+			"phase": float(idx_n) * (TAU / float(maxi(1, desired_n))),
+			"fire_cd": 0.08 * float(idx_n),
+			"flash": 0.0,
+		})
+	while drones.size() > desired_n:
+		drones.pop_back()
+
+	var spd_lvl: int = int(levels.get("fire_rate", 0))
+	var d_speed: float = float(cfg.get("drone_speed", 148.0)) * (1.0 + 0.08 * float(spd_lvl)) * GameState.get_tower_attack_speed_multiplier()
+	var atk_r: float = float(cfg.get("drone_attack_range", 96.0)) * (1.0 + 0.10 * float(int(levels.get("range", 0))))
+	var patrol_r: float = clampf(get_effective_range() * 0.46, 44.0, 96.0)
+	var nearest_track: Vector2 = map_ref.get_nearest_track_point(position)
+	var patrol_center: Vector2 = position.lerp(nearest_track, 0.50)
+	if drone_path_mode == "lock_spot":
+		ensure_default_aim_target()
+		patrol_center = aim_target_pos
+	var track_dir: Vector2 = (nearest_track - position).normalized() if nearest_track.distance_squared_to(position) > 4.0 else Vector2.RIGHT
+	var track_tan := Vector2(-track_dir.y, track_dir.x)
+	var phase_step: float = delta * (d_speed / maxf(48.0, patrol_r))
+	var pursuit_target: EnemyUnit = _pick_drone_target(position, 9999.0, true) if drone_path_mode == "pursuit" else null
+	var fire_rate: float = maxf(0.15, get_effective_fire_rate())
+
+	for i in range(drones.size()):
+		var d: Dictionary = drones[i]
+		d["phase"] = wrapf(float(d["phase"]) + phase_step, 0.0, TAU)
+		d["fire_cd"] = maxf(0.0, float(d["fire_cd"]) - delta)
+		d["flash"] = maxf(0.0, float(d["flash"]) - delta)
+		var ph: float = float(d["phase"])
+		var goal: Vector2 = patrol_center
+		if drone_path_mode == "pursuit" and pursuit_target != null and is_instance_valid(pursuit_target) and pursuit_target.is_alive():
+			goal = pursuit_target.position + Vector2(cos(ph * 1.6), sin(ph * 1.6)) * 26.0
+		elif drone_path_mode == "figure8":
+			var lx: float = cos(ph) * patrol_r * 1.15
+			var ly: float = sin(ph * 2.0) * patrol_r * 0.56
+			goal = patrol_center + track_tan * lx + track_dir * ly
+		elif drone_path_mode == "line":
+			goal = patrol_center + track_tan * (sin(ph) * patrol_r * 1.32) + track_dir * (cos(ph) * 10.0)
+		else:
+			goal = patrol_center + Vector2(cos(ph), sin(ph)) * patrol_r
+		var cur_p: Vector2 = d["pos"]
+		var next_p: Vector2 = cur_p.move_toward(goal, d_speed * delta)
+		var mv: Vector2 = next_p - cur_p
+		if mv.length_squared() > 0.04:
+			d["angle"] = lerp_angle(float(d["angle"]), mv.angle(), clampf(delta * 12.0, 0.0, 1.0))
+		d["pos"] = next_p
+		if float(d["fire_cd"]) <= 0.0:
+			var tgt: EnemyUnit = _pick_drone_target(next_p, atk_r, false)
+			if tgt == null and drone_path_mode == "pursuit" and pursuit_target != null and next_p.distance_to(pursuit_target.position) <= atk_r * 1.25:
+				tgt = pursuit_target
+			if tgt != null:
+				d["angle"] = (tgt.position - next_p).angle()
+				d["flash"] = 0.14
+				_fire_at(tgt, next_p)
+				d["fire_cd"] = 1.0 / fire_rate
+
+	# Mobile Command Bay (annihilator+relay): flying drones project a moving mini-Relay aura & thaw frosted towers!
+	if bool(cfg.get("drone_mobile_relay", false)):
+		_mobile_relay_accum += delta
+		if _mobile_relay_accum >= 0.25:
+			_mobile_relay_accum = 0.0
+			_update_mobile_relay_auras(cfg)
+
+
+func _pick_drone_target(from_pos: Vector2, max_r: float, global_pick: bool) -> EnemyUnit:
+	if map_ref == null:
+		return null
+	var max_r2: float = max_r * max_r
+	var can_see_cloak: bool = can_detect_cloaked()
+	var best: EnemyUnit = null
+	for e in map_ref.get_active_enemies():
+		if not is_instance_valid(e) or not e.is_alive():
+			continue
+		if e.is_effectively_cloaked() and not can_see_cloak:
+			continue
+		if not global_pick and from_pos.distance_squared_to(e.position) > max_r2:
+			continue
+		if best == null:
+			best = e
+			continue
+		match target_mode:
+			"strongest":
+				if e.hp > best.hp:
+					best = e
+			"last":
+				if e.distance_along_path < best.distance_along_path:
+					best = e
+			_:
+				if e.distance_along_path > best.distance_along_path:
+					best = e
+	return best
+
+
+func _update_mobile_relay_auras(cfg: Dictionary) -> void:
+	var m_rad: float = float(cfg.get("drone_relay_radius", 82.0))
+	var m_r2: float = m_rad * m_rad
+	var d_lad: Array = cfg.get("aura_dmg_by_level", [0.12])
+	var r_lad: Array = cfg.get("aura_rate_by_level", [0.10])
+	var d_b: float = float(d_lad[clampi(int(levels["damage"]), 0, d_lad.size() - 1)])
+	var r_b: float = float(r_lad[clampi(int(levels["fire_rate"]), 0, r_lad.size() - 1)])
+	for t in map_ref.get_all_towers():
+		if t == self or not is_instance_valid(t) or not t.is_built or t.is_pure_support_tower():
+			continue
+		for d in drones:
+			if (d["pos"] as Vector2).distance_squared_to(t.position) <= m_r2:
+				t.apply_mobile_relay_buff(d_b, r_b, 0.55)
+				break
 
 
 func _fire_aimed_artillery() -> void:
@@ -1561,12 +1779,14 @@ func _fire_radial_time_wave() -> void:
 	)
 
 
-func _fire_at(target: EnemyUnit) -> void:
-	aim_angle = (target.position - position).angle()
-	_idle_home_angle = aim_angle
-	muzzle_flash_timer = 0.14
-	_recoil_spring = 1.0
-	_recoil_vel = 2.8
+func _fire_at(target: EnemyUnit, origin_override: Vector2 = Vector2(-9999.0, -9999.0)) -> void:
+	var has_origin_override: bool = origin_override.x > -9000.0
+	if not has_origin_override:
+		aim_angle = (target.position - position).angle()
+		_idle_home_angle = aim_angle
+		muzzle_flash_timer = 0.14
+		_recoil_spring = 1.0
+		_recoil_vel = 2.8
 	_shot_counter += 1
 	_last_shot_top = (_shot_counter % 2 == 1)
 	if float(Balance.TOWERS[tower_type].get("spin_up_max_bonus", 0.0)) > 0.0:
@@ -1715,8 +1935,8 @@ func _fire_at(target: EnemyUnit) -> void:
 			"anti_regen": apex_anti_regen,
 		}
 
-	var shot_origin: Vector2 = position
-	if bool(_anim_cfg.get("is_twin_barrel", false)):
+	var shot_origin: Vector2 = origin_override if has_origin_override else position
+	if not has_origin_override and bool(_anim_cfg.get("is_twin_barrel", false)):
 		var fwd_s: Vector2 = Vector2.RIGHT.rotated(aim_angle)
 		var side_s: Vector2 = Vector2(-fwd_s.y, fwd_s.x) * (-1.0 if _last_shot_top else 1.0)
 		shot_origin = position + fwd_s * 16.0 + side_s * 6.5

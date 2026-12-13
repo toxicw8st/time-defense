@@ -148,8 +148,8 @@ static func _build_batch_1(out: Dictionary) -> void:
 
 static func _build_batch_2(out: Dictionary) -> void:
 	out["annihilator+annihilator"] = {
-		"lore": "Dual-stage heavy orbital MAC built to turn Colossi and Moths into scrap.",
-		"tracks": {"damage": "Titan Cracker", "fire_rate": "Twin Mag-Rail", "range": "Orbital Lock"},
+		"lore": "Heavy 6-drone carrier wing (12 drones during Scramble Swarm) patrolling any lane.",
+		"tracks": {"damage": "Wing Ordnance", "fire_rate": "Carrier Launchers", "range": "Flight Command"},
 		"damage": [
 			_u("Heavy Core Slug", "Shreds 2 armor stacks and hits fresh targets +20% harder.", "annihilator_dmg_1", {"armor_shred_stacks": 2, "opener_bonus_pct": 0.20}),
 			_u("Shield-Cracker MAC", "Breaks Conduit Shield Auras with +30% opener punch.", "annihilator_dmg_2", {"armor_shred_stacks": 3, "opener_bonus_pct": 0.30, "strip_shield": true}),
@@ -273,8 +273,8 @@ static func _build_batch_2(out: Dictionary) -> void:
 		],
 	}
 	out["blaster+annihilator"] = {
-		"lore": "Heavy-caliber autocannon that chews straight through armored boss plating.",
-		"tracks": {"damage": "Siege Slugs", "fire_rate": "Heavy Autocannon", "range": "Boss Hunter"},
+		"lore": "3 rapid Piercing gunship drones that strafe armored swarms and chew boss plating.",
+		"tracks": {"damage": "Gunship Cannons", "fire_rate": "Rotary Pods", "range": "Hunter Flight"},
 		"damage": [
 			_u("Depleted Slugs", "Shreds 2 armor stacks on impact.", "annihilator_dmg_1", {"armor_shred_stacks": 2}),
 			_u("Armor-Crack Burst", "Every 4th shot deals 1.35x armor-crack damage.", "blaster_dmg_2", {"armor_shred_stacks": 2, "armor_crack_every": 4, "armor_crack_mult": 1.35}),
@@ -375,8 +375,8 @@ static func _build_batch_3(out: Dictionary) -> void:
 		],
 	}
 	out["mortar+annihilator"] = {
-		"lore": "Armor-cracking siege cannon delivering heavy Piercing direct shells with splash.",
-		"tracks": {"damage": "Siege Warheads", "fire_rate": "Autolobber Ram", "range": "Fortress Spotter"},
+		"lore": "3 heavy Normal bomber drones dropping explosive canisters across bug packs.",
+		"tracks": {"damage": "Bomb Bay", "fire_rate": "Rapid Dropper", "range": "Bomber Nav"},
 		"damage": [
 			_u("AP Sabot Shell", "Shreds 2 armor stacks with +10% wider splash.", "annihilator_dmg_1", {"splash_mult": 1.10, "armor_shred_stacks": 2}),
 			_u("Breach Bomblets", "Adds +1 Piercing sub-shell and +25% opener punch.", "mortar_dmg_2", {"splash_mult": 1.14, "bonus_mirv": 1, "armor_shred_stacks": 3, "opener_bonus_pct": 0.25}),
@@ -452,8 +452,8 @@ static func _build_batch_3(out: Dictionary) -> void:
 
 static func _build_batch_4(out: Dictionary) -> void:
 	out["laser+annihilator"] = {
-		"lore": "Superheated thermal MAC spire that strips armor stacks until Titans pop.",
-		"tracks": {"damage": "Armor Melter", "fire_rate": "Flux Accelerator", "range": "Titan Sightline"},
+		"lore": "3 Laser cutting drones that sweep lanes and melt up to 3 stacks of bug armor.",
+		"tracks": {"damage": "Cutter Beams", "fire_rate": "Beam Cyclers", "range": "Sweeper Nav"},
 		"damage": [
 			_u("Superheat Slugs", "Shreds 2 armor stacks and ramps +6% per hit (5 stacks).", "laser_dmg_1", {"armor_shred_stacks": 2, "ramps_damage": true, "ramp_per_stack": 0.06, "ramp_max_stacks": 5}),
 			_u("Slag Seeker", "Stops regen, shreds 3 armor, pops 36 AoE slag on kill.", "laser_dmg_3", {"armor_shred_stacks": 3, "ramps_damage": true, "ramp_per_stack": 0.08, "ramp_max_stacks": 6, "slag_nova_dmg": 36.0, "anti_regen": true}),
@@ -502,8 +502,8 @@ static func _build_batch_4(out: Dictionary) -> void:
 		],
 	}
 	out["slow+annihilator"] = {
-		"lore": "Heavy boss-pinning MAC that locks Titans inside crushing Stasis Bubbles.",
-		"tracks": {"damage": "Lock-Breaker Slug", "fire_rate": "Stasis Pin", "range": "Anchor Optics"},
+		"lore": "3 Time stasis patrol drones dropping localized Stasis Bubbles onto moving swarms.",
+		"tracks": {"damage": "Stasis Pods", "fire_rate": "Patrol Thrusters", "range": "Anchor Nav"},
 		"damage": [
 			_u("Brittle Sabot", "Shreds 2 armor and makes bubbled bugs +12% brittle.", "annihilator_dmg_1", {"armor_shred_stacks": 2, "paint_mark_pct": 0.12}),
 			_u("Anti-Regen Lock", "Shuts down boss healing and hits fresh foes +25% harder.", "slow_dmg_2", {"armor_shred_stacks": 3, "paint_mark_pct": 0.16, "opener_bonus_pct": 0.25, "anti_regen": true}),
@@ -527,8 +527,8 @@ static func _build_batch_4(out: Dictionary) -> void:
 		],
 	}
 	out["railgun+annihilator"] = {
-		"lore": "Apex anti-boss gauss-rail firing hyper-velocity temporal piercers.",
-		"tracks": {"damage": "Omega Sabot", "fire_rate": "Gauss Overcharge", "range": "Orbital Scope"},
+		"lore": "3 Shock EMP spotter drones that zap Reflective bugs and shatter Conduit Shields.",
+		"tracks": {"damage": "EMP Coils", "fire_rate": "Arc Thrusters", "range": "Interceptor Nav"},
 		"damage": [
 			_u("Heavy Time Sabot", "Shreds 2 armor and hits fresh foes +25% harder.", "railgun_dmg_1", {"armor_shred_stacks": 2, "opener_bonus_pct": 0.25}),
 			_u("Twin-Boss Pierce", "Pierces +1 extra boss and stops bug healing.", "annihilator_dmg_2", {"armor_shred_stacks": 3, "opener_bonus_pct": 0.35, "bonus_pierce": 1, "anti_regen": true}),
@@ -704,8 +704,8 @@ static func _build_batch_5(out: Dictionary) -> void:
 		],
 	}
 	out["annihilator+relay"] = {
-		"lore": "Armored command bastion pairing heavy MAC fire with an Armor-Penetration war aura.",
-		"tracks": {"damage": "War-Bastion MAC", "fire_rate": "Siege Logistics", "range": "Bastion Radar"},
+		"lore": "3 Mobile Command drones that buff nearby towers as they fly, thaw frost, and collect salvage cash.",
+		"tracks": {"damage": "Relay Pods", "fire_rate": "Salvage Rotors", "range": "Command Nav"},
 		"damage": [
 			_u("Siege AP Slugs", "Shreds 2 armor and grants linked allies +15% Armor Pen.", "annihilator_dmg_1", {"armor_shred_stacks": 2, "aura_armor_pen_add": 0.15}),
 			_u("Breach Command", "+25% opener hit, stops regen, allies +20% Armor Pen.", "relay_dmg_2", {"armor_shred_stacks": 3, "opener_bonus_pct": 0.25, "anti_regen": true, "aura_armor_pen_add": 0.20}),

@@ -2271,7 +2271,7 @@ const TYPE_GUIDE_DATA: Dictionary = {
 	"dmg_normal": {
 		"title": "Normal Damage",
 		"accent": Color(1.0, 0.62, 0.24),
-		"desc": "Explosive shells and splash blasts (Mortar). Great against swarms and Mutated aliens, weak into heavy armor.",
+		"desc": "Explosive shells and mining drone bursts (Mortar, Drone Bay). Great against swarms and Mutated aliens, weak into heavy armor.",
 		"strong_label": "Strong Against:",
 		"strong": ["def_mutated", "def_reflective"],
 		"weak_label": "Weak Against:",
@@ -2280,7 +2280,7 @@ const TYPE_GUIDE_DATA: Dictionary = {
 	"dmg_piercing": {
 		"title": "Piercing Damage",
 		"accent": Color(0.45, 0.84, 1.0),
-		"desc": "Heavy armor-piercing rounds (Blaster, Annihilator). Punches through Armored Brutes, Blitzers, and Juggernauts.",
+		"desc": "Heavy armor-piercing rounds (Blaster, Gunship Drones). Punches through Armored Brutes, Blitzers, and Juggernauts.",
 		"strong_label": "Strong Against:",
 		"strong": ["def_armored", "def_reflective"],
 		"weak_label": "Weak Against:",
@@ -6065,6 +6065,12 @@ func _step_selected_target_mode(dir: int) -> void:
 		return
 	if _selected_tower.is_pure_support_tower() or _selected_tower.is_radial_time_wave():
 		return
+	if _selected_tower.has_method("is_drone_bay") and _selected_tower.is_drone_bay():
+		_selected_tower.cycle_drone_path_mode(dir)
+		if AnalyticsManager != null:
+			AnalyticsManager.record_target_mode_change()
+		_refresh_selection_panel()
+		return
 	var idx: int = Balance.TARGETING_MODES.find(_selected_tower.target_mode)
 	var next_idx: int = (idx + dir + Balance.TARGETING_MODES.size()) % Balance.TARGETING_MODES.size()
 	_selected_tower.set_target_mode(Balance.TARGETING_MODES[next_idx])
@@ -6208,9 +6214,14 @@ func _refresh_selection_panel() -> void:
 			target_mode_button.disabled = true
 			_set_button_description(target_mode_button, "Command Relays buff linked allies (highest aura only; never buffs other pure Relays).")
 		elif _selected_tower.is_radial_time_wave():
-			target_mode_button.text = "360° WAVE"
+			target_mode_button.text = "360 WAVE"
 			target_mode_button.disabled = true
 			_set_button_description(target_mode_button, "Pulses a radial Time Wave sphere around itself. Fuse with any weapon tower to shoot outward!")
+		elif _selected_tower.has_method("is_drone_bay") and _selected_tower.is_drone_bay():
+			target_mode_button.text = _selected_tower.get_drone_mode_label()
+			target_mode_button.disabled = GameState.mission.is_over
+			var d_cnt: int = _selected_tower.get_desired_drone_count()
+			_set_button_description(target_mode_button, "Flight Path (%d Drones): Lv0 Circle/Fig-8/Line | Range Lv2 Lock Spot | Range Lv3 Pursuit." % d_cnt)
 		else:
 			var tlabel: String = str(Balance.TARGETING_LABELS.get(_selected_tower.target_mode, "First"))
 			target_mode_button.text = tlabel.to_upper()
@@ -6473,7 +6484,7 @@ func _style_build_button(btn: Button, tower_type: String, money: int, is_armed: 
 		"laser": "Laser",
 		"slow": "Slow",
 		"railgun": "Railgun",
-		"annihilator": "Gauss",
+		"annihilator": "Drone Bay",
 		"relay": "Relay",
 	}
 	var disp_name: String = str(short_names.get(tower_type, ""))
@@ -7091,6 +7102,13 @@ func _toggle_debug_panel() -> void:
 
 func _on_cycle_target_mode_pressed() -> void:
 	if _selected_tower != null and is_instance_valid(_selected_tower):
+		if _selected_tower.has_method("is_drone_bay") and _selected_tower.is_drone_bay():
+			var new_dmode: String = _selected_tower.cycle_drone_path_mode(1)
+			if AnalyticsManager != null:
+				AnalyticsManager.record_feature_used("target_mode_changes")
+			GameState.event_logged.emit("%s flight path -> %s" % [Balance.TOWERS[_selected_tower.tower_type]["name"], new_dmode.to_upper()])
+			_refresh_selection_panel()
+			return
 		var new_mode: String = _selected_tower.cycle_target_mode()
 		if AnalyticsManager != null:
 			AnalyticsManager.record_feature_used("target_mode_changes")

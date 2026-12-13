@@ -331,3 +331,23 @@ static func get_ui_badge_icon(kind: String, icon_size: int = 28) -> ImageTexture
 	var out_tex := ImageTexture.create_from_image(img)
 	_icon_cache[cache_key] = out_tex
 	return out_tex
+
+
+static var _drone_sprite_cache: Dictionary = {}
+
+static func get_drone_sprite(tower_type: String) -> Texture2D:
+	if _drone_sprite_cache.has(tower_type):
+		return _drone_sprite_cache[tower_type]
+	var safe_k: String = tower_type.replace("+", "_")
+	var p: String = "res://assets/sprites/drones/drone_%s.png" % safe_k
+	var tex: Texture2D = null
+	if ResourceLoader.exists(p):
+		var res = load(p)
+		if res is Texture2D:
+			tex = res
+	elif ResourceLoader.exists("res://assets/sprites/drones/drone_annihilator.png"):
+		var fb = load("res://assets/sprites/drones/drone_annihilator.png")
+		if fb is Texture2D:
+			tex = fb
+	_drone_sprite_cache[tower_type] = tex
+	return tex

@@ -391,25 +391,31 @@ func refresh_for_tower(tower: TowerUnit, rating_line: String, status_line: Strin
 	status_label.modulate = status_col
 
 	portrait_tex.texture = SpriteLibrary.get_tower_portrait(tower.tower_type, 72)
+	var is_drone: bool = tower.has_method("is_drone_bay") and tower.is_drone_bay()
 	var needs_aim: bool = tower.has_method("needs_aim_pick_button") and tower.needs_aim_pick_button()
 	var is_picking_aim: bool = (tower.map_ref != null and tower.map_ref.aim_picking_tower == tower)
 	if set_aim_btn != null:
 		set_aim_btn.visible = needs_aim
 		set_aim_btn.disabled = GameState.mission.is_over or not tower.is_built
+		set_aim_btn.size_flags_horizontal = Control.SIZE_SHRINK_END if is_drone else Control.SIZE_EXPAND_FILL
 		if needs_aim:
 			if is_picking_aim:
-				set_aim_btn.text = "TAP MAP (CANCEL)"
+				set_aim_btn.text = "CANCEL" if is_drone else "TAP MAP (CANCEL)"
 				UIIcons.apply_right_button_theme(set_aim_btn, Color(1.0, 0.34, 0.36), true)
+			elif is_drone:
+				set_aim_btn.text = "SET"
+				UIIcons.apply_right_button_theme(set_aim_btn, Color(1.0, 0.72, 0.24), true)
 			elif tower.uses_aimed_artillery():
 				set_aim_btn.text = "SET TARGET"
 				UIIcons.apply_right_button_theme(set_aim_btn, Color(1.0, 0.62, 0.22), true)
 			else:
 				set_aim_btn.text = "SET AIM LINE"
 				UIIcons.apply_right_button_theme(set_aim_btn, Color(0.92, 0.42, 1.0), true)
-	target_prev_btn.visible = not needs_aim
-	target_center_slot.visible = not needs_aim
-	target_next_btn.visible = not needs_aim
-	var can_step_target: bool = (not needs_aim) and (not tower.is_pure_support_tower()) and (not tower.is_radial_time_wave()) and (not GameState.mission.is_over)
+	var hide_stepper: bool = needs_aim and not is_drone
+	target_prev_btn.visible = not hide_stepper
+	target_center_slot.visible = not hide_stepper
+	target_next_btn.visible = not hide_stepper
+	var can_step_target: bool = (not hide_stepper) and (not tower.is_pure_support_tower()) and (not tower.is_radial_time_wave()) and (not GameState.mission.is_over)
 	target_prev_btn.disabled = not can_step_target
 	target_next_btn.disabled = not can_step_target
 

@@ -1357,6 +1357,33 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	map.clear_all_projectiles()
 	map.sell_tower(mr_t)
 
+	# 4c.3) Part 3 Mining Drone Bay + Flight Pathing Unlocks + Mobile Command Bay check
+	var dr_t: TowerUnit = map.build_tower_on_pad(0, "annihilator")
+	dr_t.current_job = null
+	dr_t.is_built = true
+	dr_t.advance_tower(0.1)
+	assert(dr_t.is_drone_bay() and dr_t.drones.size() == 3, "Base Mining Drone Bay must launch 3 flying drones (got %d)" % dr_t.drones.size())
+	assert(dr_t.get_unlocked_drone_modes().size() == 3, "Lv0 Drone Bay must unlock Circle/Fig-8/Line")
+	dr_t.levels["range"] = 2
+	assert(dr_t.get_unlocked_drone_modes().has("lock_spot"), "Range Lv2 Drone Bay must unlock Lock Spot")
+	dr_t.levels["range"] = 3
+	assert(dr_t.get_unlocked_drone_modes().has("pursuit"), "Range Lv3 Drone Bay must unlock Pursuit")
+	dr_t.transform_to_combo("annihilator+annihilator", 0, {}, 0.0, true)
+	dr_t.advance_tower(0.1)
+	assert(dr_t.drones.size() == 6, "Carrier Drone Wing (annihilator+annihilator) must launch 6 drones (got %d)" % dr_t.drones.size())
+	var nb_t: TowerUnit = map.build_tower_on_pad(1, "blaster")
+	nb_t.current_job = null
+	nb_t.is_built = true
+	nb_t.frost_pause_timer = 2.0
+	dr_t.transform_to_combo("annihilator+relay", 0, {"range": 2}, 0.0, true)
+	dr_t.drone_path_mode = "lock_spot"
+	dr_t.set_aim_target(nb_t.position)
+	for _ds in range(25):
+		dr_t.advance_tower(0.1)
+	assert(nb_t.mobile_aura_timer > 0.0 and nb_t.frost_pause_timer <= 0.0, "Mobile Command Bay (annihilator+relay) drones must project moving relay aura & thaw frost")
+	map.sell_tower(nb_t)
+	map.sell_tower(dr_t)
+
 	# 4d) laser+annihilator 3-stack Armor Shred cap
 	var la_t: TowerUnit = map.build_tower_on_pad(0, "laser")
 	la_t.current_job = null

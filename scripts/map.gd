@@ -3059,6 +3059,56 @@ func _draw_battlefield_fx_overlay() -> void:
 			elif t.is_selected or aim_picking_tower == t:
 				ov.draw_line(tp + b_dir * 16.0, b_end, Color(0.95, 0.38, 1.0, 0.45), 3.0)
 				ov.draw_arc(t.aim_target_pos, 11.0, 0.0, TAU, 14, Color(0.98, 0.52, 1.0, 0.85), 1.8)
+		if t.is_drone_bay() and t.is_built and not t.drones.is_empty():
+			var d_cfg: Dictionary = Balance.TOWERS.get(t.tower_type, {})
+			var d_col: Color = d_cfg.get("drone_color", Color(1.0, 0.72, 0.24))
+			var is_mob_relay: bool = bool(d_cfg.get("drone_mobile_relay", false))
+			var mob_r: float = float(d_cfg.get("drone_relay_radius", 82.0))
+			if t.is_selected or aim_picking_tower == t:
+				var p_ctr: Vector2 = t.aim_target_pos if t.drone_path_mode == "lock_spot" else tp.lerp(get_nearest_track_point(tp), 0.50)
+				var p_rad: float = clampf(t.get_effective_range() * 0.46, 44.0, 96.0)
+				if t.drone_path_mode == "lock_spot":
+					ov.draw_arc(p_ctr, p_rad, 0.0, TAU, 24, Color(d_col.r, d_col.g, d_col.b, 0.38), 1.5)
+					ov.draw_arc(p_ctr, 11.0, 0.0, TAU, 14, Color(d_col.r, d_col.g, d_col.b, 0.88), 2.0)
+					ov.draw_line(p_ctr + Vector2(-15.0, 0.0), p_ctr + Vector2(15.0, 0.0), d_col, 1.6)
+					ov.draw_line(p_ctr + Vector2(0.0, -15.0), p_ctr + Vector2(0.0, 15.0), d_col, 1.6)
+				elif t.drone_path_mode == "circle":
+					ov.draw_arc(p_ctr, p_rad, 0.0, TAU, 24, Color(d_col.r, d_col.g, d_col.b, 0.32), 1.4)
+			var drone_tex: Texture2D = SpriteLibrary.get_drone_sprite(t.tower_type)
+			for d in t.drones:
+				var dp: Vector2 = d["pos"]
+				var da: float = float(d["angle"])
+				var fwd := Vector2(cos(da), sin(da))
+				var side := Vector2(-fwd.y, fwd.x)
+				if is_mob_relay:
+					ov.draw_arc(dp, mob_r * 0.45, visual_time * 2.2, visual_time * 2.2 + PI * 1.3, 12, Color(0.32, 1.0, 0.78, 0.30), 1.4)
+				# Drop shadow beneath airborne drone
+				ov.draw_circle(dp + Vector2(3.5, 6.0), 7.5, Color(0.0, 0.0, 0.0, 0.28))
+				if drone_tex != null:
+					ov.draw_set_transform(dp, da + PI * 0.5, Vector2.ONE)
+					ov.draw_texture_rect(drone_tex, Rect2(-13.0, -13.0, 26.0, 26.0), false)
+					ov.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				else:
+					# Gritty industrial quad-rotor mining drone silhouette
+					ov.draw_line(dp - fwd * 9.0, dp - fwd * 14.0, Color(d_col.r, d_col.g, d_col.b, 0.75), 2.4)
+					var hull := PackedVector2Array([
+						dp + fwd * 9.5,
+						dp + side * 6.5 - fwd * 2.0,
+						dp - fwd * 7.5 + side * 3.5,
+						dp - fwd * 7.5 - side * 3.5,
+						dp - side * 6.5 - fwd * 2.0,
+					])
+					ov.draw_colored_polygon(hull, Color(0.18, 0.23, 0.30, 0.96))
+					ov.draw_polyline(hull, d_col, 1.5, true)
+					ov.draw_circle(dp + fwd * 2.5, 2.6, d_col)
+					for rx in [-1.0, 1.0]:
+						for ry in [-1.0, 1.0]:
+							var rp: Vector2 = dp + fwd * (ry * 5.2) + side * (rx * 6.8)
+							ov.draw_arc(rp, 3.2, visual_time * 16.0, visual_time * 16.0 + PI * 1.4, 6, Color(0.84, 0.94, 1.0, 0.65), 1.2)
+				if float(d.get("flash", 0.0)) > 0.0:
+					ov.draw_circle(dp + fwd * 10.5, 4.2, Color(1.0, 0.95, 0.72, 0.92))
+		if t.mobile_aura_timer > 0.0:
+			ov.draw_arc(tp, 19.2, -visual_time * 2.4, -visual_time * 2.4 + PI * 0.85, 10, Color(0.32, 1.0, 0.78, 0.88), 1.8)
 		if t.current_job != null:
 			var prog: float = t.current_job.get_progress()
 			var ring_col := Color(0.35, 1.0, 0.92) if haste_now else Color(0.38, 0.96, 0.65)

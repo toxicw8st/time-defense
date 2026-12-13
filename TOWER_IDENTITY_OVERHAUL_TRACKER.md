@@ -19,7 +19,7 @@ Locked design rulings live in `DECISIONS.md` (2026-12-13 Tower Identity section)
   - `slow+relay` (*Temporal Lock Array*): Passive ability-jamming aura suppressing blinks/rewinds/regen/frost.
   - `mortar+relay` (*Artillery Spotter Hub*): High-explosive shells that paint/mark hit targets (`+25%`–`+35%` vulnerability from all towers).
 
-- [ ] **Part 3 — Mining Drone Bay (`annihilator` Rework) & Flying Drone Engine**
+- [x] **Part 3 — Mining Drone Bay (`annihilator` Rework) & Flying Drone Engine**
   - Convert `annihilator` into **Mining Drone Bay** (`3` base drones; `6` on `annihilator+annihilator`) with real flying drone entities, rendered trails, and combat AI.
   - Flight pathing progression: Lv 0 cycles **Circle / Figure-8 / Straight Line**; Range/Nav T2 unlocks **Lock Spot** (player-placed patrol anchor); T3 unlocks **Target Tracking** (active pursuit across track).
   - Implement all 7 Drone fusion behaviors (partner damage-type inheritance, Gunship, Bomber, Laser Sweeper, Stasis Patrol, EMP Spotter, Carrier Wing, and `drone+relay` **Mobile Command Relay** flying aura + tower frost-thaw + salvage cash pickup).
