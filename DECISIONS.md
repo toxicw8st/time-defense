@@ -137,3 +137,19 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
 - **Max `relay+relay` T5 Apex (*Omniscience Core*) — Map-Wide Smart Fire Control:**
   - Replaces resistance-ignoring (`aura_adaptive_mib`) on T5 *Omniscience Core* with **Map-Wide Smart Fire Control** (`global_smart_targeting: true`).
   - Every combat tower on the map automatically prioritizes the in-range alien with the highest damage-type effectiveness multiplier (`Balance.get_damage_multiplier`), falling back to that tower's own targeting setting (`First / Last / Strongest / Weakest / Fastest / Slowest`) whenever eligible enemies tie.
+
+
+### 2026-12-13 — Tower Identity, Shock Damage Type, Mining Drone Bay & Active Abilities Overhaul
+- **5th Damage Type — `Shock` (EMP / Magnetic) for Railgun (`railgun`):**
+  - Matrix: `0.75×` vs Standard, `1.15×` vs Armored, `1.60×` vs Reflective, `1.25×` vs Mutated; native Shield-Buster and line-piercing rail shots. Separates Railgun cleanly from both Blaster (`Piercing`) and Chrono Slow (`Time`).
+- **MAC (`annihilator`) Reinvented as `Mining Drone Bay`:**
+  - Keeps internal key `"annihilator"` for save/analytics compatibility while becoming **Mining Drone Bay** (`3` autonomous drones at base, `6` on `Carrier Drone Wing` (`annihilator+annihilator`), `12` during temporary *Scramble Swarm* ability).
+  - **Upgrade-Unlocked Flight Pathing:** Defaults to geometric patrol patterns (**Circle**, **Figure-8**, **Straight Line**); mid upgrades unlock **Lock Spot** (player-placed patrol anchor) and **Target Tracking** (autonomous pursuit across the track).
+  - **`drone+relay` (*Mobile Command Bay*):** Flying drones follow bugs/patrol while acting as moving mini-Command Relays (buffing nearby towers' speed & damage + thawing frosted towers) and collecting salvage cash from kills.
+- **BTD6-Style Active Tower Abilities Bar:**
+  - Compact cooldown ability bar on the HUD for utility/area-effect abilities (`drone+drone` 12-Drone Scramble Swarm, `slow+relay` System Jammer Pulse, `relay+relay` Emergency Overdrive, `drone+relay` Salvage Sweep, `mortar+relay` Target Paint Barrage).
+- **Signature Unique Fusion Mechanics:**
+  - `laser+laser`: Player-aimed straight-line piercing laser → continuous **Ray of Doom** beam at T5/Apex.
+  - `mortar+mortar`: Map-wide **Aimed Artillery** (place anywhere, set fixed track reticle).
+  - `blaster+blaster`: Spin-up Minigun. `blaster+laser`: Ricochet Bolts. `laser+mortar`: Molten Slag Pools. `railgun+railgun`: Full-map Line-Piercing Shock Rail. `slow+relay`: Ability-Jamming Chrono Field. `mortar+relay`: High-explosive damage shells that paint/mark hit targets for bonus damage from all towers.
+- **Open for Next Design Pass:** `slow+slow` final identity and a Cloak rework (currently too many towers counter Cloak effortlessly).
