@@ -128,3 +128,12 @@ Log of unspecified design choices, creator overrides, and algorithmic difficulty
    - Selecting any tower slides out a dedicated **BTD6 Upgrade Drawer** directly beside the right rail (portrait, kills, `(i)` tree button, `< FIRST >` targeting, 3 horizontal 5-pip upgrade rows with painted icon cards, `FUSE`/`APEX`, `SELL`, `X` close).
    - **Next Wave Briefing** moves to a sleek, fixed-height floating strip along the top/bottom of the battlefield so next wave + Earl's tip stay visible without crowding the shop rail.
    - Full-screen **BTD6 `UPGRADES` Tree Codex** shows all 35 towers' `3 × 5` icon trees + glowing vertical Apex Capstone banner with `< >` navigation.
+
+
+### 2026-12-13 — Command Relay Briefing Uplink & Omniscience Core Smart Fire Control
+- **Command Relay (`relay`) Lv 0 trim & Briefing Uplink:**
+  - Base Command Relay Lv 0 starting aura trimmed slightly (`+8%/+6%/+6%` → `+5%` Fire Rate / `+4%` Damage / `+4%` Range; Lv 5 caps stay strong at `+30%/+28%/+20%`).
+  - **Next Wave Briefing** now stays hidden until at least one built Command Relay (or Relay fusion) is active on the map — giving Command Relay concrete strategic utility and keeping the battlefield clean when no Relay is placed.
+- **Max `relay+relay` T5 Apex (*Omniscience Core*) — Map-Wide Smart Fire Control:**
+  - Replaces resistance-ignoring (`aura_adaptive_mib`) on T5 *Omniscience Core* with **Map-Wide Smart Fire Control** (`global_smart_targeting: true`).
+  - Every combat tower on the map automatically prioritizes the in-range alien with the highest damage-type effectiveness multiplier (`Balance.get_damage_multiplier`), falling back to that tower's own targeting setting (`First / Last / Strongest / Weakest / Fastest / Slowest`) whenever eligible enemies tie.

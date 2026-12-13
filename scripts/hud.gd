@@ -765,7 +765,7 @@ func _build_start_menu() -> void:
 	vbox.add_child(title)
 
 	start_subtitle_label = Label.new()
-	start_subtitle_label.text = "5-WORLD CHRONO CAMPAIGN  •  STARS: 0 / 15"
+	start_subtitle_label.text = "ROCK 42 CAMPAIGN  •  STARS: 0 / 15"
 	start_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	start_subtitle_label.add_theme_font_size_override("font_size", 11)
 	start_subtitle_label.add_theme_color_override("font_color", Color(0.75, 0.86, 0.98))
@@ -2050,7 +2050,7 @@ func _refresh_codex_tab_styles() -> void:
 		btn.modulate = Color.WHITE if active else Color(0.75, 0.82, 0.90)
 	if codex_title_label != null:
 		if codex_current_tab == "towers":
-			codex_title_label.text = "TOWERS & NAMED ABILITIES (7 Base Towers • 3 Open Tracks × 5 Tiers)"
+			codex_title_label.text = "TOWERS & NAMED ABILITIES (7 Base Towers • 3x5 Trees)"
 		elif codex_current_tab == "aliens":
 			codex_title_label.text = "ROCK 42 ALIEN FIELD GUIDE (17 Termites, Ants & Wave 40 Boss)"
 		else:
@@ -2880,7 +2880,7 @@ func _build_zoom_controls_ui() -> void:
 
 	zoom_out_button = Button.new()
 	zoom_out_button.name = "ZoomOutButton"
-	zoom_out_button.text = "−"
+	zoom_out_button.text = "-"
 	zoom_out_button.tooltip_text = "Zoom Out (-)"
 	zoom_out_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	zoom_out_button.pressed.connect(func() -> void: _step_map_zoom(-1))
@@ -3247,18 +3247,22 @@ func _refresh_wave_intel_card() -> void:
 			new_enemies.append(utype)
 
 	var overlay_blocked: bool = false
-	for ov in [start_menu_overlay, pause_overlay, between_levels_overlay, end_overlay, recipes_overlay, analytics_overlay]:
+	for ov in [start_menu_overlay, pause_overlay, between_levels_overlay, end_overlay, recipes_overlay, analytics_overlay, btd6_codex, citadel_overlay]:
 		if ov != null and ov.visible:
 			overlay_blocked = true
 			break
-	# Next Wave Briefing stays permanently visible during both build and combat phases.
-	var should_show: bool = (not overlay_blocked) and (not GameState.mission.is_over)
+	# Next Wave Briefing is unlocked when at least one built Command Relay (or Relay fusion) is active on the map.
+	var has_relay: bool = (map_ref != null and map_ref.has_method("has_active_command_relay") and map_ref.has_active_command_relay())
+	var should_show: bool = has_relay and (not overlay_blocked) and (not GameState.mission.is_over)
 	if wave_intel_button != null:
 		wave_intel_button.visible = false
 	if wave_intel_hide_button != null:
 		wave_intel_hide_button.visible = false
 
+	var prev_vis: bool = wave_intel_card.visible
 	wave_intel_card.visible = should_show
+	if prev_vis != should_show and _current_layout_mode == "portrait" and _last_layout_vp_size.y > 0.0:
+		call_deferred("apply_responsive_layout", _last_layout_vp_size)
 	if not should_show:
 		return
 
@@ -3631,7 +3635,7 @@ func show_custom_comms(speaker_key: String, text: String, duration: float = 5.8,
 		if p_tex == null:
 			p_tex = SpriteLibrary.get_character_texture("earl")
 		if p_tex == null:
-			p_tex = SpriteLibrary.get_character_texture("vex")
+			p_tex = SpriteLibrary.get_character_texture("earl")
 		comms_portrait_rect.texture = p_tex
 		comms_portrait_rect.visible = (p_tex != null)
 		var p_sz: float = 46.0 if is_port else 32.0
@@ -3653,21 +3657,24 @@ func _reposition_comms_toast() -> void:
 	if comms_toast_panel == null or get_viewport() == null:
 		return
 	var vp_size: Vector2 = _last_layout_vp_size if (_last_layout_vp_size.x > 0.0 and _last_layout_vp_size.y > 0.0) else _get_effective_viewport_size()
-	var inspector_lift: float = 104.0 if (enemy_inspector_panel != null and enemy_inspector_panel.visible) else 0.0
 	var is_port: bool = (_current_layout_mode == "portrait")
-	var tw: float = 640.0
+	var tw: float = 540.0
 	var x_pos: float = 12.0
-	var base_y: float = bottom_bar.position.y - 8.0 - inspector_lift
+	var top_safe_y: float = (top_bar.position.y + top_bar.size.y + 6.0) if top_bar != null else 48.0
 	if is_port:
 		tw = maxf(280.0, vp_size.x - 32.0)
 		x_pos = 16.0
-		base_y = bottom_bar.position.y - 10.0 - inspector_lift
+		top_safe_y = (top_bar.position.y + top_bar.size.y + 8.0) if top_bar != null else 156.0
 	elif _current_layout_mode == "landscape_wide":
 		var safe_x: float = clampf((vp_size.x - 1280.0) * 0.06, 0.0, 24.0)
-		tw = minf(680.0, maxf(320.0, right_panel.position.x - safe_x - 24.0))
 		x_pos = safe_x + 12.0
+		var max_right: float = (btd6_drawer.position.x - 12.0) if btd6_drawer != null else (right_panel.position.x - 16.0)
+		tw = clampf(max_right - x_pos, 320.0, 620.0)
+	else:
+		var max_right_d: float = (btd6_drawer.position.x - 12.0) if btd6_drawer != null else (right_panel.position.x - 16.0)
+		tw = clampf(max_right_d - x_pos, 320.0, 560.0)
 	# Give the autowrapped text label a concrete width BEFORE sizing so Godot never wraps
-	# at 1px width into a giant 550px-tall blank box that pushes text off the top of the screen!
+	# at 1px width into a giant 550px-tall blank box that pushes text off the screen!
 	var portrait_w: float = (54.0 if is_port else 40.0) if (comms_portrait_rect != null and comms_portrait_rect.visible) else 0.0
 	var speaker_w: float = maxf(54.0, float(comms_speaker_label.text.length()) * (11.5 if is_port else 8.0) + 12.0)
 	var text_w: float = maxf(160.0, tw - speaker_w - portrait_w - 36.0)
@@ -3678,8 +3685,8 @@ func _reposition_comms_toast() -> void:
 	var toast_h: float = clampf(float(est_lines) * line_h + (22.0 if is_port else 18.0), 48.0 if is_port else 36.0, 102.0 if is_port else 72.0)
 	comms_toast_panel.custom_minimum_size = Vector2(tw, toast_h)
 	comms_toast_panel.size = Vector2(tw, toast_h)
-	var top_safe_y: float = (top_bar.position.y + top_bar.size.y + 8.0) if top_bar != null else 68.0
-	comms_toast_panel.position = Vector2(x_pos, maxf(top_safe_y, base_y - toast_h))
+	# Dock cleanly at top-left right beneath TopBar so radio banter NEVER overlaps Next Wave Briefing, BottomBar, or Citadel Lives!
+	comms_toast_panel.position = Vector2(x_pos, top_safe_y)
 
 
 func _on_lives_lost_comms(_enemy_type: String, _amount: int, _world_pos: Vector2) -> void:
@@ -4374,7 +4381,7 @@ func _build_guide_ui() -> void:
 	guide_dismiss_button.name = "GuideDismissButton"
 	guide_dismiss_button.custom_minimum_size = Vector2(180, 50)
 	guide_dismiss_button.add_theme_font_size_override("font_size", 15)
-	guide_dismiss_button.text = "Dismiss Vex"
+	guide_dismiss_button.text = "Skip Guide"
 	guide_dismiss_button.pressed.connect(_on_guide_dismiss_all_pressed)
 	UIIcons.apply_right_button_theme(guide_dismiss_button, Color(0.92, 0.45, 0.45))
 	btn_row.add_child(guide_dismiss_button)
@@ -6014,6 +6021,7 @@ func _refresh_preview_panel() -> void:
 func open_btd6_upgrade_codex(tower_type: String = "") -> void:
 	if btd6_codex != null:
 		btd6_codex.open_for_tower(tower_type)
+		_refresh_wave_intel_card()
 		_hud_dirty = true
 
 
@@ -6159,17 +6167,18 @@ func _refresh_selection_panel() -> void:
 			if is_pure_sup:
 				var a_cloak: String = "Shares Cloak Detection" if bool(_selected_tower.get_provided_aura().get("camo", false)) else "Shares Cloak at Lv 2"
 				status_bits.append(a_cloak)
+				status_bits.append("Wave Intel Active")
 				tower_status_label.text = "Aura Active • %d Linked • %s" % [linked_cnt, " • ".join(status_bits)]
 				tower_status_label.modulate = Color(0.38, 1.0, 0.90) if _selected_tower.apex_tier < 2 else Color(1.0, 0.90, 0.42)
 			else:
 				if _selected_tower.can_detect_cloaked():
 					status_bits.append("Detects Cloaked")
 				var buff_line: String = ""
-				if _selected_tower.aura_source_count > 0:
+				if _selected_tower.aura_source_count > 0 or _selected_tower.smart_targeting_active:
 					buff_line = "\n[+] RELAY: %s" % _selected_tower.get_aura_buffs_summary()
 				var status_tail: String = (" • " + " • ".join(status_bits)) if not status_bits.is_empty() else ""
 				tower_status_label.text = "Ready%s%s" % [status_tail, buff_line]
-				tower_status_label.modulate = Color(0.45, 0.98, 1.0) if (_selected_tower.apex_tier >= 2 or _selected_tower.aura_source_count > 0) else (Color(1.0, 0.90, 0.45) if Balance.is_combo_tower(_selected_tower.tower_type) else Color(0.55, 0.95, 0.65))
+				tower_status_label.modulate = Color(0.45, 0.98, 1.0) if (_selected_tower.apex_tier >= 2 or _selected_tower.aura_source_count > 0 or _selected_tower.smart_targeting_active) else (Color(1.0, 0.90, 0.45) if Balance.is_combo_tower(_selected_tower.tower_type) else Color(0.55, 0.95, 0.65))
 
 		var compact_2col: bool = (_current_layout_mode == "landscape_wide")
 		if is_pure_sup:
@@ -6311,7 +6320,7 @@ func _refresh_research_panel() -> void:
 
 	if start_menu_overlay != null:
 		if start_subtitle_label != null:
-			start_subtitle_label.text = "5-WORLD CHRONO CAMPAIGN  •  STARS: %d / %d" % [
+			start_subtitle_label.text = "ROCK 42 CAMPAIGN  •  STARS: %d / %d" % [
 				GameState.get_total_campaign_stars(),
 				GameState.get_max_campaign_stars(),
 			]
@@ -6531,19 +6540,19 @@ func _style_upgrade_button(btn: Button, title: String, key: String, tower: Tower
 		if tower.is_pure_support_tower():
 			var shares_now: bool = bool(tower.get_provided_aura().get("camo", false))
 			if shares_now:
-				cloak_suffix = " • Shares Cloak"
+				cloak_suffix = "Shares Cloak"
 			elif lvl == 1:
-				cloak_suffix = " • +Shares Cloak"
+				cloak_suffix = "+Shares Cloak"
 			elif lvl == 0:
-				cloak_suffix = " • Cloak Lv 2"
+				cloak_suffix = "Cloak Lv 2"
 		elif tower.can_detect_cloaked():
-			cloak_suffix = " • Detects Cloaked"
+			cloak_suffix = "Detects Cloaked"
 		elif lvl == 1:
-			cloak_suffix = " • +Detects Cloaked"
+			cloak_suffix = "+Detects Cloaked"
 		elif lvl == 0:
-			cloak_suffix = " • Cloak Lv 2"
+			cloak_suffix = "Cloak Lv 2"
 	var price_tag: String = "FREE" if cost <= 0 else ("$%d" % cost)
-	btn.text = "%s%s\n%s" % [next_ab_short, cloak_suffix, price_tag]
+	btn.text = ("%s\n%s • %s" % [next_ab_short, cloak_suffix, price_tag]) if cloak_suffix != "" else ("%s\n%s" % [next_ab_short, price_tag])
 	btn.disabled = not can_buy
 	var credit_note: String = (" (fusion credit; base $%d)" % full_cost) if credit > 0 else ""
 	_set_button_description(btn, "%s — %s Lv %d/5 ($%d%s): %s" % [track_name, next_ab_short, lvl + 1, cost, credit_note, next_ab_desc])
@@ -7605,15 +7614,15 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		var d_drawer_w: float = 292.0
 		var d_drawer_x: float = right_panel.position.x - d_drawer_w - 4.0
 		if btd6_drawer != null:
-			_place_overlay_exact(btd6_drawer, Vector2(d_drawer_x, d_top_h + 6.0), Vector2(d_drawer_w, d_avail_h - d_top_h - d_bot_h - 14.0))
+			_place_overlay_exact(btd6_drawer, Vector2(d_drawer_x, d_top_h + 8.0), Vector2(d_drawer_w, d_avail_h - d_top_h - d_bot_h - 16.0))
 		if btd6_codex != null:
 			_place_overlay_exact(btd6_codex, Vector2(20.0, 16.0), Vector2(vp_size.x - 40.0, vp_size.y - 32.0))
 		if wave_intel_card != null:
-			var wic_x: float = 242.0
-			var wic_w: float = maxf(300.0, d_drawer_x - wic_x - 8.0)
-			var wic_h: float = 110.0
+			var wic_x: float = 10.0
+			var wic_w: float = clampf(d_drawer_x - wic_x - 10.0, 320.0, 560.0)
+			var wic_h: float = 108.0
 			wave_intel_card.custom_minimum_size = Vector2.ZERO
-			_place_overlay_exact(wave_intel_card, Vector2(wic_x, d_avail_h - wic_h - 6.0), Vector2(wic_w, wic_h))
+			_place_overlay_exact(wave_intel_card, Vector2(wic_x, bottom_bar.position.y - wic_h - 6.0), Vector2(wic_w, wic_h))
 		if map_ref != null:
 			var d_scale: float = minf(d_avail_w / GameMap.MAP_WIDTH, d_avail_h / GameMap.MAP_HEIGHT)
 			var d_ex_w: float = maxf(0.0, (d_avail_w / d_scale) - GameMap.MAP_WIDTH)
@@ -7688,16 +7697,9 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		var w_drawer_w: float = 304.0
 		var w_drawer_x: float = right_panel.position.x - w_drawer_w - 4.0
 		if btd6_drawer != null:
-			_place_overlay_exact(btd6_drawer, Vector2(w_drawer_x, safe_t + top_h + 4.0), Vector2(w_drawer_w, full_h - top_h - bot_h - 12.0))
+			_place_overlay_exact(btd6_drawer, Vector2(w_drawer_x, safe_t + top_h + 8.0), Vector2(w_drawer_w, full_h - top_h - bot_h - 16.0))
 		if btd6_codex != null:
 			_place_overlay_exact(btd6_codex, Vector2(safe_l + 20.0, safe_t + 14.0), Vector2(vp_size.x - safe_l - safe_r - 40.0, full_h - 28.0))
-		if wave_intel_card != null:
-			var wwic_x: float = safe_l + 266.0
-			var wwic_w: float = clampf(w_drawer_x - wwic_x - 10.0, 320.0, 620.0)
-			var wwic_h: float = 114.0
-			wave_intel_card.custom_minimum_size = Vector2.ZERO
-			_place_overlay_exact(wave_intel_card, Vector2(wwic_x, vp_size.y - safe_b - wwic_h - 6.0), Vector2(wwic_w, wwic_h))
-
 		var avail_w: float = maxf(300.0, right_panel.position.x - safe_l)
 		var avail_h: float = full_h
 		top_bar.position = Vector2(safe_l, safe_t + 2.0)
@@ -7706,6 +7708,12 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		bottom_bar.position = Vector2(safe_l, vp_size.y - safe_b - bot_h - 2.0)
 		_set_bottom_button_widths(clampf(avail_w / 960.0, 0.92, 1.18), 48.0, 11, false)
 		bottom_bar.size = Vector2(avail_w, bot_h)
+		if wave_intel_card != null:
+			var wwic_x: float = safe_l + 12.0
+			var wwic_w: float = clampf(w_drawer_x - wwic_x - 10.0, 320.0, 620.0)
+			var wwic_h: float = 122.0
+			wave_intel_card.custom_minimum_size = Vector2.ZERO
+			_place_overlay_exact(wave_intel_card, Vector2(wwic_x, bottom_bar.position.y - wwic_h - 6.0), Vector2(wwic_w, wwic_h))
 
 		var playable_h: float = maxf(320.0, avail_h - top_h - bot_h)
 		var map_scale: float = minf(avail_w / GameMap.MAP_WIDTH, playable_h / GameMap.MAP_HEIGHT)
@@ -7798,11 +7806,12 @@ func apply_responsive_layout(vp_size: Vector2) -> void:
 		_last_wave_intel_sig = ""
 		_refresh_wave_intel_card()
 
-	var wic_port_h: float = 176.0
-	if wave_intel_card != null:
+	var port_has_relay: bool = (map_ref != null and map_ref.has_method("has_active_command_relay") and map_ref.has_active_command_relay())
+	var wic_port_h: float = 198.0 if port_has_relay else 0.0
+	if wave_intel_card != null and port_has_relay:
 		_place_overlay_exact(wave_intel_card, Vector2(8.0, map_bottom_y + 4.0), Vector2(vp_size.x - 16.0, wic_port_h))
 
-	var rp_top: float = map_bottom_y + wic_port_h + 8.0
+	var rp_top: float = map_bottom_y + (wic_port_h + 8.0 if port_has_relay else 4.0)
 	var rp_h: float = maxf(400.0, vp_size.y - safe_bot - rp_top)
 	right_panel.custom_minimum_size = Vector2(0.0, 400.0)
 	right_panel.position = Vector2(0.0, rp_top)
@@ -8036,7 +8045,7 @@ func _release_guide_pause() -> void:
 			get_tree().paused = false
 
 
-func _present_guide_beat(beat_id: String, title_txt: String, body_txt: String, mood: String = "smirk", ack_txt: String = "Got It!") -> void:
+func _present_guide_beat(beat_id: String, title_txt: String, body_txt: String, mood: String = "smirk", ack_txt: String = "Got It!", speaker_id: String = "earl") -> void:
 	if guide_panel == null:
 		return
 	if beat_id != "startup":
@@ -8044,19 +8053,24 @@ func _present_guide_beat(beat_id: String, title_txt: String, body_txt: String, m
 	_current_guide_beat = beat_id
 	prompt_banner.visible = false
 	if guide_tag_label != null:
-		guide_tag_label.text = ">>  WORKSHOP INTERCOM  //  EARL" if beat_id == "startup" else ">>  ROCK 42 INTERCOM  //  SHIFT PAUSED"
+		if speaker_id == "helper":
+			guide_tag_label.text = ">>  STATION AI INTERCOM  //  H.E.L.P.E.R."
+		else:
+			guide_tag_label.text = ">>  WORKSHOP INTERCOM  //  EARL" if beat_id == "startup" else ">>  ROCK 42 INTERCOM  //  SHIFT PAUSED"
 	guide_title_label.text = title_txt
 	guide_body_label.text = body_txt
 	guide_ack_button.text = ack_txt
-	# Always bring full-screen Vex overlay to the very top of HUD
+	# Always bring full-screen guide overlay to the very top of HUD
 	if guide_panel.get_parent() == self:
 		move_child(guide_panel, get_child_count() - 1)
 	guide_panel.visible = true
 	if beat_id != "startup" and not get_tree().paused:
 		get_tree().paused = true
 		_guide_paused_game = true
-	if guide_portrait != null and guide_portrait.has_method("trigger_talk"):
-		guide_portrait.trigger_talk(mood, 3.4)
+	if guide_portrait != null:
+		guide_portrait.speaker = speaker_id
+		if guide_portrait.has_method("trigger_talk"):
+			guide_portrait.trigger_talk(mood, 3.4)
 	if AnalyticsManager != null:
 		AnalyticsManager.record_guide_event("shown", beat_id)
 	_position_guide_panel(_get_effective_viewport_size())
@@ -8075,11 +8089,13 @@ func _check_teaching_prompt() -> void:
 	var body_txt: String = ""
 	var mood: String = "smirk"
 
+	var speaker_id: String = "earl"
 	if w == 1 and st == WaveManager.State.BUILD:
 		var pcfg: Dictionary = GameState.get_level_cfg()
 		beat_id = "w1_build"
-		title_txt = "EARL (1/8) - %s" % str(pcfg.get("campaign_briefing_title", "LOCK & LOAD"))
-		body_txt = "%s\n\nSpend your starting $200 by placing a Blaster or Laser Spire on a glowing mining pad, then tap START WAVE!" % str(pcfg.get("campaign_briefing_body", "Hold the line!"))
+		speaker_id = "helper"
+		title_txt = "H.E.L.P.E.R. (1/8) - %s" % str(pcfg.get("campaign_briefing_title", "LOCK & LOAD"))
+		body_txt = "%s\n\nSpend your starting $200 by placing a Blaster or Laser Spire on the deck, then tap START WAVE!" % str(pcfg.get("campaign_briefing_body", "Hold the line!"))
 		mood = "excited"
 	elif w == 1 and st == WaveManager.State.SPAWNING:
 		beat_id = "w1_combat"
@@ -8124,7 +8140,7 @@ func _check_teaching_prompt() -> void:
 		return
 
 	if beat_id != "" and not GameState.mission.shown_prompts.get(beat_id, false):
-		_present_guide_beat(beat_id, title_txt, body_txt, mood, "Got It!")
+		_present_guide_beat(beat_id, title_txt, body_txt, mood, "Got It!", speaker_id)
 
 
 func _on_guide_ack_pressed() -> void:

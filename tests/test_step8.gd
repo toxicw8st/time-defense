@@ -147,7 +147,7 @@ func _test_real_ui_clicks_and_hud_requirements() -> bool:
 
 	# Verify full-screen interposing Guide Vex overlay (~1/4-screen bust, pauses combat while talking, hides cleanly on ack!)
 	assert(not hud.prompt_banner.visible, "Legacy PromptBanner tips must stay hidden")
-	assert(hud.guide_panel.visible and hud.guide_title_label.text.contains("EARL"), "Guide Earl must show Wave 1 build beat on first playthrough")
+	assert(hud.guide_panel.visible and (hud.guide_title_label.text.contains("H.E.L.P.E.R.") or hud.guide_title_label.text.contains("EARL")), "Guide intercom must show Wave 1 build beat on first playthrough, got: %s" % hud.guide_title_label.text)
 	assert(get_tree().paused, "Vex full-screen interposing guide must pause gameplay while speaking")
 	for test_vp in [Vector2(1280.0, 720.0), Vector2(1600.0, 720.0), Vector2(1280.0, 2844.0)]:
 		hud.apply_responsive_layout(test_vp)
@@ -1902,25 +1902,35 @@ func _test_j_v2_btd5_evolution() -> void:
 	map.clear_all_projectiles()
 	map.sell_tower(camo_b)
 
-	# Next Wave Briefing: always visible in BUILD & combat, Vex tip for Wave 11 Cloaked, no duplicate wave number, Approx. Income label
+	# Next Wave Briefing: hidden until a Command Relay is active; once built, visible in BUILD & combat with no duplicate wave number
 	hud.apply_responsive_layout(Vector2(1600.0, 720.0))
 	wm.state = WaveManager.State.BUILD
 	GameState.is_wave_active = false
 	GameState.mission.wave_number = 11
 	hud._last_wave_intel_sig = ""
 	hud._refresh_wave_intel_card()
-	assert(hud.wave_intel_card != null and hud.wave_intel_card.visible, "NextWaveIntelCard must stay visible during BUILD phase")
+	assert(hud.wave_intel_card != null and not hud.wave_intel_card.visible, "NextWaveIntelCard must stay hidden when no Command Relay is active")
+	GameState.mission.economy["money"] = 2000
+	var intel_relay: TowerUnit = map.build_tower_on_pad(0, "relay")
+	intel_relay.current_job = null
+	intel_relay.is_built = true
+	hud._last_wave_intel_sig = ""
+	hud._refresh_wave_intel_card()
+	assert(hud.wave_intel_card.visible, "NextWaveIntelCard must activate once a Command Relay is built")
 	assert(hud.wave_intel_card.get_parent() == hud, "NextWaveIntelCard must float cleanly on HUD in BTD6 layout")
 	assert(not hud.preview_body_label.visible and not hud.preview_title_label.visible, "Redundant plain-text preview labels must stay hidden when visual Wave Intel is active")
 	assert(not hud.zoom_bar.visible, "Zoom buttons bar must stay hidden")
 	assert(hud.wave_intel_title_label.text.contains("CLOAKED") and not hud.wave_intel_title_label.text.contains("WAVE 11"), "Wave 11 NextWaveIntelCard must warn about Cloaked without repeating the wave number: %s" % hud.wave_intel_title_label.text)
 	assert(hud.wave_intel_bounty_label.text.begins_with("Approx. Income: $"), "Wave bounty must say Approx. Income: $X, got: %s" % hud.wave_intel_bounty_label.text)
-	assert(hud.wave_intel_tip_label.text.contains("Range to Lv 2"), "Wave 11 Vex tip must explain Range to Lv 2: %s" % hud.wave_intel_tip_label.text)
+	assert(hud.wave_intel_tip_label.text.contains("Range to Lv 2"), "Wave 11 Earl tip must explain Range to Lv 2: %s" % hud.wave_intel_tip_label.text)
 	assert(hud.wave_intel_roster_box.get_child_count() >= 1, "NextWaveIntelCard must render visual enemy chips")
 	wm.state = WaveManager.State.FIGHTING
 	GameState.is_wave_active = true
 	hud._on_wave_state_changed(WaveManager.State.SPAWNING)
 	assert(hud.wave_intel_card.visible and hud.wave_intel_title_label.text.begins_with("UP NEXT") and not hud.wave_intel_title_label.text.contains("WAVE 12"), "NextWaveIntelCard must remain visible during combat showing UP NEXT without repeating the wave number, got: %s" % hud.wave_intel_title_label.text)
+	map.sell_tower(intel_relay)
+	hud._refresh_wave_intel_card()
+	assert(not hud.wave_intel_card.visible, "NextWaveIntelCard must hide again once the last Command Relay is sold")
 
 	# Zoom & Startup Vex telemetry tracking
 	AnalyticsManager.record_guide_event("shown", "startup")
@@ -1996,9 +2006,9 @@ func _test_j_v2_btd5_evolution() -> void:
 	var rel_1: TowerUnit = map.build_tower_on_pad(14, "relay")   # P15 (300, 32) -> 80px from P1 (<95px aura!)
 	assert(rel_1 != null and rel_1.is_pure_support_tower() and not rel_1.can_fire(), "Pure Command Relay must never fire")
 	assert(rel_b.aura_source_count == 1, "Blaster within 95px of Command Relay must be linked")
-	assert(is_equal_approx(rel_b.get_effective_fire_rate(), base_b_rate * 1.08), "Lv0 Relay must grant +8%% Fire Rate")
-	assert(is_equal_approx(rel_b.get_effective_damage(), base_b_dmg * 1.06), "Lv0 Relay must grant +6%% Damage")
-	assert(is_equal_approx(rel_b.get_effective_range(), base_b_rng * 1.06), "Lv0 Relay must grant +6%% Range")
+	assert(is_equal_approx(rel_b.get_effective_fire_rate(), base_b_rate * 1.05), "Lv0 Relay must grant +5%% Fire Rate")
+	assert(is_equal_approx(rel_b.get_effective_damage(), base_b_dmg * 1.04), "Lv0 Relay must grant +4%% Damage")
+	assert(is_equal_approx(rel_b.get_effective_range(), base_b_rng * 1.04), "Lv0 Relay must grant +4%% Range")
 	assert(not rel_b.can_detect_cloaked(), "Lv0 Relay must not grant [CAMO] before Range Lv2")
 	map.select_tower_unit(rel_1)
 	hud._refresh_all()
@@ -2007,29 +2017,59 @@ func _test_j_v2_btd5_evolution() -> void:
 	assert(rel_b.can_detect_cloaked(), "Relay Range Lv2 must share [CAMO] to all linked towers!")
 	map.select_tower_unit(rel_b)
 	hud._refresh_all()
-	assert(hud.tower_status_label.text.contains("RELAY"), "Buffed tower inspector must display live ★ RELAY buff line")
+	assert(hud.tower_status_label.text.contains("RELAY"), "Buffed tower inspector must display live RELAY buff line")
 
 	# Anti-cheese: 2nd overlapping Relay must take HIGHEST ONLY (no additive stacking!) and NEVER buff Relay #1!
 	var rel_2: TowerUnit = map.build_tower_on_pad(1, "relay")    # P2 (380, 32) -> 80px from rel_1, 160px from rel_b
 	assert(rel_2.start_upgrade("range") and rel_2.start_upgrade("range") and rel_2.start_upgrade("range")) # Radius 190px covers rel_b too!
-	assert(rel_1.start_upgrade("fire_rate") and rel_1.start_upgrade("fire_rate") and rel_1.start_upgrade("fire_rate")) # Overdrive Lv3 = +21%
+	assert(rel_1.start_upgrade("fire_rate") and rel_1.start_upgrade("fire_rate") and rel_1.start_upgrade("fire_rate")) # Overdrive Lv3 = +20%
 	assert(rel_b.aura_source_count == 2, "Both overlapping Relays should link to Blaster")
-	assert(is_equal_approx(rel_b.aura_rate_bonus, 0.21), "Overlapping Relays MUST use highest-only (+21%%), NOT additive (+29%%), got %.3f" % rel_b.aura_rate_bonus)
+	assert(is_equal_approx(rel_b.aura_rate_bonus, 0.20), "Overlapping Relays MUST use highest-only (+20%%), NOT additive (+25%%), got %.3f" % rel_b.aura_rate_bonus)
 	assert(rel_1.aura_source_count == 0 and rel_2.aura_source_count == 0, "Pure Relays MUST NEVER buff other pure Relays!")
 
-	# Fuse Relay + Relay -> Chrono-Command Nexus (-10% upgrade discount + T5 Omniscience Core MIB!)
+	# Fuse Relay + Relay -> Chrono-Command Nexus (-10% upgrade discount + T5 Omniscience Core Map-Wide Smart Fire Control!)
 	var nexus: TowerUnit = map.combine_two_towers(rel_1, rel_2)
 	assert(nexus != null and nexus.tower_type == "relay+relay", "Relay + Relay must fuse into Chrono-Command Nexus")
 	var raw_dmg_cost: int = Balance.get_tower_upgrade_cost("damage", 0, "blaster")
 	assert(rel_b.get_upgrade_cost_effective("damage") < raw_dmg_cost, "Nexus aura must discount linked tower upgrade costs (-10%%)")
 	assert(nexus.start_apex_evolution() and nexus.start_apex_evolution() and nexus.apex_tier == 2, "Nexus must evolve to T5 Omniscience Core")
-	assert(rel_b.aura_adaptive_mib, "T5 Omniscience Core must grant MIB Adaptive Penetration to linked towers")
-	# Laser linked to T5 Omniscience Core deals >= 1.0x to Reflective Blitzer (ignoring 0.10x Reflective penalty!)
-	var rel_las: TowerUnit = map.build_tower_on_pad(15, "laser") # P16 (460, 32), within T5 Nexus aura
-	assert(rel_las != null and rel_las.aura_adaptive_mib)
-	var refl_b: EnemyUnit = map.spawn_enemy("blitzer", 8)
-	var mib_dealt: float = refl_b.take_damage(10.0, "Laser", rel_las)
-	assert(mib_dealt >= 9.9, "T5 Omniscience Core MIB must eliminate 0.10x Laser vs Reflective penalty (dealt=%.2f)" % mib_dealt)
+	assert(rel_b.smart_targeting_active and map.has_global_smart_targeting(), "T5 Omniscience Core must grant Map-Wide Smart Fire Control")
+	# Even an UNLINKED tower across the map receives Map-Wide Smart Fire Control!
+	var rel_las: TowerUnit = map.build_tower_on_pad(15, "laser")
+	var far_rail: TowerUnit = map.build_tower_on_pad(12, "railgun")
+	assert(rel_las != null and rel_las.smart_targeting_active and far_rail != null and far_rail.smart_targeting_active, "Omniscience Core Smart Fire Control must cover ALL towers map-wide")
+	# Piercing Blaster picks Armored Brute (1.50x) over a Standard Crawler (0.75x) that is further ahead on path!
+	var e_front_std: EnemyUnit = map.spawn_enemy("crawler", 5)
+	e_front_std.position = rel_b.position + Vector2(30.0, 0.0)
+	e_front_std.distance_along_path = 400.0
+	var e_rear_arm: EnemyUnit = map.spawn_enemy("brute", 5)
+	e_rear_arm.position = rel_b.position + Vector2(40.0, 0.0)
+	e_rear_arm.distance_along_path = 200.0
+	rel_b.target_mode = "first"
+	assert(rel_b._pick_target() == e_rear_arm, "Smart AI Piercing Blaster must prioritize Armored Brute (1.50x) over Standard Crawler (0.75x)")
+	# Laser picks Standard Crawler (1.50x) over Reflective Blitzer (0.10x) even if Blitzer is further ahead!
+	var e_refl_front: EnemyUnit = map.spawn_enemy("blitzer", 8)
+	e_refl_front.position = rel_las.position + Vector2(20.0, 0.0)
+	e_refl_front.distance_along_path = 500.0
+	var e_std_rear: EnemyUnit = map.spawn_enemy("crawler", 8)
+	e_std_rear.position = rel_las.position + Vector2(30.0, 0.0)
+	e_std_rear.distance_along_path = 150.0
+	rel_las.target_mode = "first"
+	assert(rel_las._pick_target() == e_std_rear, "Smart AI Laser must prioritize Standard (1.50x) over Reflective (0.10x)")
+	# Exact Tie-Breaker: when all in-range enemies share the same multiplier, tower falls back to its own target_mode (First vs Last)!
+	map.clear_all_enemies()
+	var tie_rear: EnemyUnit = map.spawn_enemy("crawler", 5)
+	tie_rear.position = rel_b.position + Vector2(25.0, 0.0)
+	tie_rear.distance_along_path = 100.0
+	var tie_front: EnemyUnit = map.spawn_enemy("crawler", 5)
+	tie_front.position = rel_b.position + Vector2(35.0, 0.0)
+	tie_front.distance_along_path = 300.0
+	rel_b.target_mode = "first"
+	assert(rel_b._pick_target() == tie_front, "Smart AI tie-breaker must follow tower's First mode")
+	rel_b.target_mode = "last"
+	assert(rel_b._pick_target() == tie_rear, "Smart AI tie-breaker must follow tower's Last mode")
+	rel_b.target_mode = "first"
+	map.sell_tower(far_rail)
 
 	# 3l.5) Regression guard: Relay-buffed selected tower MUST NEVER blow RightPanel off-screen across Desktop/Wide/Portrait,
 	# must never display [CAMO]/MIB jargon, and AnalyticsManager.record_ui_overflow must capture & summarize off-screen clips!

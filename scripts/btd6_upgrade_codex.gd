@@ -66,7 +66,7 @@ func build_codex_ui() -> void:
 
 	back_btn = Button.new()
 	back_btn.name = "CodexBackButton"
-	back_btn.text = "← Back"
+	back_btn.text = "< Back"
 	back_btn.custom_minimum_size = Vector2(82.0, 38.0)
 	back_btn.add_theme_font_size_override("font_size", 14)
 	UIIcons.apply_right_button_theme(back_btn, Color(0.32, 0.80, 1.0), true)

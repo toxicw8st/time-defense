@@ -112,6 +112,7 @@ var aura_armor_crack: bool = false
 var aura_laser_echo_pct: float = 0.0
 var aura_ignore_reflective: bool = false
 var aura_source_count: int = 0
+var smart_targeting_active: bool = false # Map-wide Smart Fire Control granted by a T5 Apex Omniscience Core (relay+relay)
 var frost_pause_timer: float = 0.0 # Phase 5B: brief pause from rare Freezer-Moth frost pulse (cleared by Overclock)
 
 
@@ -142,6 +143,7 @@ func reset_aura_buffs() -> void:
 	aura_laser_echo_pct = 0.0
 	aura_ignore_reflective = false
 	aura_source_count = 0
+	smart_targeting_active = false
 
 
 func is_pure_support_tower() -> bool:
@@ -248,6 +250,7 @@ func get_provided_aura() -> Dictionary:
 		"discount": discount,
 		"strip_shield": has_apex_mod("aura_strip_shield") or bool(ab_a.get("aura_strip_shield", false)),
 		"adaptive_mib": has_apex_mod("aura_adaptive_mib") or bool(ab_a.get("aura_adaptive_mib", false)),
+		"global_smart_targeting": has_apex_mod("global_smart_targeting"),
 		"bounty_bonus": get_apex_mod_float("aura_bounty_bonus", 0.0) + float(ab_a.get("aura_bounty_bonus_add", 0.0)),
 		"boss_dmg_bonus": get_apex_mod_float("aura_boss_dmg_bonus", 0.0) + float(ab_a.get("aura_boss_dmg_add", 0.0)),
 		"execute_hp_pct": maxf(get_apex_mod_float("aura_execute_hp_pct", 0.0), float(ab_a.get("aura_execute_hp_pct", 0.0))),
@@ -279,6 +282,8 @@ func get_provided_aura_summary() -> String:
 		parts.append("+%d%% ArmPen" % int(round(float(a["armor_pen_pct"]) * 100.0)))
 	if bool(a["strip_shield"]):
 		parts.append("Pierce-Shield")
+	if bool(a.get("global_smart_targeting", false)):
+		parts.append("Smart Fire-Control (Map-Wide)")
 	if bool(a["adaptive_mib"]):
 		parts.append("All-Armor")
 	if float(a["boss_dmg_bonus"]) > 0.001:
@@ -297,9 +302,11 @@ func get_provided_aura_summary() -> String:
 
 
 func get_aura_buffs_summary() -> String:
-	if aura_source_count <= 0:
+	if aura_source_count <= 0 and not smart_targeting_active:
 		return ""
 	var parts: Array[String] = []
+	if smart_targeting_active:
+		parts.append("Smart AI")
 	if aura_rate_bonus > 0.001:
 		parts.append("+%d%% Spd" % int(round(aura_rate_bonus * 100.0)))
 	if aura_dmg_bonus > 0.001:
@@ -1229,8 +1236,12 @@ func _pick_target() -> EnemyUnit:
 	var min_r: float = get_min_range()
 	var min_r2: float = min_r * min_r
 	var can_see_cloak: bool = can_detect_cloaked()
+	var dmg_type: String = str(Balance.TOWERS.get(tower_type, {}).get("damage_type", "Normal"))
+	var use_smart: bool = smart_targeting_active and dmg_type in ["Normal", "Piercing", "Laser", "Time"]
+	var ignore_refl: bool = aura_ignore_reflective or has_ability_mod("ignore_reflective")
 	var best: EnemyUnit = null
 	var best_spd: float = 0.0
+	var best_mult: float = -1.0
 	for enemy in map_ref.get_active_enemies():
 		var d2: float = position.distance_squared_to(enemy.position)
 		if d2 > max_r2 or d2 < min_r2:
@@ -1240,11 +1251,32 @@ func _pick_target() -> EnemyUnit:
 				_blind_cloak_bark_cd = 6.5
 				map_ref.spawn_floater(position + Vector2(-12.0, -28.0), "???", Color(0.95, 0.52, 1.0))
 			continue
+		var cur_mult: float = 1.0
+		if use_smart:
+			var tags: Array = enemy.armour_tags
+			if ignore_refl and dmg_type == "Laser" and tags.has("Reflective"):
+				var filt_tags: Array = []
+				for tg in tags:
+					if str(tg) != "Reflective":
+						filt_tags.append(tg)
+				cur_mult = Balance.get_damage_multiplier(dmg_type, filt_tags)
+			else:
+				cur_mult = Balance.get_damage_multiplier(dmg_type, tags)
 		if best == null:
 			best = enemy
+			best_mult = cur_mult
 			if target_mode == "fastest" or target_mode == "slowest":
 				best_spd = enemy.get_current_move_speed()
 			continue
+		if use_smart:
+			if cur_mult > best_mult + 0.005:
+				best = enemy
+				best_mult = cur_mult
+				if target_mode == "fastest" or target_mode == "slowest":
+					best_spd = enemy.get_current_move_speed()
+				continue
+			if cur_mult < best_mult - 0.005:
+				continue
 		match target_mode:
 			"last":
 				if enemy.distance_along_path < best.distance_along_path:

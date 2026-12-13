@@ -166,8 +166,8 @@ func _ready() -> void:
 	_check(not hud.start_wave_button.disabled, "StartWaveButton must be enabled for Endless Wave 41")
 	_check(hud.start_wave_button.text.contains("41"), "StartWaveButton must prompt Wave 41 (got '%s')" % hud.start_wave_button.text)
 	if hud.comms_toast_panel != null and hud.comms_toast_panel.visible:
-		_check(hud.comms_toast_panel.size.y <= 90.0 and hud.comms_toast_panel.position.y >= 60.0,
-			"ChronoCommsToast must stay a compact on-screen banner (pos=%s size=%s)" % [str(hud.comms_toast_panel.position), str(hud.comms_toast_panel.size)])
+		_check(hud.comms_toast_panel.size.y <= 90.0 and hud.comms_toast_panel.position.y >= 44.0 and hud.comms_toast_panel.position.y <= 180.0,
+			"ChronoCommsToast must stay a compact top-left on-screen banner (pos=%s size=%s)" % [str(hud.comms_toast_panel.position), str(hud.comms_toast_panel.size)])
 
 	for endless_w in [41, 42]:
 		_run_commander_build_phase(endless_w, map, econ, tp, ba, build_blueprint)

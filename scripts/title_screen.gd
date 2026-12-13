@@ -5,6 +5,7 @@ class_name TitleScreen
 ## Completely replaces the old translucent start overlay with a dedicated full-screen page.
 
 const HudScript = preload("res://scripts/hud.gd")
+const Btd6UpgradeCodexScript = preload("res://scripts/btd6_upgrade_codex.gd")
 const RESEARCH_ORDER: Array[String] = [
 	"rapid_cycling",
 	"reinforced_shots",
@@ -89,12 +90,16 @@ var settings_sfx_slider: HSlider
 var settings_sfx_val_label: Label
 var settings_music_slider: HSlider
 var settings_music_val_label: Label
+var settings_voice_slider: HSlider
+var settings_voice_val_label: Label
 var settings_mute_cb: CheckBox
+var settings_voice_mute_cb: CheckBox
 var settings_autowave_cb: CheckBox
 var settings_crits_cb: CheckBox
 var settings_guide_cb: CheckBox
 var settings_shake_cb: CheckBox
 var settings_flashes_cb: CheckBox
+var title_codex: PanelContainer = null
 
 
 func _ready() -> void:
@@ -108,6 +113,14 @@ func _ready() -> void:
 	_build_recipes_page()
 	_build_lab_page()
 	_build_settings_page()
+	title_codex = Btd6UpgradeCodexScript.new()
+	add_child(title_codex)
+	title_codex.build_codex_ui()
+	title_codex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_codex.offset_left = 18.0
+	title_codex.offset_top = 16.0
+	title_codex.offset_right = -18.0
+	title_codex.offset_bottom = -16.0
 
 	if SfxManager != null and SfxManager.has_method("set_music_intensity"):
 		SfxManager.set_music_intensity(0)
@@ -129,10 +142,16 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and current_page != "home":
-		_play_ui_sfx()
-		open_page("home")
-		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("ui_cancel"):
+		if title_codex != null and title_codex.visible:
+			_play_ui_sfx()
+			title_codex.visible = false
+			get_viewport().set_input_as_handled()
+			return
+		if current_page != "home":
+			_play_ui_sfx()
+			open_page("home")
+			get_viewport().set_input_as_handled()
 
 
 func _init_starfield() -> void:
@@ -207,7 +226,7 @@ func _build_shell() -> void:
 
 	back_button = Button.new()
 	back_button.name = "BackButton"
-	back_button.text = "← Back"
+	back_button.text = "< Back"
 	back_button.custom_minimum_size = Vector2(104.0, 40.0)
 	UIIcons.apply_right_button_theme(back_button, Color(0.45, 0.84, 1.0))
 	back_button.pressed.connect(func() -> void:
@@ -310,7 +329,7 @@ func _build_home_page() -> void:
 	home_research_label.add_theme_color_override("font_color", Color(0.44, 0.98, 0.86))
 	stats_hb.add_child(home_research_label)
 
-	# Commander Vex greeting strip
+	# Earl & H.E.L.P.E.R. intercom strip (Rock 42 Automated Mining)
 	var vex_box := PanelContainer.new()
 	vex_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vex_box.add_theme_stylebox_override("panel", UIIcons.make_panel_style(Color(0.08, 0.14, 0.24, 0.92), Color(0.32, 0.72, 0.92), 8, 10.0, 8.0))
@@ -320,14 +339,14 @@ func _build_home_page() -> void:
 	vex_hb.add_theme_constant_override("separation", 10)
 	vex_box.add_child(vex_hb)
 
-	var vex_tex: Texture2D = SpriteLibrary.get_character_texture("vex")
-	if vex_tex != null:
-		var vex_pic := TextureRect.new()
-		vex_pic.texture = vex_tex
-		vex_pic.custom_minimum_size = Vector2(54.0, 54.0)
-		vex_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		vex_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		vex_hb.add_child(vex_pic)
+	var earl_tex: Texture2D = SpriteLibrary.get_character_texture("earl")
+	if earl_tex != null:
+		var earl_pic := TextureRect.new()
+		earl_pic.texture = earl_tex
+		earl_pic.custom_minimum_size = Vector2(56.0, 56.0)
+		earl_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		earl_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		vex_hb.add_child(earl_pic)
 
 	home_vex_quote_label = Label.new()
 	home_vex_quote_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -335,6 +354,21 @@ func _build_home_page() -> void:
 	home_vex_quote_label.add_theme_font_size_override("font_size", 13)
 	home_vex_quote_label.add_theme_color_override("font_color", Color(0.90, 0.96, 1.0))
 	vex_hb.add_child(home_vex_quote_label)
+
+	var open_trees_btn := Button.new()
+	open_trees_btn.name = "HomeUpgradeTreesButton"
+	open_trees_btn.text = "3x5 UPGRADES"
+	open_trees_btn.custom_minimum_size = Vector2(126.0, 44.0)
+	open_trees_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	open_trees_btn.add_theme_font_size_override("font_size", 13)
+	UIIcons.apply_right_button_theme(open_trees_btn, Color(0.28, 0.92, 0.44), true)
+	open_trees_btn.pressed.connect(func() -> void:
+		_play_ui_sfx()
+		if title_codex != null:
+			title_codex.apply_responsive_scale(_is_portrait)
+			title_codex.open_for_tower("blaster")
+	)
+	vex_hb.add_child(open_trees_btn)
 
 	# Prominent Continue Auto-Save button (visible only when an Auto-Save exists)
 	home_continue_btn = Button.new()
@@ -365,7 +399,7 @@ func _build_home_page() -> void:
 
 	_add_home_nav_card("levels", "Choose Level", "Pick a Rock 42 sector, set difficulty, and launch your shift.", "target", Color(1.0, 0.82, 0.32), true)
 	home_saves_sub_label = _add_home_nav_card("saves", "Load Saved Game", "Resume from Auto-Save or your 8 local save slots.", "save", Color(0.42, 0.88, 1.0), false)
-	_add_home_nav_card("recipes", "Combinations Book", "Study all 28 tower fusions, matchups, Tier 4, and Apex perks.", "book", Color(0.95, 0.72, 0.28), false)
+	_add_home_nav_card("recipes", "Upgrades & Fusions", "Inspect all 35 towers, 5-2-0 upgrade trees, matchups, and Apex perks.", "book", Color(0.95, 0.72, 0.28), false)
 	home_lab_sub_label = _add_home_nav_card("lab", "Research Lab", "Spend Research on permanent tower and Citadel upgrades.", "hive_breaker", Color(0.36, 0.96, 0.78), false)
 	_add_home_nav_card("sandbox", "Sandbox Mode", "Unlimited cash, instant builds, and wave jump controls.", "manipulator", Color(0.76, 0.56, 1.0), false)
 	_add_home_nav_card("settings", "Settings", "Sound effects, music volume, auto-wave, and accessibility.", "menu", Color(0.62, 0.78, 0.96), false)
@@ -436,7 +470,7 @@ func _add_home_nav_card(action_key: String, title_txt: String, desc_txt: String,
 
 
 func _refresh_home_page() -> void:
-	var stars_txt: String = "★ %d / %d Campaign Stars" % [GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars()]
+	var stars_txt: String = "Stars: %d / %d" % [GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars()]
 	if bool(GameState.achievements.get("cold_lunch", false)):
 		stars_txt += "  •  Cold Lunch Unlocked"
 	var res_txt: String = "Research: %d R" % GameState.meta_research
@@ -653,7 +687,7 @@ func _refresh_levels_page() -> void:
 		var pbtn: Button = levels_planet_buttons[lid]
 		var unlocked: bool = GameState.is_planet_unlocked(lid)
 		var stars: int = GameState.get_level_stars(lid)
-		var star_str: String = "★".repeat(stars) + "☆".repeat(3 - stars)
+		var star_str: String = Balance.format_star_badge(stars)
 		var best_w: int = GameState.get_level_best_wave(lid)
 		var best_str: String = ("Best W%d" % best_w) if best_w > 0 else "Unexplored"
 		pbtn.disabled = not unlocked
@@ -671,7 +705,7 @@ func _refresh_levels_page() -> void:
 	var st: int = GameState.get_level_stars(selected_level)
 	var bw: int = GameState.get_level_best_wave(selected_level)
 	levels_brief_record.text = "Record: %s (%d/3 Stars)  ·  Best Wave: %s" % [
-		"★".repeat(st) + "☆".repeat(3 - st), st, str(bw) if bw > 0 else "—"
+		Balance.format_star_badge(st), st, str(bw) if bw > 0 else "-"
 	]
 	levels_launch_btn.disabled = not GameState.is_planet_unlocked(selected_level)
 
@@ -1176,7 +1210,7 @@ func _make_recipe_detail_card(ba: String, bb: String, ck: String, cfg: Dictionar
 		if t5_desc.begins_with("Apex: "):
 			t5_desc = t5_desc.substr(6)
 		var t5_lbl := Label.new()
-		t5_lbl.text = "★ Apex · %s ($%d): %s" % [str(t5.get("name", "")), int(t5.get("cost", 0)), t5_desc]
+		t5_lbl.text = "[APEX] %s ($%d): %s" % [str(t5.get("name", "")), int(t5.get("cost", 0)), t5_desc]
 		t5_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t5_lbl.add_theme_font_size_override("font_size", 11)
 		t5_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36))
@@ -1262,7 +1296,7 @@ func _refresh_lab_page() -> void:
 		tv.add_theme_constant_override("separation", 3)
 		hb.add_child(tv)
 
-		var pips: String = "●".repeat(rank) + "○".repeat(maxi(0, max_rank - rank))
+		var pips: String = "[%s%s]" % ["#".repeat(rank), ".".repeat(maxi(0, max_rank - rank))]
 		var title_l := Label.new()
 		title_l.text = "%s   %s  (Rank %d / %d)" % [str(rcfg["name"]), pips, rank, max_rank]
 		title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1401,10 +1435,36 @@ func _build_settings_page() -> void:
 	settings_music_val_label.custom_minimum_size = Vector2(44.0, 0.0)
 	mus_row.add_child(settings_music_val_label)
 
+	var vo_row := HBoxContainer.new()
+	vo_row.add_theme_constant_override("separation", 8)
+	avb.add_child(vo_row)
+	var vo_lbl := Label.new()
+	vo_lbl.text = "Voice Volume"
+	vo_lbl.custom_minimum_size = Vector2(106.0, 0.0)
+	vo_row.add_child(vo_lbl)
+	settings_voice_slider = HSlider.new()
+	settings_voice_slider.min_value = 0.0
+	settings_voice_slider.max_value = 1.0
+	settings_voice_slider.step = 0.05
+	settings_voice_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_voice_slider.value_changed.connect(func(v: float) -> void:
+		GameState.voice_volume = clampf(v, 0.0, 1.0)
+		settings_voice_val_label.text = "%d%%" % int(round(GameState.voice_volume * 100.0))
+		GameState.save_meta_progress()
+	)
+	vo_row.add_child(settings_voice_slider)
+	settings_voice_val_label = Label.new()
+	settings_voice_val_label.custom_minimum_size = Vector2(44.0, 0.0)
+	vo_row.add_child(settings_voice_val_label)
+
 	settings_mute_cb = _make_setting_checkbox(avb, "Mute All Sound Effects", func(on: bool) -> void:
 		if SfxManager != null:
 			SfxManager.set_muted(on)
 		GameState.saved_sfx_muted = on
+		GameState.save_meta_progress()
+	)
+	settings_voice_mute_cb = _make_setting_checkbox(avb, "Mute Earl & Helper Voices", func(on: bool) -> void:
+		GameState.voice_muted = on
 		GameState.save_meta_progress()
 	)
 
@@ -1470,7 +1530,12 @@ func _refresh_settings_page() -> void:
 	settings_sfx_val_label.text = "%d%%" % int(round(GameState.sfx_volume * 100.0))
 	settings_music_slider.set_value_no_signal(GameState.music_volume)
 	settings_music_val_label.text = "%d%%" % int(round(GameState.music_volume * 100.0))
+	if settings_voice_slider != null:
+		settings_voice_slider.set_value_no_signal(GameState.voice_volume)
+		settings_voice_val_label.text = "%d%%" % int(round(GameState.voice_volume * 100.0))
 	settings_mute_cb.set_pressed_no_signal(SfxManager.muted if SfxManager != null else GameState.saved_sfx_muted)
+	if settings_voice_mute_cb != null:
+		settings_voice_mute_cb.set_pressed_no_signal(GameState.voice_muted)
 	settings_autowave_cb.set_pressed_no_signal(GameState.auto_wave_enabled)
 	settings_crits_cb.set_pressed_no_signal(GameState.show_damage_numbers)
 	settings_guide_cb.set_pressed_no_signal(GameState.prompts_muted)
@@ -1523,7 +1588,7 @@ func open_page(page_key: String) -> void:
 
 
 func _refresh_header_stats() -> void:
-	sub_stars_label.text = "★ %d/%d" % [GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars()]
+	sub_stars_label.text = "Stars %d/%d" % [GameState.get_total_campaign_stars(), GameState.get_max_campaign_stars()]
 	sub_research_label.text = "%d R" % GameState.meta_research
 
 

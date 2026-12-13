@@ -1923,6 +1923,7 @@ func sell_tower(tower: TowerUnit) -> int:
 func recompute_support_auras() -> void:
 	active_relay_links.clear()
 	var towers: Array[TowerUnit] = get_all_towers()
+	var global_smart: bool = false
 	for t in towers:
 		t.reset_aura_buffs()
 	for relay in towers:
@@ -1931,6 +1932,8 @@ func recompute_support_auras() -> void:
 		var aura: Dictionary = relay.get_provided_aura()
 		if aura.is_empty():
 			continue
+		if bool(aura.get("global_smart_targeting", false)):
+			global_smart = true
 		var rad: float = relay.get_effective_aura_radius()
 		var rad_sq: float = rad * rad
 		for target_t in towers:
@@ -1963,11 +1966,31 @@ func recompute_support_auras() -> void:
 					"target": target_t,
 					"is_nexus": (relay.tower_type == "relay+relay"),
 				})
+	if global_smart:
+		for t in towers:
+			if not t.is_pure_support_tower():
+				t.smart_targeting_active = true
 	for t in towers:
 		t.queue_redraw()
 	queue_tower_badges_redraw()
 	queue_fx_overlay_redraw()
 	queue_redraw()
+
+
+## Returns true if at least one built Command Relay (or Relay fusion) is active on the map.
+func has_active_command_relay() -> bool:
+	for t in get_all_towers():
+		if t.is_built and t.current_job == null and t.is_relay_tower():
+			return true
+	return false
+
+
+## Returns true if a T5 Apex Omniscience Core (relay+relay) is providing Map-Wide Smart Fire Control.
+func has_global_smart_targeting() -> bool:
+	for t in get_all_towers():
+		if t.is_built and t.current_job == null and t.is_relay_tower() and t.has_apex_mod("global_smart_targeting"):
+			return true
+	return false
 
 
 func get_relay_linked_count(relay_tower: TowerUnit) -> int:
