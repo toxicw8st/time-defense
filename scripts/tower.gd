@@ -115,6 +115,51 @@ var aura_source_count: int = 0
 var smart_targeting_active: bool = false # Map-wide Smart Fire Control granted by a T5 Apex Omniscience Core (relay+relay)
 var frost_pause_timer: float = 0.0 # Phase 5B: brief pause from rare Freezer-Moth frost pulse (cleared by Overclock)
 
+# Part 2: Signature aimed & mechanical fusion state (laser+laser, mortar+mortar, blaster+blaster)
+var aim_target_pos: Vector2 = Vector2.ZERO
+var has_custom_aim: bool = false
+var spin_up_charge: float = 0.0
+var continuous_beam_active: bool = false
+var _beam_tick_accum: float = 0.0
+var _beam_end_pos: Vector2 = Vector2.ZERO
+
+
+func uses_aimed_beam() -> bool:
+	return bool(Balance.TOWERS.get(tower_type, {}).get("aimed_beam_mode", false))
+
+
+func uses_aimed_artillery() -> bool:
+	return bool(Balance.TOWERS.get(tower_type, {}).get("aimed_artillery_mode", false))
+
+
+func uses_ray_of_doom() -> bool:
+	if not bool(Balance.TOWERS.get(tower_type, {}).get("ray_of_doom_at_t5", false)):
+		return false
+	return apex_tier >= 2 or int(levels.get("damage", 0)) >= 5 or int(levels.get("fire_rate", 0)) >= 5 or int(levels.get("range", 0)) >= 5
+
+
+func needs_aim_pick_button() -> bool:
+	return uses_aimed_beam() or uses_aimed_artillery()
+
+
+func ensure_default_aim_target() -> void:
+	if has_custom_aim:
+		return
+	if map_ref != null and map_ref.has_method("get_nearest_track_point"):
+		aim_target_pos = map_ref.get_nearest_track_point(position)
+	else:
+		aim_target_pos = position + Vector2(120.0, 0.0)
+	has_custom_aim = true
+
+
+func set_aim_target(world_pos: Vector2) -> void:
+	aim_target_pos = world_pos
+	has_custom_aim = true
+	if aim_target_pos.distance_squared_to(position) > 4.0:
+		aim_angle = (aim_target_pos - position).angle()
+		_idle_home_angle = aim_angle
+	queue_redraw()
+
 
 func apply_frost_pause(duration: float) -> bool:
 	if duration <= 0.0 or GameState.is_haste_active:
@@ -723,12 +768,17 @@ func get_effective_fire_rate() -> float:
 	var base: float = float(Balance.TOWERS[tower_type]["fire_rate"])
 	var spd_lvl: int = clampi(int(levels["fire_rate"]), 0, Balance.TOWER_FIRE_RATE_TOTAL_BONUSES.size() - 1)
 	var upg_mult: float = 1.0 + Balance.TOWER_FIRE_RATE_TOTAL_BONUSES[spd_lvl]
-	return base * upg_mult * GameState.get_tower_attack_speed_multiplier() * get_apex_mod_float("rate_mult", 1.0) * (1.0 + aura_rate_bonus)
+	var spin_max: float = float(Balance.TOWERS[tower_type].get("spin_up_max_bonus", 0.0))
+	var spin_mult: float = 1.0 + (spin_up_charge * spin_max) if spin_max > 0.0 else 1.0
+	return base * upg_mult * spin_mult * GameState.get_tower_attack_speed_multiplier() * get_apex_mod_float("rate_mult", 1.0) * (1.0 + aura_rate_bonus)
 
 
 ## Total range progression per level: Lv0 = 1.0x, Lv1 = +25% (1.25x), Lv2 = +60% (1.60x), Lv3 = +100% (2.00x).
 func get_effective_range() -> float:
-	var base: float = float(Balance.TOWERS[tower_type]["range"])
+	var cfg: Dictionary = Balance.TOWERS[tower_type]
+	if bool(cfg.get("infinite_range", false)):
+		return 9999.0
+	var base: float = float(cfg["range"])
 	var rng_lvl: int = clampi(int(levels["range"]), 0, Balance.TOWER_RANGE_TOTAL_BONUSES.size() - 1)
 	var upg_mult: float = 1.0 + Balance.TOWER_RANGE_TOTAL_BONUSES[rng_lvl]
 	var a_rng_mult: float = 1.0 if is_pure_support_tower() else (1.0 + aura_range_bonus)
@@ -1179,9 +1229,52 @@ func advance_tower(delta: float) -> void:
 				queue_redraw()
 
 	if not can_fire():
+		continuous_beam_active = false
+		spin_up_charge = maxf(0.0, spin_up_charge - delta * 0.45)
 		return
 
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+	# Spin-up cooldown decay for rotary miniguns (blaster+blaster); firing bumps spin_up_charge up toward 1.0
+	if spin_up_charge > 0.0 and float(Balance.TOWERS[tower_type].get("spin_up_max_bonus", 0.0)) > 0.0:
+		spin_up_charge = maxf(0.0, spin_up_charge - delta * 0.28)
+
+	# Aimed Map-Wide Artillery (mortar+mortar): continuously bombards player-chosen reticle while enemies are active
+	if uses_aimed_artillery():
+		ensure_default_aim_target()
+		var art_dir: Vector2 = aim_target_pos - position
+		if art_dir.length_squared() > 4.0:
+			aim_angle = lerp_angle(aim_angle, art_dir.angle(), clampf(delta * 10.0, 0.0, 1.0))
+			_idle_home_angle = aim_angle
+		if fire_cooldown <= 0.0 and map_ref != null and not map_ref.get_active_enemies().is_empty():
+			_fire_aimed_artillery()
+			fire_cooldown = 1.0 / maxf(0.05, get_effective_fire_rate())
+		return
+
+	# Aimed Laser Corridor / Tier 5 Ray of Doom (laser+laser)
+	if uses_aimed_beam():
+		ensure_default_aim_target()
+		var beam_dir_v: Vector2 = aim_target_pos - position
+		var beam_dir: Vector2 = beam_dir_v.normalized() if beam_dir_v.length_squared() > 4.0 else Vector2.RIGHT
+		aim_angle = beam_dir.angle()
+		_idle_home_angle = aim_angle
+		var active_es: Array[EnemyUnit] = map_ref.get_active_enemies() if map_ref != null else ([] as Array[EnemyUnit])
+		if uses_ray_of_doom():
+			var beam_len: float = maxf(get_effective_range() * 1.85, 560.0)
+			_beam_end_pos = position + beam_dir * beam_len
+			continuous_beam_active = not active_es.is_empty()
+			if continuous_beam_active:
+				_beam_tick_accum += delta
+				while _beam_tick_accum >= 0.10:
+					_beam_tick_accum -= 0.10
+					_tick_ray_of_doom(beam_dir, beam_len)
+			return
+		continuous_beam_active = false
+		if fire_cooldown <= 0.0 and not active_es.is_empty():
+			if _fire_aimed_beam(beam_dir):
+				fire_cooldown = 1.0 / maxf(0.05, get_effective_fire_rate())
+		return
+
+	continuous_beam_active = false
 	# Radial Time Wave Sphere towers (standalone Chrono Slow & Slow+Relay): pulse 360-degree sphere around tower, never shoot projectiles!
 	if is_radial_time_wave():
 		aim_angle = wrapf(aim_angle + delta * 0.55, -PI, PI)
@@ -1303,6 +1396,122 @@ func _pick_target() -> EnemyUnit:
 	return best
 
 
+func _fire_aimed_artillery() -> void:
+	if map_ref == null:
+		return
+	var cfg: Dictionary = Balance.TOWERS[tower_type]
+	var ab: Dictionary = get_ability_mods()
+	var dmg: float = get_effective_damage()
+	var base_dmg: float = maxf(0.1, float(cfg["damage"]))
+	var dmg_scale: float = dmg / base_dmg
+	var dtype: String = String(cfg.get("damage_type", "Normal"))
+	var accent_col: Color = Visuals.get_accent_color(tower_type)
+	var ab_splash_m: float = maxf(1.0, float(ab.get("splash_mult", 1.0)))
+	var splash_r: float = float(cfg.get("splash_radius", 84.0)) * get_apex_mod_float("splash_mult", 1.0) * ab_splash_m * (1.0 + aura_splash_bonus)
+	var mirv_cnt: int = int(cfg.get("mirv_subshells", 0)) + get_apex_mod_int("bonus_mirv_subshells", 0) + int(ab.get("bonus_mirv", 0))
+	var apex_stun: float = maxf(get_apex_mod_float("stun_duration", 0.0), float(ab.get("stun_duration", 0.0)))
+	var apex_slag_nova: float = maxf(get_apex_mod_float("slag_nova_dmg", 0.0), float(ab.get("slag_nova_dmg", 0.0)))
+	var apex_anti_regen: bool = has_apex_mod("bubble_anti_regen") or bool(ab.get("anti_regen", false))
+	var shred_max: int = maxi(get_apex_mod_int("bonus_shred_stacks", 0), int(ab.get("armor_shred_stacks", 0)))
+	muzzle_flash_timer = 0.16
+	_recoil_spring = 1.0
+	_recoil_vel = 2.8
+	_shot_counter += 1
+	if not _anim_cfg.is_empty():
+		var shot_period: float = 1.0 / maxf(0.18, get_effective_fire_rate())
+		_fire_anim_duration = clampf(shot_period * 0.50, 0.14, float(_anim_cfg.get("fire_anim_max_dur", 0.34)))
+		_fire_anim_timer = _fire_anim_duration
+	_play_combat_sfx("blaster", 95, 0.12, -1.2)
+	var shell: ProjectileEffect = map_ref.spawn_projectile()
+	shell.setup_mortar_shell(position, aim_target_pos, float(cfg.get("projectile_flight_time", 0.52)), dmg, splash_r, float(cfg.get("splash_edge_ratio", 0.64)), map_ref, dtype)
+	shell.configure_mortar_extras(accent_col, float(cfg.get("secondary_damage", 0.0)) * dmg_scale, String(cfg.get("secondary_damage_type", "Normal")), mirv_cnt, 0.0, 0.0, 0.0, {}, false, float(cfg.get("mirv_damage_ratio", 0.52)), self)
+	shell.configure_apex_mortar_extras(apex_stun, apex_slag_nova, shred_max, false, apex_anti_regen, 0.0, 4.5, 0.0, 5.5, {})
+
+
+func _fire_aimed_beam(beam_dir: Vector2) -> bool:
+	if map_ref == null:
+		return false
+	var cfg: Dictionary = Balance.TOWERS[tower_type]
+	var ab: Dictionary = get_ability_mods()
+	var beam_len: float = maxf(get_effective_range() * 1.45, 290.0)
+	var can_see_cloak: bool = can_detect_cloaked()
+	var half_w: float = 20.0
+	var line_hits: Array = []
+	for e in map_ref.get_active_enemies():
+		if not is_instance_valid(e) or not e.is_alive():
+			continue
+		if e.is_effectively_cloaked() and not can_see_cloak:
+			continue
+		var rel: Vector2 = e.position - position
+		var proj: float = rel.dot(beam_dir)
+		if proj < 4.0 or proj > beam_len:
+			continue
+		var perp: float = absf(rel.cross(beam_dir))
+		if perp <= half_w + e.get_visual_radius() * 0.55:
+			line_hits.append({"enemy": e, "proj": proj})
+	if line_hits.is_empty():
+		return false
+	line_hits.sort_custom(func(a, b): return float(a["proj"]) < float(b["proj"]))
+	var max_pierce: int = maxi(2, int(cfg.get("beam_pierce", 5)) + get_apex_mod_int("bonus_pierce", 0) + int(ab.get("bonus_pierce", 0)))
+	var hit_n: int = mini(max_pierce, line_hits.size())
+	var dmg: float = get_effective_damage()
+	var accent_col: Color = Visuals.get_accent_color(tower_type)
+	muzzle_flash_timer = 0.14
+	_recoil_spring = 0.65
+	_shot_counter += 1
+	_play_combat_sfx("laser", 95)
+	var farthest_proj: float = beam_len * 0.85
+	var hit_list: Array[EnemyUnit] = []
+	for i in range(hit_n):
+		var he: EnemyUnit = line_hits[i]["enemy"]
+		hit_list.append(he)
+		farthest_proj = maxf(farthest_proj, float(line_hits[i]["proj"]))
+		if is_instance_valid(he) and he.is_alive():
+			he.take_damage(dmg * (1.0 if i == 0 else 0.88), "Laser", self)
+			if he.is_alive() and bool(ab.get("anti_regen", false)):
+				he.suppress_regen(2.6)
+	# Prism refraction arc off the primary corridor hit onto adjacent bugs within refract_radius!
+	var ref_r: float = float(cfg.get("refract_radius", 70.0)) + get_apex_mod_float("refract_radius_add", 0.0)
+	var ref_ratio: float = float(cfg.get("refract_ratio", 0.35)) + get_apex_mod_float("refract_ratio_add", 0.0)
+	if ref_r > 0.0 and ref_ratio > 0.0 and not hit_list.is_empty():
+		var origin_e: EnemyUnit = hit_list[0]
+		var origin_p: Vector2 = origin_e.position if is_instance_valid(origin_e) else (position + beam_dir * farthest_proj)
+		var ref_r2: float = ref_r * ref_r
+		for cand in map_ref.get_active_enemies():
+			if cand == origin_e or not is_instance_valid(cand) or not cand.is_alive():
+				continue
+			if origin_p.distance_squared_to(cand.position) <= ref_r2:
+				var arc: ProjectileEffect = map_ref.spawn_projectile()
+				arc.setup_tracer(origin_p, cand.position, Color(0.55, 0.96, 1.0), 2.0, 0.12, "gauss")
+				cand.take_damage(dmg * ref_ratio, "Laser", self)
+				break
+	var tracer: ProjectileEffect = map_ref.spawn_projectile()
+	tracer.setup_tracer(position + beam_dir * 16.0, position + beam_dir * farthest_proj, accent_col, 4.2, 0.14, "laser")
+	return true
+
+
+func _tick_ray_of_doom(beam_dir: Vector2, beam_len: float) -> void:
+	if map_ref == null:
+		return
+	var can_see_cloak: bool = can_detect_cloaked()
+	var dps: float = get_effective_damage() * get_effective_fire_rate() * 1.38
+	var tick_dmg: float = dps * 0.10
+	var half_w: float = 24.0
+	for e in map_ref.get_active_enemies():
+		if not is_instance_valid(e) or not e.is_alive():
+			continue
+		if e.is_effectively_cloaked() and not can_see_cloak:
+			continue
+		var rel: Vector2 = e.position - position
+		var proj: float = rel.dot(beam_dir)
+		if proj < 0.0 or proj > beam_len:
+			continue
+		if absf(rel.cross(beam_dir)) <= half_w + e.get_visual_radius() * 0.65:
+			e.take_damage(tick_dmg, "Laser", self)
+			if e.is_alive():
+				e.suppress_regen(1.5)
+
+
 func _fire_radial_time_wave() -> void:
 	muzzle_flash_timer = 0.18
 	_recoil_spring = 0.65
@@ -1343,10 +1552,12 @@ func _fire_radial_time_wave() -> void:
 		pull_px,
 		self
 	)
+	var jam_dur: float = float(cfg.get("jam_duration", 4.0)) if bool(cfg.get("jams_enemy_abilities", false)) else 0.0
 	wave.configure_time_wave_extras(
 		float(ab_w.get("stun_duration", 0.0)),
 		int(ab_w.get("armor_shred_stacks", 0)),
-		float(ab_w.get("paint_mark_pct", 0.0))
+		float(ab_w.get("paint_mark_pct", 0.0)),
+		jam_dur
 	)
 
 
@@ -1358,6 +1569,8 @@ func _fire_at(target: EnemyUnit) -> void:
 	_recoil_vel = 2.8
 	_shot_counter += 1
 	_last_shot_top = (_shot_counter % 2 == 1)
+	if float(Balance.TOWERS[tower_type].get("spin_up_max_bonus", 0.0)) > 0.0:
+		spin_up_charge = minf(1.0, spin_up_charge + 0.16)
 	if not _anim_cfg.is_empty():
 		# Sync animated Fire -> Recoil/Eject window cleanly to effective fire rate
 		var shot_period: float = 1.0 / maxf(0.18, get_effective_fire_rate())
@@ -1457,6 +1670,17 @@ func _fire_at(target: EnemyUnit) -> void:
 	var apex_vortex_pull: float = 0.0
 	var flare_mark_pct: float = maxf(float(cfg.get("flare_splash_mark_pct", 0.0)), float(ab.get("flare_mark_pct", 0.0))) + get_apex_mod_float("flare_splash_mark_add", 0.0)
 	var flare_mark_dur: float = float(cfg.get("flare_mark_dur", 4.5))
+	var target_mark_pct: float = float(cfg.get("target_mark_pct", 0.0))
+	if target_mark_pct > 0.0:
+		target_mark_pct = minf(0.45, target_mark_pct + float(ab.get("flare_mark_pct", 0.0)) + get_apex_mod_float("flare_splash_mark_add", 0.0))
+	var target_mark_dur: float = float(cfg.get("target_mark_dur", 5.5))
+	var slag_pool_cfg: Dictionary = {}
+	if bool(cfg.get("spawns_slag_pool", false)):
+		slag_pool_cfg = {
+			"radius": float(cfg.get("slag_radius", 58.0)) * (1.0 + aura_splash_bonus * 0.5),
+			"dps": maxf(8.0, (dmg + sec_dmg) * float(cfg.get("slag_dps_ratio", 0.42))),
+			"duration": float(cfg.get("slag_duration", 4.5)),
+		}
 	var boss_mark_pct: float = maxf(float(cfg.get("boss_mark_pct", 0.0)), float(ab.get("boss_mark_pct", 0.0))) + get_apex_mod_float("boss_mark_add", 0.0)
 	var boss_mark_dur: float = float(cfg.get("boss_mark_dur", 5.5))
 	var paint_mark_pct: float = maxf(get_apex_mod_float("paint_mark_pct", 0.0), float(ab.get("paint_mark_pct", 0.0)))
@@ -1533,8 +1757,11 @@ func _fire_at(target: EnemyUnit) -> void:
 				shred_max if shred_pct > 0.0 else 0,
 				apex_reveals,
 				apex_anti_regen,
-				flare_mark_pct,
-				flare_mark_dur
+				flare_mark_pct if target_mark_pct <= 0.0 else 0.0,
+				flare_mark_dur,
+				target_mark_pct,
+				target_mark_dur,
+				slag_pool_cfg
 			)
 			# mortar+relay T5 Orbital Designator: every 4th shot calls down an instant orbital beam strike!
 			if orbital_every > 0 and orbital_dmg > 0.0 and (_shot_counter % orbital_every == 0):
@@ -1708,9 +1935,9 @@ func _fire_at(target: EnemyUnit) -> void:
 			arc.setup_tracer(origin_p, chain_e.position, Color(0.55, 0.96, 1.0), 2.1 if apex_tier >= 1 else 1.9, 0.12, "gauss")
 			chain_e.take_damage(dmg * eff_refract_ratio, "Laser", self)
 
-	# Apex Kinetic / Smart-Matrix Ricochet Rounds (Vulcan, Carbine, Shredder, Zero-Vector)
-	var rico_cnt: int = get_apex_mod_int("ricochet_count", 0)
-	var rico_ratio: float = get_apex_mod_float("ricochet_ratio", 0.0)
+	# Base & Apex Kinetic / Smart-Matrix Ricochet Rounds (Carbine native 2-5x, Vulcan, Shredder, Zero-Vector)
+	var rico_cnt: int = int(cfg.get("ricochet_count", 0)) + get_apex_mod_int("ricochet_count", 0)
+	var rico_ratio: float = maxf(float(cfg.get("ricochet_ratio", 0.0)), get_apex_mod_float("ricochet_ratio", 0.0))
 	if rico_cnt > 0 and rico_ratio > 0.0 and map_ref != null:
 		var r_origin: Vector2 = beam_end
 		var rico_r2: float = 105.0 * 105.0

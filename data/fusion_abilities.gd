@@ -46,7 +46,7 @@ static func _build_batch_1(out: Dictionary) -> void:
 		],
 	}
 	out["mortar+mortar"] = {
-		"lore": "Dual-chute freight howitzer packing triple MIRV clusters into every volley.",
+		"lore": "Map-wide aimed artillery battery. Tap Set Target to drop triple MIRV shells on any bend.",
 		"tracks": {"damage": "Cluster Warheads", "fire_rate": "Twin Pneumatic Ram", "range": "Artillery Grid"},
 		"damage": [
 			_u("Heavy Crates", "Bigger canister loads widen splash by +12%.", "mortar_dmg_1", {"splash_mult": 1.12}),
@@ -71,14 +71,14 @@ static func _build_batch_1(out: Dictionary) -> void:
 		],
 	}
 	out["laser+laser"] = {
-		"lore": "Over-wattage twin crystal obelisk that ramps beam heat until chitin melts.",
+		"lore": "Aimed laser corridor tower. Tap Set Aim Line to sear bugs in a row; any Tier 5 unlocks a nonstop Ray of Doom.",
 		"tracks": {"damage": "Meltdown Focus", "fire_rate": "Prism Array", "range": "Crystal Optics"},
 		"damage": [
 			_u("Twin Beam Lock", "Continuous lock ramps +7% damage per hit (5 stacks).", "laser_dmg_1", {"ramps_damage": true, "ramp_per_stack": 0.07, "ramp_max_stacks": 5}),
 			_u("Cauterize Beam", "Ramps to 7 stacks (+9%/hit) and shuts off healing.", "laser_dmg_2", {"ramps_damage": true, "ramp_per_stack": 0.09, "ramp_max_stacks": 7, "anti_regen": true}),
 			_u("Slag Ignition", "Shreds 2 armor and pops a 38 AoE slag nova on kill.", "laser_dmg_3", {"ramps_damage": true, "ramp_per_stack": 0.10, "ramp_max_stacks": 8, "armor_shred_stacks": 2, "slag_nova_dmg": 38.0, "anti_regen": true}),
 			_u("Mirror Piercer", "10-stack heat ramp that burns straight through Reflective shells.", "laser_dmg_4", {"ramps_damage": true, "ramp_per_stack": 0.11, "ramp_max_stacks": 10, "armor_shred_stacks": 3, "slag_nova_dmg": 58.0, "anti_regen": true, "ignore_reflective": true}),
-			_u("Solar Core Beam", "14-stack meltdown, ignores Reflective, 95 AoE slag bursts.", "laser_dmg_5", {"ramps_damage": true, "ramp_per_stack": 0.12, "ramp_max_stacks": 14, "armor_shred_stacks": 4, "slag_nova_dmg": 95.0, "anti_regen": true, "ignore_reflective": true}),
+			_u("Ray of Doom", "Unleashes a nonstop plasma beam straight down the aimed corridor, burning every bug in line.", "laser_dmg_5", {"ramps_damage": true, "ramp_per_stack": 0.12, "ramp_max_stacks": 14, "armor_shred_stacks": 4, "slag_nova_dmg": 95.0, "anti_regen": true, "ignore_reflective": true}),
 		],
 		"fire_rate": [
 			_u("Crystal Harmonics", "Faster beam pulse cycling.", "laser_spd_1"),
@@ -604,7 +604,7 @@ static func _build_batch_4(out: Dictionary) -> void:
 
 static func _build_batch_5(out: Dictionary) -> void:
 	out["mortar+relay"] = {
-		"lore": "Artillery flare spotter that marks whole swarms and calls down orbital beams.",
+		"lore": "Artillery spotter hub whose heavy shells paint hit targets so every tower deals +25..35% bonus damage.",
 		"tracks": {"damage": "Flare Ordnance", "fire_rate": "Artillery Comms", "range": "Orbital Beacon"},
 		"damage": [
 			_u("Phosphor Crates", "+12% blast radius and +10% team splash mark.", "mortar_dmg_1", {"splash_mult": 1.12, "flare_mark_pct": 0.10}),
@@ -654,7 +654,7 @@ static func _build_batch_5(out: Dictionary) -> void:
 		],
 	}
 	out["slow+relay"] = {
-		"lore": "Chrono-dilation spire slowing bugs in 360 degrees while hasting every linked turret.",
+		"lore": "360-degree Temporal Lock field that jams alien blinks, rewinds, healing, and frost while speeding up nearby turrets.",
 		"tracks": {"damage": "Entropy Aura", "fire_rate": "Time-Warp Haste", "range": "Dilation Field"},
 		"damage": [
 			_u("Decay Pulse", "360-degree Time Wave inflicts flat Decay damage.", "slow_dmg_1"),

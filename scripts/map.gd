@@ -110,6 +110,8 @@ var floating_texts: Array[Dictionary] = []
 var apex_shockwaves: Array[Dictionary] = []
 var death_bursts: Array[Dictionary] = []
 var rust_clouds: Array[Dictionary] = [] # Phase 5B: Rust-Belcher lingering DR dust clouds
+var slag_pools: Array[Dictionary] = [] # Part 2: Solar Plasma Artillery (mortar+laser) lingering molten burn pools
+var aim_picking_tower: TowerUnit = null # Part 2/3: Player picking aim point (laser+laser, mortar+mortar, Lock-Spot drones)
 var citadel_beams: Array[Dictionary] = []
 var rewind_trails: Array[Dictionary] = []
 var active_relay_links: Array[Dictionary] = []
@@ -1182,6 +1184,8 @@ func _refresh_conduit_shields() -> void:
 			continue
 		var shielded: bool = false
 		for c_unit in _live_conduits_cache:
+			if c_unit.ability_jam_timer > 0.0:
+				continue
 			var r: float = c_unit.shield_aura_radius
 			if r > 0.0 and enemy.position.distance_squared_to(c_unit.position) <= r * r:
 				shielded = true
@@ -1263,6 +1267,28 @@ func _process(delta: float) -> void:
 			rust_clouds[i]["timer"] = float(rust_clouds[i]["timer"]) - maxf(delta * 0.35, sim_dt_rc)
 			if float(rust_clouds[i]["timer"]) <= 0.0:
 				rust_clouds.remove_at(i)
+
+	if not slag_pools.is_empty():
+		var sim_dt_sp: float = GameState.get_sim_delta(delta)
+		for i in range(slag_pools.size() - 1, -1, -1):
+			var sp: Dictionary = slag_pools[i]
+			sp["timer"] = float(sp["timer"]) - sim_dt_sp
+			sp["tick"] = float(sp["tick"]) + sim_dt_sp
+			if float(sp["tick"]) >= 0.25 and sim_dt_sp > 0.0:
+				var tick_dt: float = float(sp["tick"])
+				sp["tick"] = 0.0
+				var sp_pos: Vector2 = sp["pos"]
+				var sp_r2: float = float(sp["radius"]) * float(sp["radius"])
+				var tick_dmg: float = float(sp["dps"]) * tick_dt
+				var sp_src = sp["src"].get_ref() if sp["src"] != null else null
+				var valid_src: Node = sp_src if (sp_src != null and is_instance_valid(sp_src)) else null
+				for e in get_active_enemies():
+					if is_instance_valid(e) and e.is_alive() and e.position.distance_squared_to(sp_pos) <= sp_r2:
+						e.take_damage(tick_dmg, "Laser", valid_src, true)
+						if e.is_alive():
+							e.suppress_regen(1.2)
+			if float(sp["timer"]) <= 0.0:
+				slag_pools.remove_at(i)
 
 	if has_live_conduits():
 		_conduit_refresh_accum += delta
@@ -1359,6 +1385,9 @@ func _on_map_gui_input(event: InputEvent) -> void:
 		if has_staged_placement():
 			cancel_staged_placement()
 			map_click_area.accept_event()
+		elif aim_picking_tower != null:
+			cancel_aim_pick()
+			map_click_area.accept_event()
 		elif combine_source_tower != null:
 			cancel_combine_partner_pick()
 			map_click_area.accept_event()
@@ -1371,6 +1400,15 @@ func _on_map_gui_input(event: InputEvent) -> void:
 			return
 		# -1) While a red placement ghost is parked, NEVER teleport it on stray clicks; HUD handles relative drag smoothly!
 		if has_staged_placement():
+			map_click_area.accept_event()
+			return
+		# -0.5) If picking an aim/target spot for an aimed fusion (laser+laser, mortar+mortar, Lock-Spot drones)
+		if aim_picking_tower != null and is_instance_valid(aim_picking_tower):
+			aim_picking_tower.set_aim_target(local_pos)
+			var picked_t: TowerUnit = aim_picking_tower
+			aim_picking_tower = null
+			spawn_floater(local_pos + Vector2(-28.0, -18.0), "TARGET LOCKED!", Color(1.0, 0.78, 0.28))
+			select_tower_unit(picked_t)
 			map_click_area.accept_event()
 			return
 		# 0) If combining two placed towers, use a generous 46px partner search so slight thumb misses don't cancel Combine!
@@ -1780,6 +1818,48 @@ func cancel_combine_partner_pick() -> void:
 	queue_redraw()
 
 
+func begin_aim_pick(tower: TowerUnit) -> void:
+	if tower == null or not is_instance_valid(tower):
+		return
+	cancel_combine_partner_pick()
+	pending_build_type = ""
+	aim_picking_tower = tower
+	queue_redraw()
+
+
+func cancel_aim_pick() -> void:
+	aim_picking_tower = null
+	queue_redraw()
+
+
+func get_nearest_track_point(pos: Vector2) -> Vector2:
+	if enemy_path != null and enemy_path.curve != null and enemy_path.curve.get_baked_length() > 1.0:
+		return enemy_path.curve.get_closest_point(pos)
+	return Vector2(MAP_WIDTH * 0.5, MAP_HEIGHT * 0.5)
+
+
+func spawn_slag_pool(pos: Vector2, radius: float, dps: float, duration: float = 4.5, source_tower: Node = null) -> void:
+	# Deduplicate overlapping pools on the same spot so alpha stays crisp and FPS stays locked at 60+
+	for sp in slag_pools:
+		if (sp["pos"] as Vector2).distance_squared_to(pos) <= 26.0 * 26.0:
+			sp["timer"] = maxf(float(sp["timer"]), duration)
+			sp["max_timer"] = maxf(float(sp["max_timer"]), duration)
+			sp["dps"] = maxf(float(sp["dps"]), dps)
+			sp["radius"] = maxf(float(sp["radius"]), radius)
+			return
+	if slag_pools.size() >= 10:
+		slag_pools.remove_at(0)
+	slag_pools.append({
+		"pos": pos,
+		"radius": maxf(24.0, radius),
+		"dps": maxf(4.0, dps),
+		"timer": maxf(0.5, duration),
+		"max_timer": maxf(0.5, duration),
+		"tick": 0.0,
+		"src": weakref(source_tower) if source_tower != null else null,
+	})
+
+
 func combine_tower_with_shop(target_tower: TowerUnit, shop_type: String) -> TowerUnit:
 	if target_tower == null or not is_instance_valid(target_tower) or not target_tower.can_combine():
 		return null
@@ -2056,6 +2136,8 @@ func _on_mission_reset() -> void:
 	apex_shockwaves.clear()
 	death_bursts.clear()
 	rust_clouds.clear()
+	slag_pools.clear()
+	aim_picking_tower = null
 	citadel_beams.clear()
 	rewind_trails.clear()
 	leak_flash_timer = 0.0
@@ -2552,6 +2634,8 @@ func clear_all_enemies() -> void:
 	_active_enemies_cache.clear()
 	_live_conduits_cache.clear()
 	rust_clouds.clear()
+	slag_pools.clear()
+	aim_picking_tower = null
 	if enemies_container == null:
 		return
 	for child in enemies_container.get_children():
@@ -2915,6 +2999,10 @@ func _draw_battlefield_fx_overlay() -> void:
 				ov.draw_arc(ep, r + 4.2, e.anim_time * 3.0, e.anim_time * 3.0 + PI * 1.4, 12, time_col, 2.0)
 			if e.stun_remaining > 0.0:
 				ov.draw_arc(ep, r + 5.0, e.anim_time * 7.0, e.anim_time * 7.0 + PI, 10, Color(1.0, 0.94, 0.32), 2.0)
+			if e.ability_jam_timer > 0.0:
+				var jam_a: float = e.anim_time * 5.2
+				ov.draw_arc(ep, r + 6.5, jam_a, jam_a + PI * 0.75, 10, Color(0.74, 0.36, 1.0, 0.92), 2.2)
+				ov.draw_arc(ep, r + 6.5, jam_a + PI, jam_a + PI * 1.75, 10, Color(0.32, 0.96, 1.0, 0.88), 2.0)
 		if frozen_now:
 			ov.draw_line(ep + Vector2(-r, -r), ep + Vector2(r, r), Color(0.75, 0.96, 1.0, 0.72), 1.5)
 			ov.draw_line(ep + Vector2(-r, r), ep + Vector2(r, -r), Color(0.75, 0.96, 1.0, 0.72), 1.5)
@@ -2935,10 +3023,11 @@ func _draw_battlefield_fx_overlay() -> void:
 			var min_r: float = t.get_min_range()
 			var sel_fill := Color(0.32, 0.96, 0.88, 0.09) if t.is_pure_support_tower() else Color(0.30, 0.72, 1.0, 0.07)
 			var sel_edge := Color(1.0, 0.88, 0.38, 0.85) if t.tower_type == "relay+relay" else (Color(0.35, 0.98, 0.88, 0.82) if t.is_pure_support_tower() else Color(0.45, 0.86, 1.0, 0.75))
-			ov.draw_circle(tp, eff_r, sel_fill)
-			ov.draw_arc(tp, eff_r, 0.0, TAU, 34, sel_edge, 1.8)
-			var sweep_a: float = fmod(visual_time * 1.6, TAU)
-			ov.draw_line(tp, tp + Vector2(cos(sweep_a), sin(sweep_a)) * eff_r, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.24), 1.5)
+			if eff_r < 2000.0:
+				ov.draw_circle(tp, eff_r, sel_fill)
+				ov.draw_arc(tp, eff_r, 0.0, TAU, 34, sel_edge, 1.8)
+				var sweep_a: float = fmod(visual_time * 1.6, TAU)
+				ov.draw_line(tp, tp + Vector2(cos(sweep_a), sin(sweep_a)) * eff_r, Color(sel_edge.r, sel_edge.g, sel_edge.b, 0.24), 1.5)
 			ov.draw_arc(tp, 21.0, 0.0, TAU, 18, Color(0.98, 0.90, 0.42, 0.92), 2.2)
 			if is_relay:
 				var aura_r: float = t.get_effective_aura_radius()
@@ -2946,6 +3035,30 @@ func _draw_battlefield_fx_overlay() -> void:
 					ov.draw_arc(tp, aura_r, 0.0, TAU, 28, Color(1.0, 0.88, 0.38, 0.78), 1.8)
 			if min_r > 0.0:
 				ov.draw_arc(tp, min_r, 0.0, TAU, 18, Color(1.0, 0.45, 0.45, 0.75), 1.5)
+		if t.uses_aimed_artillery() and t.is_built and t.has_custom_aim:
+			var ap: Vector2 = t.aim_target_pos
+			var a_col := Color(1.0, 0.56, 0.16, 0.92 if (t.is_selected or aim_picking_tower == t) else 0.55)
+			var p_rad: float = 16.0 + 3.0 * sin(visual_time * 5.0)
+			ov.draw_arc(ap, p_rad, 0.0, TAU, 18, a_col, 2.2 if t.is_selected else 1.5)
+			ov.draw_line(ap + Vector2(-22.0, 0.0), ap + Vector2(-7.0, 0.0), a_col, 2.0)
+			ov.draw_line(ap + Vector2(7.0, 0.0), ap + Vector2(22.0, 0.0), a_col, 2.0)
+			ov.draw_line(ap + Vector2(0.0, -22.0), ap + Vector2(0.0, -7.0), a_col, 2.0)
+			ov.draw_line(ap + Vector2(0.0, 7.0), ap + Vector2(0.0, 22.0), a_col, 2.0)
+			if t.is_selected or aim_picking_tower == t:
+				ov.draw_line(tp, ap, Color(1.0, 0.62, 0.22, 0.32), 1.4)
+		elif t.uses_aimed_beam() and t.is_built and t.has_custom_aim:
+			var b_dir: Vector2 = (t.aim_target_pos - tp).normalized() if t.aim_target_pos.distance_squared_to(tp) > 4.0 else Vector2.RIGHT
+			var b_len: float = maxf(t.get_effective_range() * (1.85 if t.uses_ray_of_doom() else 1.45), 560.0 if t.uses_ray_of_doom() else 290.0)
+			var b_end: Vector2 = tp + b_dir * b_len
+			if t.continuous_beam_active and t.uses_ray_of_doom():
+				var pulse_w: float = 1.0 + 0.18 * sin(visual_time * 24.0)
+				ov.draw_line(tp + b_dir * 16.0, b_end, Color(1.0, 0.16, 0.55, 0.30), 34.0 * pulse_w)
+				ov.draw_line(tp + b_dir * 16.0, b_end, Color(1.0, 0.32, 0.72, 0.72), 16.0 * pulse_w)
+				ov.draw_line(tp + b_dir * 16.0, b_end, Color(1.0, 0.94, 0.98, 0.96), 6.5 * pulse_w)
+				ov.draw_circle(tp + b_dir * 18.0, 12.0 * pulse_w, Color(1.0, 0.68, 0.92, 0.90))
+			elif t.is_selected or aim_picking_tower == t:
+				ov.draw_line(tp + b_dir * 16.0, b_end, Color(0.95, 0.38, 1.0, 0.45), 3.0)
+				ov.draw_arc(t.aim_target_pos, 11.0, 0.0, TAU, 14, Color(0.98, 0.52, 1.0, 0.85), 1.8)
 		if t.current_job != null:
 			var prog: float = t.current_job.get_progress()
 			var ring_col := Color(0.35, 1.0, 0.92) if haste_now else Color(0.38, 0.96, 0.65)
@@ -3294,6 +3407,16 @@ func _draw() -> void:
 			var fd := Vector2(cos(fa + 0.8), sin(fa + 0.8)) * 3.8
 			var fperp := Vector2(-fd.y, fd.x) * 0.65
 			draw_colored_polygon(PackedVector2Array([fp + fd, fp + fperp, fp - fd * 0.7, fp - fperp]), Color(1.0, 0.62, 0.24, 0.78 * rc_a))
+
+	# 8b.6) Part 2: Solar Plasma Artillery (mortar+laser) lingering molten slag pools
+	for sp in slag_pools:
+		var sp_a: float = clampf(float(sp["timer"]) / maxf(0.1, float(sp["max_timer"])), 0.0, 1.0)
+		var sp_r: float = float(sp["radius"])
+		var sp_p: Vector2 = sp["pos"]
+		draw_circle(sp_p, sp_r, Color(0.96, 0.28, 0.08, 0.24 * sp_a))
+		draw_circle(sp_p, sp_r * 0.68, Color(1.0, 0.52, 0.14, 0.32 * sp_a))
+		draw_circle(sp_p, sp_r * (0.34 + 0.06 * sin(visual_time * 7.0)), Color(1.0, 0.86, 0.32, 0.42 * sp_a))
+		draw_arc(sp_p, sp_r, 0.0, TAU, 22, Color(1.0, 0.46, 0.16, 0.78 * sp_a), 2.2)
 
 	# 8c) Combine / Tier-4 / Tier-5 Apex Overdrive, Death Bursts, Citadel Beams & Rewind Trails
 	for sw in apex_shockwaves:

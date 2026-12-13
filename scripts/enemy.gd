@@ -94,6 +94,7 @@ var damage_mark_pct: float = 0.0
 var damage_mark_timer: float = 0.0
 var splash_mark_pct: float = 0.0
 var splash_mark_timer: float = 0.0
+var ability_jam_timer: float = 0.0
 var last_killer_bounty_bonus: float = 0.0
 
 # Phase 5B: 6 New Space Termite mechanic state
@@ -692,6 +693,18 @@ func apply_armor_shred(max_stacks: int = 3, duration: float = 3.0) -> void:
 	queue_redraw()
 
 
+func apply_ability_jam(duration: float) -> void:
+	if is_dead_or_leaked or duration <= 0.0:
+		return
+	ability_jam_timer = maxf(ability_jam_timer, duration)
+	regen_suppressed_timer = maxf(regen_suppressed_timer, duration)
+	queue_redraw()
+
+
+func is_ability_jammed() -> bool:
+	return ability_jam_timer > 0.0
+
+
 func step_status_effects(delta: float) -> void:
 	if is_dead_or_leaked or delta <= 0.0:
 		return
@@ -699,6 +712,10 @@ func step_status_effects(delta: float) -> void:
 		revealed_timer = maxf(0.0, revealed_timer - delta)
 	if regen_suppressed_timer > 0.0:
 		regen_suppressed_timer = maxf(0.0, regen_suppressed_timer - delta)
+	if ability_jam_timer > 0.0:
+		ability_jam_timer = maxf(0.0, ability_jam_timer - delta)
+		if ability_jam_timer <= 0.0:
+			queue_redraw()
 	if not GameState.is_enemies_frozen and stun_remaining > 0.0:
 		stun_remaining = maxf(0.0, stun_remaining - delta)
 	if not GameState.is_enemies_frozen and slow_remaining > 0.0:
@@ -723,11 +740,11 @@ func step_status_effects(delta: float) -> void:
 			splash_mark_pct = 0.0
 			queue_redraw()
 
-	# Bio-Mender regeneration (heals 6% max HP/sec unless suppressed by Time Decay, Burn, Shred, or Pause!)
-	if regen_pct_per_sec > 0.0 and regen_suppressed_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0 and not GameState.is_enemies_frozen and hp < max_hp:
+	# Bio-Mender regeneration (heals 6% max HP/sec unless suppressed by Time Decay, Burn, Shred, Jam, or Pause!)
+	if regen_pct_per_sec > 0.0 and regen_suppressed_timer <= 0.0 and ability_jam_timer <= 0.0 and decay_ticks_remaining <= 0 and armor_shred_stacks <= 0 and not GameState.is_enemies_frozen and hp < max_hp:
 		hp = minf(max_hp, hp + max_hp * regen_pct_per_sec * delta)
 
-	# Rewind-Beetle: tracks 2.0s HP history and rewinds recent damage every 5.5s unless slowed, frozen, stunned, or Time-Decaying!
+	# Rewind-Beetle: tracks 2.0s HP history and rewinds recent damage every 5.5s unless slowed, frozen, stunned, jammed, or Time-Decaying!
 	if enemy_type == "rewind_beetle" and not GameState.is_enemies_frozen:
 		_rewind_sample_accum += delta
 		while _rewind_sample_accum >= 0.25:
@@ -739,7 +756,7 @@ func step_status_effects(delta: float) -> void:
 		var rw_int: float = float(Balance.ENEMIES["rewind_beetle"].get("rewind_interval", 5.5))
 		if _rewind_timer >= rw_int:
 			_rewind_timer = 0.0
-			var suppressed: bool = (slow_pct > 0.05 or stun_remaining > 0.0 or decay_ticks_remaining > 0)
+			var suppressed: bool = (slow_pct > 0.05 or stun_remaining > 0.0 or decay_ticks_remaining > 0 or ability_jam_timer > 0.0)
 			if not suppressed and not _rewind_hp_history.is_empty():
 				var hp_2s_ago: float = float(_rewind_hp_history[0])
 				var lost_recent: float = maxf(0.0, hp_2s_ago - hp)
@@ -780,8 +797,8 @@ func apply_time_decay_tick(raw_flat_dmg: float) -> float:
 		while _drop_pods_triggered < 3 and hp_pct_now <= (0.75 - 0.25 * float(_drop_pods_triggered)):
 			_drop_pods_triggered += 1
 			map_ref.spawn_barge_drop_pod(self)
-	# Rare Freezer-Moth: single-use frost puff when damaged below 50% HP (or on death), pausing 1 nearby tower briefly
-	if enemy_type == "freezer_moth" and not _frost_pulse_used and (hp <= max_hp * 0.50):
+	# Rare Freezer-Moth: single-use frost puff when damaged below 50% HP (or on death), pausing 1 nearby tower briefly (blocked while Jammed!)
+	if enemy_type == "freezer_moth" and not _frost_pulse_used and ability_jam_timer <= 0.0 and (hp <= max_hp * 0.50):
 		_frost_pulse_used = true
 		if map_ref != null and map_ref.has_method("trigger_freezer_moth_pulse"):
 			map_ref.trigger_freezer_moth_pulse(position, null)
@@ -837,8 +854,8 @@ func advance_along_path(delta: float) -> void:
 	if eff_speed <= 0.0:
 		return
 	distance_along_path += eff_speed * delta
-	# Stutter-Hopper time-skip cycle: scurry forward -> blink +48px ahead -> glitch -20px back -> repeat (suppressed by Slow/Stun!)
-	if enemy_type == "stutter_hopper" and slow_pct <= 0.05 and stun_remaining <= 0.0:
+	# Stutter-Hopper time-skip cycle: scurry forward -> blink +48px ahead -> glitch -20px back -> repeat (suppressed by Slow/Stun/Jam!)
+	if enemy_type == "stutter_hopper" and slow_pct <= 0.05 and stun_remaining <= 0.0 and ability_jam_timer <= 0.0:
 		_stutter_timer += delta
 		if _stutter_step == 0 and _stutter_timer >= 2.0:
 			_stutter_timer = 0.0
@@ -1041,8 +1058,8 @@ func take_damage(amount: float, damage_type: String = "", source_tower: Node = n
 		while _drop_pods_triggered < 3 and hp_pct_now <= (0.75 - 0.25 * float(_drop_pods_triggered)):
 			_drop_pods_triggered += 1
 			map_ref.spawn_barge_drop_pod(self)
-	# Rare Freezer-Moth: single-use frost puff when damaged below 50% HP (or on death), pausing 1 nearby tower briefly
-	if enemy_type == "freezer_moth" and not _frost_pulse_used and (hp <= max_hp * 0.50):
+	# Rare Freezer-Moth: single-use frost puff when damaged below 50% HP (or on death), pausing 1 nearby tower briefly (blocked while Jammed!)
+	if enemy_type == "freezer_moth" and not _frost_pulse_used and ability_jam_timer <= 0.0 and (hp <= max_hp * 0.50):
 		_frost_pulse_used = true
 		if map_ref != null and map_ref.has_method("trigger_freezer_moth_pulse"):
 			map_ref.trigger_freezer_moth_pulse(position, source_tower)

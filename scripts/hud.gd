@@ -4623,6 +4623,16 @@ func _setup_responsive_grids() -> void:
 			open_btd6_upgrade_codex(ttype)
 		)
 		btd6_drawer.target_step_requested.connect(_step_selected_target_mode)
+		btd6_drawer.aim_pick_requested.connect(func() -> void:
+			if map_ref == null or _selected_tower == null or not is_instance_valid(_selected_tower):
+				return
+			if map_ref.aim_picking_tower == _selected_tower:
+				map_ref.cancel_aim_pick()
+			else:
+				map_ref.begin_aim_pick(_selected_tower)
+				map_ref.spawn_floater(_selected_tower.position + Vector2(-46.0, -34.0), "TAP MAP TO SET AIM!", Color(1.0, 0.80, 0.30))
+			_refresh_selection_panel()
+		)
 		if tower_panel_box != null:
 			tower_panel_box.visible = false
 

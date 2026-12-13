@@ -9,7 +9,7 @@ Locked design rulings live in `DECISIONS.md` (2026-12-13 Tower Identity section)
   - Generate & import painted `assets/sprites/icons/dmg_shock.png`; wire `"dmg_shock"` across `UIIcons`, `SpriteLibrary`, `HUD` (`TYPE_GUIDE_DATA`, Damage Legend), `TitleScreen`, `Omniscience Core Smart Fire Control`, and `Codex`.
   - Update affected tests & verify `test_step0..8` + `test_title_screen`.
 
-- [ ] **Part 2 — Signature Aimed & Mechanical Fusions**
+- [x] **Part 2 — Signature Aimed & Mechanical Fusions**
   - `laser+laser` (*Prismatic Beam Spire*): Player-set aim line (`Set Aim` button + tap map), piercing line bolts, and continuous thick **Ray of Doom** laser beam at Tier 5 / Apex!
   - `mortar+mortar` (*MIRV Siege Battery*): Map-wide infinite range + player-set fixed target reticle (`Set Target` button + tap track) for constant bombardment.
   - `blaster+blaster` (*Twin-Linked Vulcan*): Continuous fire spin-up minigun ramp.

@@ -9,6 +9,7 @@ class_name Btd6UpgradeDrawer
 signal close_requested
 signal info_codex_requested(tower_type: String)
 signal target_step_requested(dir: int)
+signal aim_pick_requested
 
 var title_label: Label = null
 var crosspath_badge: Label = null
@@ -23,6 +24,7 @@ var dmg_type_slot: HBoxContainer = null
 var target_prev_btn: Button = null
 var target_next_btn: Button = null
 var target_center_slot: HBoxContainer = null
+var set_aim_btn: Button = null
 
 var tower_content_vb: VBoxContainer = null
 var citadel_slot: VBoxContainer = null
@@ -264,6 +266,17 @@ func _build_hero_card(target_btn: Button, dmg_type_btn: Button, cloak_eye_btn: B
 	target_next_btn.pressed.connect(func() -> void: target_step_requested.emit(1))
 	t_row.add_child(target_next_btn)
 
+	set_aim_btn = Button.new()
+	set_aim_btn.name = "DrawerSetAimButton"
+	set_aim_btn.text = "SET AIM"
+	set_aim_btn.visible = false
+	set_aim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	set_aim_btn.custom_minimum_size = Vector2(0.0, 24.0)
+	set_aim_btn.add_theme_font_size_override("font_size", 12)
+	UIIcons.apply_right_button_theme(set_aim_btn, Color(1.0, 0.64, 0.22), true)
+	set_aim_btn.pressed.connect(func() -> void: aim_pick_requested.emit())
+	t_row.add_child(set_aim_btn)
+
 
 func _build_track_row(stat_key: String, accent: Color, upg_btn: Button) -> void:
 	var card := PanelContainer.new()
@@ -366,19 +379,37 @@ func refresh_for_tower(tower: TowerUnit, rating_line: String, status_line: Strin
 	var apex_tag: String = " [APEX]" if tower.apex_tier >= 2 else (" [T4]" if tower.apex_tier == 1 else "")
 	title_label.text = str(cfg.get("name", tower.tower_type)) + apex_tag
 	crosspath_badge.text = tower.get_crosspath_code()
-	var dmg_txt: String = ("%d Kills" % tower.total_kills) if tower.total_damage_dealt < 1000.0 else ("%d Kills • %.1fk Dmg" % [tower.total_kills, tower.total_damage_dealt / 1000.0])
+	var dmg_txt: String = ("%d Kills" % tower.total_kills) if tower.total_damage_dealt < 1000.0 else ("%d Kills | %.1fk Dmg" % [tower.total_kills, tower.total_damage_dealt / 1000.0])
 	if tower.total_damage_dealt >= 1000000.0:
-		dmg_txt = "%d Kills • %.2fM Dmg" % [tower.total_kills, tower.total_damage_dealt / 1000000.0]
+		dmg_txt = "%d Kills | %.2fM Dmg" % [tower.total_kills, tower.total_damage_dealt / 1000000.0]
 	var dps_val: float = tower.get_effective_damage() * tower.get_effective_fire_rate()
 	if dps_val > 0.0:
-		stats_label.text = "%s • %.0f DPS" % [dmg_txt, dps_val]
+		stats_label.text = "%s | %.0f DPS" % [dmg_txt, dps_val]
 	else:
-		stats_label.text = "%s • Rng %.0f" % [dmg_txt, tower.get_effective_range()]
-	status_label.text = status_line.replace("\n", " • ")
+		stats_label.text = "%s | Rng %.0f" % [dmg_txt, tower.get_effective_range()]
+	status_label.text = status_line.replace("\n", " | ")
 	status_label.modulate = status_col
 
 	portrait_tex.texture = SpriteLibrary.get_tower_portrait(tower.tower_type, 72)
-	var can_step_target: bool = (not tower.is_pure_support_tower()) and (not tower.is_radial_time_wave()) and (not GameState.mission.is_over)
+	var needs_aim: bool = tower.has_method("needs_aim_pick_button") and tower.needs_aim_pick_button()
+	var is_picking_aim: bool = (tower.map_ref != null and tower.map_ref.aim_picking_tower == tower)
+	if set_aim_btn != null:
+		set_aim_btn.visible = needs_aim
+		set_aim_btn.disabled = GameState.mission.is_over or not tower.is_built
+		if needs_aim:
+			if is_picking_aim:
+				set_aim_btn.text = "TAP MAP (CANCEL)"
+				UIIcons.apply_right_button_theme(set_aim_btn, Color(1.0, 0.34, 0.36), true)
+			elif tower.uses_aimed_artillery():
+				set_aim_btn.text = "SET TARGET"
+				UIIcons.apply_right_button_theme(set_aim_btn, Color(1.0, 0.62, 0.22), true)
+			else:
+				set_aim_btn.text = "SET AIM LINE"
+				UIIcons.apply_right_button_theme(set_aim_btn, Color(0.92, 0.42, 1.0), true)
+	target_prev_btn.visible = not needs_aim
+	target_center_slot.visible = not needs_aim
+	target_next_btn.visible = not needs_aim
+	var can_step_target: bool = (not needs_aim) and (not tower.is_pure_support_tower()) and (not tower.is_radial_time_wave()) and (not GameState.mission.is_over)
 	target_prev_btn.disabled = not can_step_target
 	target_next_btn.disabled = not can_step_target
 
@@ -437,6 +468,9 @@ func apply_responsive_scale(is_port: bool, is_wide: bool) -> void:
 		if ab != null:
 			ab.custom_minimum_size = Vector2(46.0, 40.0) if is_port else Vector2(28.0, 24.0)
 			ab.add_theme_font_size_override("font_size", 20 if is_port else 13)
+	if set_aim_btn != null:
+		set_aim_btn.custom_minimum_size = Vector2(0.0, 40.0) if is_port else Vector2(0.0, 24.0)
+		set_aim_btn.add_theme_font_size_override("font_size", 18 if is_port else 12)
 	if sell_val_label != null:
 		sell_val_label.add_theme_font_size_override("font_size", 20 if is_port else 14)
 	for sk in track_rows.keys():

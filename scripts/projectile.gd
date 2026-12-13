@@ -44,6 +44,10 @@ var shell_reveals_cloaked: bool = false
 var shell_anti_regen: bool = false
 var shell_flare_mark_pct: float = 0.0
 var shell_flare_mark_dur: float = 4.5
+var shell_target_mark_pct: float = 0.0
+var shell_target_mark_dur: float = 5.5
+var shell_slag_pool_cfg: Dictionary = {}
+var wave_jam_duration: float = 0.0
 var source_tower_ref: WeakRef = null
 
 # Chrono status bubble fields
@@ -101,6 +105,10 @@ func reset_for_pool(p_map: GameMap = null) -> void:
 	shell_anti_regen = false
 	shell_flare_mark_pct = 0.0
 	shell_flare_mark_dur = 4.5
+	shell_target_mark_pct = 0.0
+	shell_target_mark_dur = 5.5
+	shell_slag_pool_cfg = {}
+	wave_jam_duration = 0.0
 	source_tower_ref = null
 	bubble_radius = 42.0
 	bubble_slow_pct = 0.30
@@ -207,7 +215,10 @@ func configure_apex_mortar_extras(
 	p_reveals_cloaked: bool = false,
 	p_anti_regen: bool = false,
 	p_flare_mark_pct: float = 0.0,
-	p_flare_mark_dur: float = 4.5
+	p_flare_mark_dur: float = 4.5,
+	p_target_mark_pct: float = 0.0,
+	p_target_mark_dur: float = 5.5,
+	p_slag_pool_cfg: Dictionary = {}
 ) -> void:
 	shell_stun_duration = p_stun_dur
 	shell_slag_nova_dmg = p_slag_nova
@@ -216,6 +227,9 @@ func configure_apex_mortar_extras(
 	shell_anti_regen = p_anti_regen
 	shell_flare_mark_pct = p_flare_mark_pct
 	shell_flare_mark_dur = p_flare_mark_dur
+	shell_target_mark_pct = p_target_mark_pct
+	shell_target_mark_dur = p_target_mark_dur
+	shell_slag_pool_cfg = p_slag_pool_cfg.duplicate() if not p_slag_pool_cfg.is_empty() else {}
 
 
 func configure_apex_bubble_extras(_p_pull_px_per_sec: float = 0.0, p_anti_regen: bool = false) -> void:
@@ -329,10 +343,11 @@ func setup_time_wave_sphere(
 	queue_redraw()
 
 
-func configure_time_wave_extras(p_stun_dur: float, p_shred_stacks: int, p_paint_mark_pct: float) -> void:
+func configure_time_wave_extras(p_stun_dur: float, p_shred_stacks: int, p_paint_mark_pct: float, p_jam_dur: float = 0.0) -> void:
 	shell_stun_duration = maxf(0.0, p_stun_dur)
 	shell_shred_max = maxi(0, p_shred_stacks)
 	shell_flare_mark_pct = maxf(0.0, p_paint_mark_pct)
+	wave_jam_duration = maxf(0.0, p_jam_dur)
 
 
 func _process(delta: float) -> void:
@@ -426,6 +441,8 @@ func _sweep_time_wave(cur_r: float) -> void:
 				enemy.apply_armor_shred(shell_shred_max, 3.8)
 			if shell_flare_mark_pct > 0.0 and enemy.is_alive():
 				enemy.apply_damage_mark(shell_flare_mark_pct, maxf(3.0, bubble_slow_linger))
+			if wave_jam_duration > 0.0 and enemy.is_alive() and enemy.has_method("apply_ability_jam"):
+				enemy.apply_ability_jam(wave_jam_duration)
 
 
 func _apply_bubble_pulse(pulse_dt: float) -> void:
@@ -497,6 +514,8 @@ func _detonate() -> void:
 						enemy.suppress_regen(2.8)
 					if shell_flare_mark_pct > 0.0:
 						enemy.apply_splash_mark(shell_flare_mark_pct, shell_flare_mark_dur)
+					if shell_target_mark_pct > 0.0:
+						enemy.apply_damage_mark(shell_target_mark_pct, shell_target_mark_dur)
 		if mirv_subshells > 0:
 			for i in range(mirv_subshells):
 				var angle: float = (TAU / float(mirv_subshells)) * float(i) + 0.35
@@ -513,6 +532,14 @@ func _detonate() -> void:
 					damage_type
 				)
 				sub_proj.configure_mortar_extras(blast_color, 0.0, "Normal", 0, 0.0, 0.0, 0.0, {}, false, 0.36, src_t)
+		if not shell_slag_pool_cfg.is_empty() and map_ref.has_method("spawn_slag_pool"):
+			map_ref.spawn_slag_pool(
+				target_pos,
+				float(shell_slag_pool_cfg.get("radius", 58.0)),
+				float(shell_slag_pool_cfg.get("dps", 18.0)),
+				float(shell_slag_pool_cfg.get("duration", 4.5)),
+				src_t
+			)
 		if not shell_spawn_bubble.is_empty():
 			var bubble_proj: ProjectileEffect = map_ref.spawn_projectile()
 			bubble_proj.setup_chrono_bubble(

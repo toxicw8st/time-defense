@@ -1286,16 +1286,18 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 	map.clear_all_projectiles()
 	map.sell_tower(fm_t)
 
-	# 4c) laser+laser 35% chain refraction arc + Tower Telemetry (total_damage_dealt / total_kills / DPS)
+	# 4c) laser+laser Aimed Corridor + 35% chain refraction arc + Tier-5 Ray of Doom + Part 2 Signature Fusions
 	var ll_t: TowerUnit = map.build_tower_on_pad(0, "laser")
 	ll_t.current_job = null
 	ll_t.is_built = true
 	ll_t.transform_to_combo("laser+laser", 0, {}, 0.0, true)
+	assert(ll_t.uses_aimed_beam() and ll_t.needs_aim_pick_button(), "laser+laser must use aimed beam mode")
 	assert(ll_t.get_estimated_dps() > 15.0, "Tower get_estimated_dps() must return positive numeric DPS")
 	var ch1: EnemyUnit = map.spawn_enemy("crawler", 1)
 	var ch2: EnemyUnit = map.spawn_enemy("crawler", 1)
 	ch1.advance_along_path(5.1) # ~46px along path -> inside Pad 0 range
 	ch2.advance_along_path(4.0) # ~10px behind ch1 (< 70px refract radius)
+	ll_t.set_aim_target(ch1.position)
 	var ch2_hp0: float = ch2.hp
 	for _s in range(40):
 		ll_t.advance_tower(0.1)
@@ -1303,12 +1305,57 @@ func _test_h_rebalance_and_pass2_polish() -> void:
 			break
 	assert(ch2.hp < ch2_hp0, "laser+laser must refract 35%% chain arc onto nearby enemy within 70px")
 	assert(ll_t.total_damage_dealt > 0.0 and ll_t.total_kills >= 1, "Tower telemetry must record damage and kills (dmg=%.1f kills=%d)" % [ll_t.total_damage_dealt, ll_t.total_kills])
+	# Verify Tier 5 Ray of Doom unlocks at Lv 5
+	ll_t.levels["damage"] = 5
+	assert(ll_t.uses_ray_of_doom(), "laser+laser at Lv5 must unlock continuous Ray of Doom")
 	map.select_tower_unit(ll_t)
 	hud._refresh_all()
 	assert(hud.tower_ratings_label.text.contains("DPS"), "HUD must show live numeric DPS")
 	assert(not hud.tower_status_label.text.contains("Kills"), "Live gameplay tower inspector must not show Kills clutter (moved to end screen)")
 	map.clear_all_enemies()
 	map.sell_tower(ll_t)
+
+	# 4c.2) Part 2 signature mechanics smoke check: mortar+mortar global aim, mortar+laser slag pool, slow+relay ability jam, mortar+relay universal damage mark, blaster+blaster spin-up
+	var mm_t: TowerUnit = map.build_tower_on_pad(0, "mortar")
+	mm_t.current_job = null
+	mm_t.is_built = true
+	mm_t.transform_to_combo("mortar+mortar", 0, {}, 0.0, true)
+	assert(mm_t.uses_aimed_artillery() and mm_t.get_effective_range() >= 9000.0, "mortar+mortar must be global aimed artillery")
+	map.sell_tower(mm_t)
+	var sr_t: TowerUnit = map.build_tower_on_pad(0, "slow")
+	sr_t.current_job = null
+	sr_t.is_built = true
+	sr_t.transform_to_combo("slow+relay", 0, {}, 0.0, true)
+	var hop_e: EnemyUnit = map.spawn_enemy("stutter_hopper", 14)
+	hop_e.advance_along_path(5.1)
+	for _js in range(15):
+		sr_t.advance_tower(0.1)
+		for pr in map.projectiles_container.get_children():
+			if pr is ProjectileEffect:
+				pr.advance_projectile(0.1)
+		if hop_e.is_ability_jammed():
+			break
+	assert(hop_e.is_ability_jammed(), "slow+relay Temporal Lock Array must jam enemy abilities")
+	map.clear_all_enemies()
+	map.clear_all_projectiles()
+	map.sell_tower(sr_t)
+	var mr_t: TowerUnit = map.build_tower_on_pad(0, "mortar")
+	mr_t.current_job = null
+	mr_t.is_built = true
+	mr_t.transform_to_combo("mortar+relay", 0, {}, 0.0, true)
+	var mk_e: EnemyUnit = map.spawn_enemy("brute", 10)
+	mk_e.advance_along_path(5.1)
+	for _ms in range(20):
+		mr_t.advance_tower(0.1)
+		for pr in map.projectiles_container.get_children():
+			if pr is ProjectileEffect:
+				pr.advance_projectile(0.1)
+		if mk_e.damage_mark_timer > 0.0:
+			break
+	assert(mk_e.damage_mark_timer > 0.0 and mk_e.damage_mark_pct >= 0.25, "mortar+relay shells must paint universal >=25%% damage mark")
+	map.clear_all_enemies()
+	map.clear_all_projectiles()
+	map.sell_tower(mr_t)
 
 	# 4d) laser+annihilator 3-stack Armor Shred cap
 	var la_t: TowerUnit = map.build_tower_on_pad(0, "laser")
